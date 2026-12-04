@@ -182,21 +182,26 @@ const ibGrass = buf(world.grass, BU.VERTEX);
 const ibBirds = buf(world.birds, BU.VERTEX);
 const ibEmbers = buf(world.embers, BU.VERTEX);
 
-// ---------------------------------------------------------------- 24h cycle & Camera Angles (cycled with C)
-const SUN_RAD = 0.265;
-const MOON_RAD = 0.245;
-const DAY_SPEED = 0.28; // hours per second (~85s full 24h day-night loop)
-let hours = qs.has('hour') ? ((Number(qs.get('hour')) % 24) + 24) % 24 : 5.6;
+// ---------------------------------------------------------------- real-world time & 24h cycle + Camera Angles (cycled with C)
+const SUN_RAD = 0.072;
+const MOON_RAD = 0.048;
+const DAY_SPEED = 0.28; // timelapse hours per second (~85s full 24h cycle)
+const nowRealHours = () => {
+  const d = new Date();
+  return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600 + d.getMilliseconds() / 3600000;
+};
+let realTimeClock = !qs.has('hour') && qs.get('pause') !== '1';
+let hours = qs.has('hour') ? ((Number(qs.get('hour')) % 24) + 24) % 24 : nowRealHours();
 let timePaused = qs.get('pause') === '1';
 
 const phaseName = (h) => {
-  if (h >= 21.8 || h < 4.5) return 'Midnight Moon';
-  if (h < 7.2) return 'Amber Dawn';
-  if (h < 10.8) return 'Coral Morning';
-  if (h < 15.2) return 'Emerald Midday';
-  if (h < 17.6) return 'Golden-Rose Sunset';
-  if (h < 19.6) return 'Crimson Dusk';
-  return 'Silver Moonrise';
+  if (h >= 21.5 || h < 4.5) return 'Night';
+  if (h < 7.2) return 'Dawn';
+  if (h < 11.2) return 'Morning';
+  if (h < 14.5) return 'Midday';
+  if (h < 17.2) return 'Afternoon';
+  if (h < 19.3) return 'Evening Sunset';
+  return 'Twilight Moonrise';
 };
 
 const ANGLES = [
@@ -366,26 +371,26 @@ function cellVisible(cx, cz, loY, hiY, rPad) {
 
 // ---------------------------------------------------------------- celestial sun & moon arcs over 24 hours
 function updateCelestial(hr) {
-  // Sun trajectory: Dawn left-horizon (~05:00) -> high overhead Noon (~12:30) -> Crimson Dusk right-horizon (~18:30)
-  const su = clamp((hr - 4.8) / 14.4, 0, 1);
-  const sunEl = 0.06 + sin(su * PI) * 0.52;
-  const sunAz = mix(-0.18, 0.14, su);
+  // Natural solar path: Dawn horizon (05:15) -> high sunlit sky (12:30, ~44 deg) -> Evening sunset ridge (18:30)
+  const su = clamp((hr - 5.2) / 13.6, 0, 1);
+  const sunEl = 0.04 + sin(su * PI) * 0.72;
+  const sunAz = mix(-0.34, 0.22, su);
   const sdx = sin(sunAz) * cos(sunEl), sdy = sin(sunEl), sdz = -cos(sunAz) * cos(sunEl);
   const sl = hypot(sdx, sdy, sdz) || 1;
   UB[32] = sdx / sl; UB[33] = sdy / sl; UB[34] = sdz / sl; UB[35] = SUN_RAD;
 
-  // Moon trajectory: arches cleanly above the lower right-shoulder ridge (like ref pin 2 & 4)
+  // Natural nocturnal Moon path rising gracefully over the evening/night ridge
   const mHr = hr < 12 ? hr + 24 : hr;
-  const mu = clamp((mHr - 18.8) / 10.6, 0, 1);
-  const moonEl = 0.14 + sin(mu * PI) * 0.24;
-  const moonAz = mix(0.06, 0.26, mu);
+  const mu = clamp((mHr - 19.0) / 10.4, 0, 1);
+  const moonEl = 0.14 + sin(mu * PI) * 0.34;
+  const moonAz = mix(0.08, 0.28, mu);
   const mdx = sin(moonAz) * cos(moonEl), mdy = sin(moonEl), mdz = -cos(moonAz) * cos(moonEl);
   const ml = hypot(mdx, mdy, mdz) || 1;
   UB[52] = mdx / ml; UB[53] = mdy / ml; UB[54] = mdz / ml; UB[55] = MOON_RAD;
 
-  const sunVis = sstep(4.6, 5.4, hr) * (1.0 - sstep(18.7, 19.6, hr));
-  const moonVis = sstep(18.8, 19.9, mHr) * (1.0 - sstep(28.4, 29.6, mHr));
-  const dayLight = sunVis * (0.25 + 0.75 * sin(su * PI));
+  const sunVis = sstep(4.9, 5.6, hr) * (1.0 - sstep(18.5, 19.2, hr));
+  const moonVis = sstep(18.8, 19.8, mHr) * (1.0 - sstep(28.5, 29.6, mHr));
+  const dayLight = sunVis * (0.18 + 0.82 * sin(su * PI));
   return { sunVis, moonVis, dayLight };
 }
 
@@ -595,9 +600,15 @@ function frame(now) {
   const dt = min(dtr / 1000, 0.1);
   F[TIME] += dt;
 
-  // Live 24-hour progression + manual [ / ] time scrub
-  if (!timePaused) hours = (hours + DAY_SPEED * dt) % 24;
-  if (tFwd - tBack !== 0) hours = ((hours + (tFwd - tBack) * 2.4 * dt) % 24 + 24) % 24;
+  // Sync live with local real-world clock OR run 24h timelapse + manual [ / ] time scrub
+  if (tFwd - tBack !== 0) {
+    realTimeClock = false;
+    hours = ((hours + (tFwd - tBack) * 2.4 * dt) % 24 + 24) % 24;
+  } else if (realTimeClock) {
+    hours = nowRealHours();
+  } else if (!timePaused) {
+    hours = (hours + DAY_SPEED * dt) % 24;
+  }
 
   if (!qs.get('w') && dtr < 1000) {
     dynT += dtr; dynN++;
@@ -698,12 +709,13 @@ function frame(now) {
     hN++; hT += dtr / 1000;
     if (hT > 0.25) {
       const qName = ['Low', 'Med', 'High'][LV];
+      const timeLabel = realTimeClock ? 'Real-Time Clock [T]' : timePaused ? 'Paused [Space]' : '24h Timelapse [T]';
       info.textContent =
-        `${fmtClock(hours)} · ${phaseName(hours)}${timePaused ? ' (Paused)' : ' (Live 24h)'}\n` +
+        `${fmtClock(hours)} · ${phaseName(hours)} (${timeLabel})\n` +
         `Camera [C]: ${camIdx + 1}/${ANGLES.length} ${ANGLES[camIdx].name}${freeFly ? ' · Free-Fly [F]' : ''}\n` +
         `${(hN / hT).toFixed(0)} fps · GPU ${F[GPU].toFixed(2)} ms · ${W}x${H} · ${AA}x MSAA · ${qName} [P]\n` +
         `WASD/Arrows Move Ronin · Shift Sprint · Mouse Look · Scroll Zoom\n` +
-        `C Angle (1-6) · F Free-Fly · Space Play/Pause · [ ] Time · 7-0 Presets · R Reset · M Audio · H HUD`;
+        `C Angle (1-6) · T Real-Time / 24h · Space Pause · [ ] Scrub · 7-0 Presets · F Fly · M Audio · H HUD`;
       hN = 0; hT = 0;
     }
   }
@@ -733,11 +745,15 @@ addEventListener('keydown', (e) => {
       if (!e.repeat) {
         if (e.code === 'KeyC') selectAngle(camIdx + 1, false);
         else if (e.code >= 'Digit1' && e.code <= 'Digit6') selectAngle(e.code.charCodeAt(5) - 49, false);
-        else if (e.code === 'Digit7') hours = 5.5;   // Dawn Amber
-        else if (e.code === 'Digit8') hours = 12.5;  // Emerald Noon
-        else if (e.code === 'Digit9') hours = 18.5;  // Crimson Dusk
-        else if (e.code === 'Digit0') hours = 0.0;   // Midnight Moon
-        else if (e.code === 'Space') { timePaused = !timePaused; e.preventDefault(); }
+        else if (e.code === 'Digit7') { realTimeClock = false; hours = 5.75; }  // Dawn
+        else if (e.code === 'Digit8') { realTimeClock = false; hours = 12.5; }  // Midday
+        else if (e.code === 'Digit9') { realTimeClock = false; hours = 18.15; } // Evening Sunset
+        else if (e.code === 'Digit0') { realTimeClock = false; hours = 23.0; }  // Starry Night
+        else if (e.code === 'KeyT') {
+          realTimeClock = !realTimeClock;
+          if (realTimeClock) { hours = nowRealHours(); timePaused = false; }
+        }
+        else if (e.code === 'Space') { realTimeClock = false; timePaused = !timePaused; e.preventDefault(); }
         else if (e.code === 'KeyF') freeFly = !freeFly;
         else if (e.code === 'KeyM') mute();
         else if (e.code === 'KeyH') {
