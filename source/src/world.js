@@ -37,134 +37,169 @@ function buildTerrainMesh() {
   return { vb, ib, ni: ib.length };
 }
 
-// Builds the Ronin in local space (0, 0, 0) with +Z forward walking direction
+const BONSAI_BASE = [-10.8, -15.4];
+
+// Builds the Ronin cleanly centered around local (0, 0, 0) with +Z forward walking direction
 function buildRonin() {
   const m = new MeshBuilder();
 
-  // Organic woven-bamboo Kasa hat (pivoted near crown so forward tilt stays seated on head)
-  m.lathe(0, 1.73, 0.03, [
-    [0.001, 0.21, 0],
-    [0.045, 0.195, 0],
-    [0.14,  0.145, 0],
-    [0.27,  0.070, 0],
-    [0.41, -0.008, 0],
-    [0.49, -0.062, 0],
-    [0.515, -0.080, 0],
-    [0.495, -0.090, 0],
-    [0.43, -0.072, 0],
-    [0.21, -0.018, 0],
-    [0.08,  0.010, 0],
-    [0.001, 0.020, 0],
-  ], 48, 1, 0.24, -0.06, 0.96, 1.06);
+  // Centered fluted woven-bamboo Kasa hat (symmetric, zero sideways roll tilt, apex finial knob)
+  m.lathe(0, 1.65, 0.0, [
+    [0.001,  0.265, 0],
+    [0.022,  0.255, 0],
+    [0.032,  0.232, 0],
+    [0.022,  0.218, 0],
+    [0.120,  0.148, 0],
+    [0.275,  0.045, 0],
+    [0.425, -0.052, 0],
+    [0.495, -0.095, 0],
+    [0.505, -0.102, 0],
+    [0.482, -0.106, 0],
+    [0.415, -0.088, 0],
+    [0.180, -0.012, 0],
+    [0.001,  0.036, 0],
+  ], 56, 1, 0.13, 0.0, 1.0, 1.04, 0.022, 28);
 
-  // Head, jaw, and wrapped neck scarf blending cleanly into shoulders
-  m.lathe(0, 0, 0.02, [
-    [0.001, 1.73, 0],
-    [0.088, 1.65, 0],
-    [0.092, 1.58, 0],
-    [0.085, 1.52, 0],
-    [0.125, 1.46, 0],
-    [0.165, 1.38, 0],
-    [0.001, 1.34, 0],
+  // Head & wrapped neck collar tucked directly beneath the inner hat cavity
+  m.lathe(0, 0, 0.0, [
+    [0.001, 1.67, 0],
+    [0.078, 1.60, 0],
+    [0.082, 1.54, 0],
+    [0.068, 1.47, 0],
+    [0.115, 1.41, 0],
+    [0.155, 1.34, 0],
+    [0.001, 1.30, 0],
   ], 28, 1);
 
-  // Striding hakama legs (mat = 4, mask = -1 left / +1 right)
-  m.limb( 0.095, 0.88, 0.0,  0.105, 0.02, 0.02, 0.11, 0.058, 14, 4, -1.0);
-  m.limb(-0.095, 0.88, 0.0, -0.105, 0.02, 0.02, 0.11, 0.058, 14, 4,  1.0);
+  // Striding hakama trousers (mat = 4, mask = -1 left (+X) / +1 right (-X))
+  m.limb( 0.095, 0.90, 0.0,  0.105, 0.02, 0.02, 0.125, 0.058, 14, 4, -1.0);
+  m.limb(-0.095, 0.90, 0.0, -0.105, 0.02, 0.02, 0.125, 0.058, 14, 4,  1.0);
 
-  // Sloped shoulder mantle, cinched obi waist, and gracefully flowing haori cloak (clothMask 0 -> 1)
+  // Balanced Kimono torso (wider X shoulders, tailored Z depth), cinched obi & pleated hakama skirt
   m.lathe(0, 0, 0, [
-    [0.095, 1.54, 0.00],
-    [0.165, 1.48, 0.03],
-    [0.215, 1.38, 0.07],
-    [0.215, 1.24, 0.13],
-    [0.185, 1.10, 0.22],
-    [0.142, 0.98, 0.30],
-    [0.172, 0.85, 0.46],
-    [0.215, 0.68, 0.66],
-    [0.265, 0.50, 0.86],
-    [0.305, 0.32, 1.00],
-    [0.001, 0.28, 0.60],
-  ], 40, 2, 0.07, 0.0, 0.76, 1.06);
+    [0.095, 1.47, 0.00],
+    [0.175, 1.42, 0.02],
+    [0.215, 1.32, 0.06],
+    [0.205, 1.18, 0.12],
+    [0.155, 1.00, 0.20],
+    [0.205, 0.84, 0.38],
+    [0.260, 0.64, 0.60],
+    [0.305, 0.44, 0.82],
+    [0.335, 0.26, 1.00],
+    [0.001, 0.23, 0.60],
+  ], 40, 2, 0.04, 0.0, 1.12, 0.76);
 
-  // Curved katana (organic sori arc) across the Z-Y profile plane on camera-facing side (-X)
-  const saya = [
-    [-0.140, 1.72, -0.92, 0.004],
-    [-0.150, 1.52, -0.66, 0.011],
-    [-0.160, 1.32, -0.39, 0.014],
-    [-0.170, 1.13, -0.12, 0.015],
-    [-0.178, 0.95,  0.14, 0.016],
-    [-0.185, 0.82,  0.34, 0.017],
-    [-0.190, 0.71,  0.49, 0.016],
-    [-0.195, 0.60,  0.62, 0.010],
+  // Flowing left & right Kimono sleeves (mat = 6, mask = -1 left / +1 right for subtle walk swing)
+  m.limb( 0.205, 1.34, 0.01,  0.265, 0.92, -0.05, 0.072, 0.110, 12, 6, -1.0);
+  m.limb(-0.205, 1.34, 0.01, -0.265, 0.92, -0.05, 0.072, 0.110, 12, 6,  1.0);
+
+  // Long curved Katana + shorter Wakizashi (balanced authentic Daisho proportions)
+  const katana = [
+    [-0.155, 1.48, -0.64, 0.004],
+    [-0.168, 1.35, -0.44, 0.011],
+    [-0.180, 1.21, -0.22, 0.014],
+    [-0.192, 1.07,  0.00, 0.015],
+    [-0.200, 0.94,  0.20, 0.016],
+    [-0.206, 0.83,  0.36, 0.017],
+    [-0.212, 0.74,  0.48, 0.016],
+    [-0.216, 0.67,  0.57, 0.010],
   ];
-  for (let i = 0; i < saya.length - 1; i++) {
-    const a = saya[i], b = saya[i + 1];
+  for (let i = 0; i < katana.length - 1; i++) {
+    const a = katana[i], b = katana[i + 1];
     m.limb(a[0], a[1], a[2], b[0], b[1], b[2], a[3], b[3], 10, 1, 0);
   }
-  // Slender tsuba handguard disc between scabbard mouth and wrapped tsuka hilt
-  m.limb(-0.185, 0.835, 0.32, -0.185, 0.805, 0.36, 0.050, 0.050, 16, 1, 0);
+  m.limb(-0.204, 0.855, 0.33, -0.208, 0.818, 0.39, 0.048, 0.048, 16, 1, 0);
+
+  const waki = [
+    [ 0.172, 1.04,  0.28, 0.012],
+    [ 0.190, 0.97,  0.10, 0.013],
+    [ 0.198, 0.89, -0.14, 0.013],
+    [ 0.192, 0.81, -0.38, 0.010],
+    [ 0.184, 0.76, -0.54, 0.004],
+  ];
+  for (let i = 0; i < waki.length - 1; i++) {
+    const a = waki[i], b = waki[i + 1];
+    m.limb(a[0], a[1], a[2], b[0], b[1], b[2], a[3], b[3], 8, 1, 0);
+  }
+  m.limb(0.180, 1.01, 0.20, 0.184, 0.99, 0.23, 0.036, 0.036, 12, 1, 0);
 
   return m.build();
 }
 
+function getBonsaiPads() {
+  const [tx, tz] = BONSAI_BASE;
+  const ty = terrainY(tx, tz) - 0.32;
+  return {
+    tx, ty, tz,
+    // Stratified asymmetric Japanese Moyogi / Niwaki horizontal cloud tiers [cx, cy, cz, rx, ry, rz, swayMask]
+    pads: [
+      [tx + 2.55, ty + 2.18, tz + 0.16, 1.55, 0.32, 1.08, 0.48],
+      [tx - 2.65, ty + 2.68, tz + 0.12, 1.75, 0.35, 1.18, 0.62],
+      [tx + 1.85, ty + 3.26, tz - 0.18, 1.38, 0.30, 0.98, 0.74],
+      [tx - 1.55, ty + 3.74, tz - 0.10, 1.20, 0.27, 0.92, 0.84],
+      [tx - 0.15, ty + 4.26, tz + 0.04, 1.68, 0.34, 1.14, 0.96],
+    ],
+  };
+}
+
 function buildProps() {
   const m = new MeshBuilder();
+  const { tx, ty, tz, pads } = getBonsaiPads();
 
-  // ---- Gnarled Japanese Black Pine: Catmull-Rom smoothed organic branches tapering to fine twigs
-  const drawBranch = (pts, seg0, mask0, mask1) => {
+  // Catmull-Rom smoothed continuous bark spline tubes (zero segment seams)
+  const drawBranch = (pts, seg, mask0, mask1) => {
     const dense = [];
     const n = pts.length - 1;
-    const sub = 3;
+    const sub = 5;
     for (let i = 0; i < n; i++) {
       const p0 = pts[max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[min(n, i + 2)];
-      const steps = i === n - 1 ? sub : sub;
-      for (let s = 0; s < steps; s++) {
+      for (let s = 0; s < sub; s++) {
         const t = s / sub, t2 = t * t, t3 = t2 * t;
         const c = [0, 1, 2, 3].map((k) =>
           0.5 * ((2 * p1[k]) + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3)
         );
-        c[3] = max(0.0035, c[3]);
+        c[3] = max(0.004, c[3]);
         dense.push(c);
       }
     }
     dense.push(pts[n]);
-    const dn = dense.length - 1;
-    for (let i = 0; i < dn; i++) {
-      const a = dense[i], b = dense[i + 1];
-      const seg = max(6, round(seg0 - (i / dn) * 4));
-      m.limb(a[0], a[1], a[2], b[0], b[1], b[2], a[3], b[3], seg, 3, mix(mask0, mask1, i / dn));
-    }
+    m.tube(dense, seg, 3, mask0, mask1);
   };
 
-  {
-    const tx = -11.4, tz = -15.4;
-    const ty = terrainY(tx, tz) - 0.42;
-
-    // Windswept gnarled main trunk tapering seamlessly into fine upper-crown twig
+  // Flared Nebari roots anchoring trunk to terrain
+  for (let i = 0; i < 4; i++) {
+    const a = i * (TAU / 4) + 0.45;
     drawBranch([
-      [tx,        ty,        tz,       0.27],
-      [tx - 0.45, ty + 0.95, tz - 0.1, 0.21],
-      [tx - 0.25, ty + 1.95, tz + 0.1, 0.16],
-      [tx + 0.55, ty + 2.85, tz - 0.1, 0.125],
-      [tx + 1.45, ty + 3.45, tz - 0.1, 0.092],
-      [tx + 2.35, ty + 3.78, tz,       0.062],
-      [tx + 3.10, ty + 3.95, tz + 0.05,0.036],
-      [tx + 3.75, ty + 4.04, tz + 0.06,0.016],
-      [tx + 4.20, ty + 4.08, tz + 0.05,0.005],
-    ], 12, 0.0, 0.88);
+      [tx + 0.15, ty + 0.45, tz, 0.24],
+      [tx + cos(a) * 0.65, ty + 0.12, tz + sin(a) * 0.55, 0.11],
+      [tx + cos(a) * 1.25, ty - 0.18, tz + sin(a) * 0.95, 0.02],
+    ], 8, 0.0, 0.02);
+  }
 
-    // Primary & secondary gnarled boughs + delicate terminal twigs (zero chopped caps)
-    const branches = [
-      [[tx - 0.22, ty + 2.00, tz + 0.08, 0.095], [tx - 1.15, ty + 2.42, tz + 0.18, 0.064], [tx - 2.05, ty + 2.66, tz + 0.16, 0.038], [tx - 2.75, ty + 2.78, tz + 0.10, 0.016], [tx - 3.25, ty + 2.82, tz + 0.08, 0.005]],
-      [[tx - 1.25, ty + 2.45, tz + 0.16, 0.042], [tx - 1.75, ty + 2.82, tz + 0.26, 0.020], [tx - 2.25, ty + 3.00, tz + 0.24, 0.006]],
-      [[tx + 0.55, ty + 2.85, tz - 0.10, 0.088], [tx + 1.65, ty + 2.82, tz + 0.16, 0.055], [tx + 2.65, ty + 2.94, tz + 0.26, 0.030], [tx + 3.45, ty + 3.04, tz + 0.28, 0.013], [tx + 3.95, ty + 3.10, tz + 0.26, 0.004]],
-      [[tx + 1.75, ty + 2.84, tz + 0.18, 0.038], [tx + 2.20, ty + 3.22, tz + 0.34, 0.018], [tx + 2.68, ty + 3.38, tz + 0.36, 0.005]],
-      [[tx + 0.18, ty + 2.58, tz - 0.06, 0.078], [tx - 0.65, ty + 3.18, tz - 0.18, 0.048], [tx - 1.48, ty + 3.55, tz - 0.20, 0.024], [tx - 2.15, ty + 3.74, tz - 0.18, 0.010], [tx - 2.58, ty + 3.80, tz - 0.16, 0.004]],
-      [[tx + 1.50, ty + 3.46, tz - 0.10, 0.052], [tx + 1.22, ty + 3.98, tz - 0.16, 0.026], [tx + 1.48, ty + 4.30, tz - 0.10, 0.011], [tx + 1.85, ty + 4.44, tz - 0.06, 0.004]],
-      [[tx + 2.40, ty + 3.78, tz,        0.036], [tx + 2.88, ty + 4.18, tz - 0.12, 0.018], [tx + 3.35, ty + 4.36, tz - 0.14, 0.005]],
-    ];
-    for (const bg of branches) drawBranch(bg, 9, 0.30, 0.95);
+  // Serpentine Moyogi S-curved main trunk rising cleanly through apex tier
+  drawBranch([
+    [tx + 0.18, ty,        tz,        0.36],
+    [tx - 0.65, ty + 0.72, tz - 0.08, 0.25],
+    [tx - 0.25, ty + 1.52, tz + 0.08, 0.19],
+    [tx + 0.78, ty + 2.32, tz - 0.04, 0.145],
+    [tx + 0.16, ty + 3.12, tz - 0.12, 0.105],
+    [tx - 0.52, ty + 3.74, tz - 0.04, 0.072],
+    [tx - 0.18, ty + 4.18, tz + 0.04, 0.032],
+    [tx + 0.10, ty + 4.28, tz + 0.05, 0.008],
+  ], 14, 0.0, 0.96);
+
+  // Horizontal sinuous boughs + fine sub-twigs supporting each staggered Niwaki cloud pad
+  const boughs = [
+    [[tx - 0.18, ty + 1.65, tz + 0.06, 0.11], [tx + 0.85, ty + 1.98, tz + 0.12, 0.078], [tx + 1.95, ty + 2.08, tz + 0.16, 0.044], [tx + 2.85, ty + 2.16, tz + 0.15, 0.008]],
+    [[tx - 0.24, ty + 1.56, tz + 0.08, 0.12], [tx - 1.25, ty + 2.18, tz + 0.14, 0.082], [tx - 2.25, ty + 2.52, tz + 0.12, 0.045], [tx - 3.05, ty + 2.66, tz + 0.10, 0.008]],
+    [[tx + 0.68, ty + 2.46, tz - 0.06, 0.085], [tx + 1.38, ty + 2.95, tz - 0.14, 0.050], [tx + 2.05, ty + 3.22, tz - 0.18, 0.008]],
+    [[tx - 0.15, ty + 3.25, tz - 0.10, 0.072], [tx - 0.92, ty + 3.55, tz - 0.12, 0.042], [tx - 1.72, ty + 3.72, tz - 0.10, 0.008]],
+  ];
+  for (let bi = 0; bi < boughs.length; bi++) drawBranch(boughs[bi], 10, 0.28, pads[bi][6]);
+
+  // Tiny twig core buds tucked invisibly inside dense sculpted pine needle clusters
+  for (const [cx, cy, cz, rx, ry, rz, swayMask] of pads) {
+    m.cloudPad(cx, cy - ry * 0.06, cz, rx * 0.20, ry * 0.26, rz * 0.20, 5, swayMask, 6, 8);
   }
 
   return m.build();
@@ -214,29 +249,21 @@ function makeWorld() {
     pushBlade(x, z, h, w, yaw, rr(0.16, 0.42), seed);
   }
 
-  // 3. Layered Bonsai Pine Needle Cloud Pads (dense fine organic rosette needle tufts)
+  // 3. Rich Dense Layered Pine Foliage Clusters forming organic sculptural Moyogi bonsai pads
   rseed(77);
   {
-    const tx = -11.4, tz = -15.4, ty = terrainY(tx, tz) - 0.42;
-    const pads = [
-      [tx + 3.45, ty + 4.02, tz + 0.04, 1.45, 0.34, 1300],
-      [tx - 2.60, ty + 2.84, tz + 0.12, 1.25, 0.30, 950],
-      [tx + 3.30, ty + 3.12, tz + 0.26, 1.25, 0.30, 950],
-      [tx - 2.05, ty + 3.74, tz - 0.18, 1.15, 0.28, 900],
-      [tx + 1.72, ty + 4.38, tz - 0.08, 1.05, 0.26, 800],
-      [tx + 2.75, ty + 4.30, tz - 0.10, 0.95, 0.24, 720],
-    ];
-    for (const [cx, cy, cz, radX, radY, cnt] of pads) {
-      const n = round(cnt * GRASS_MUL);
+    const { pads } = getBonsaiPads();
+    for (const [cx, cy, cz, radX, radY, radZ] of pads) {
+      const n = round(3100 * GRASS_MUL);
       for (let i = 0; i < n; i++) {
-        const r = pow(rnd(), 0.68) * radX, a = rnd() * TAU;
-        const px = cx + cos(a) * r;
-        const pz = cz + sin(a) * r * 0.62;
-        const dome = sqrt(max(0, 1 - pow(r / radX, 2.0)));
-        const py = cy + (rnd() - 0.42) * 2.0 * radY * dome;
+        // Fill full flattened domed tier volume with overlapping clustered evergreen needle rosettes
+        const r = pow(rnd(), 0.56), a = rnd() * TAU;
+        const px = cx + cos(a) * radX * r;
+        const pz = cz + sin(a) * radZ * r;
+        const dome = sqrt(max(0, 1 - r * r));
+        const py = cy + (rnd() - 0.35) * 1.95 * radY * (0.35 + 0.65 * dome);
         if (px >= GX0 && px <= GX1 && pz >= GZ0 && pz <= GZ1) {
-          // Negative curve marks pine needle tuft in W_GRASS
-          cells[cellOf(px, pz)].push(px, py, pz, rr(0.22, 0.52), rr(0, TAU), rr(0.011, 0.022), -rr(0.18, 0.55), -rr(0.02, 0.98));
+          cells[cellOf(px, pz)].push(px, py, pz, rr(0.24, 0.48), rr(0, TAU), rr(0.024, 0.048), -rr(0.28, 0.72), -rr(0.02, 0.98));
         }
       }
     }

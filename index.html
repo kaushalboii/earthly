@@ -1,39 +1,20 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Earthly — Crimson Horizon</title><style>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Earthly — Living 24h Ronin Horizon</title><style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html,body{width:100%;height:100%;overflow:hidden;background:#120303;color:#ffe6da;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;user-select:none}
-#c{position:fixed;inset:0;width:100%;height:100%;display:block;transition:filter .5s ease}
-body.m #c,body.l #c{filter:blur(10px) brightness(.7)}
+html,body{width:100%;height:100%;overflow:hidden;background:#08080c;color:#f5ede8;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;transition:filter .45s ease}
+body.l #c{filter:blur(10px) brightness(.65)}
 body.g.p #c{cursor:none}
-#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:20;pointer-events:none;opacity:0;transition:opacity .4s}
+#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:20;pointer-events:none;opacity:0;transition:opacity .45s}
 body.l #load{opacity:1;pointer-events:auto}
-#load h1{font-size:22px;letter-spacing:.42em;font-weight:300;text-transform:uppercase;color:#ff9472}
-#bar{width:260px;height:2px;background:rgba(255,110,70,.2);overflow:hidden;border-radius:2px}
-#b{width:100%;height:100%;background:linear-gradient(90deg,#b8180a,#ff6d3b);transform-origin:left;transform:scaleX(0)}
-#s{font-size:12px;letter-spacing:.08em;color:#e4b6aa;text-align:center;max-width:420px;line-height:1.5}
+#load h1{font-size:22px;letter-spacing:.42em;font-weight:300;text-transform:uppercase;color:#ffb498}
+#bar{width:260px;height:2px;background:rgba(255,150,115,.22);overflow:hidden;border-radius:2px}
+#b{width:100%;height:100%;background:linear-gradient(90deg,#cc381c,#ff9b6a);transform-origin:left;transform:scaleX(0)}
+#s{font-size:12px;letter-spacing:.08em;color:#e6c4b8;text-align:center;max-width:440px;line-height:1.5}
 body.e #bar{display:none}
 body.e #s{color:#ff9e9e;font-size:14px}
-#menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:15;opacity:0;pointer-events:none;transition:opacity .45s;padding:24px}
-body.m #menu{opacity:1;pointer-events:auto}
-.card{width:min(520px,100%);padding:30px 32px;background:rgba(20,5,5,.76);border:1px solid rgba(255,95,60,.26);border-radius:14px;backdrop-filter:blur(16px);box-shadow:0 24px 80px rgba(0,0,0,.7)}
-.card h1{font-size:28px;font-weight:300;letter-spacing:.36em;text-transform:uppercase;color:#ffb8a0}
-.sub{margin-top:6px;font-size:13px;color:#d6a79c;line-height:1.5}
-.cta{margin-top:20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-button{font:inherit;cursor:pointer;border:1px solid rgba(255,115,80,.34);background:rgba(255,70,40,.12);color:#ffece4;border-radius:8px;padding:9px 16px;font-size:13px;transition:background .18s,border-color .18s,transform .12s}
-button:hover{background:rgba(255,80,45,.26);border-color:rgba(255,150,115,.6)}
-button:active{transform:scale(.98)}
-#d{background:linear-gradient(135deg,rgba(210,36,18,.42),rgba(255,110,45,.30));border-color:rgba(255,140,100,.6);font-weight:600;padding:10px 24px;letter-spacing:.06em}
-#q{margin-left:auto;display:flex;gap:6px}
-#q button{padding:7px 11px;font-size:12px;opacity:.72}
-#q button.on{opacity:1;background:rgba(255,90,50,.30);border-color:#ff9470}
-.keys{margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;font-size:12px;color:#dbb2a8;border-top:1px solid rgba(255,255,255,.08);padding-top:16px}
-.keys div{display:flex;justify-content:space-between;gap:8px}
-kbd{font:11px ui-monospace,SFMono-Regular,Menlo,monospace;padding:2px 6px;border-radius:4px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:#ffc6b3}
-#w{margin-top:12px;font-size:11px;color:#ffb98a;opacity:.85}
-#i{position:fixed;top:12px;left:14px;z-index:10;font:11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:rgba(255,212,195,.85);text-shadow:0 1px 4px rgba(0,0,0,.95);pointer-events:none;white-space:pre}
-#o{position:fixed;top:12px;right:14px;z-index:12;padding:6px 10px;font-size:14px;opacity:0;pointer-events:none}
-body.g #o{opacity:.75;pointer-events:auto}
-body.g #o:hover{opacity:1}
-</style></style></head><body class="l"><canvas id="c"></canvas><div id="load"><h1>Earthly</h1><div id="bar"><div id="b"></div></div><div id="s">Waking WebGPU…</div></div><div id="menu"><div class="card"><h1>Earthly</h1><p class="sub">A wind-swept crimson dusk ridge with a lone ronin silhouette, colossal striated sun, circling birds, and swaying grass — rendered procedurally with WebGPU.</p><div class="cta"><button id="d">Enter Scene</button><div id="q"><button>Low</button><button>Med</button><button>High</button></div></div><div class="keys"><div><span>Move</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></div><div><span>Look</span><span><kbd>Mouse</kbd></span></div><div><span>Up / Down</span><span><kbd>E</kbd> / <kbd>Q</kbd></span></div><div><span>Sprint</span><span><kbd>Shift</kbd></span></div><div><span>Viewpoints</span><span><kbd>1</kbd> – <kbd>6</kbd></span></div><div><span>Walk / Fly</span><span><kbd>F</kbd></span></div><div><span>Stats / Sound</span><span><kbd>H</kbd> / <kbd>M</kbd></span></div><div><span>Menu</span><span><kbd>Esc</kbd></span></div></div><p id="w" hidden>Best experienced in desktop Chrome or Edge with WebGPU enabled.</p></div></div><div id="i"></div><button id="o" title="Menu (Esc)">☰</button><script>(async()=>{// ============================================================================
+#i{position:fixed;top:14px;left:16px;z-index:10;font:11.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:rgba(255,242,235,.9);text-shadow:0 1px 6px rgba(0,0,0,.95);pointer-events:none;white-space:pre;opacity:0;transition:opacity .25s}
+#i.on{opacity:1}
+</style></style></head><body class="l"><canvas id="c"></canvas><div id="load"><h1>Earthly</h1><div id="bar"><div id="b"></div></div><div id="s">Waking WebGPU…</div></div><div id="i"></div><script>(async()=>{// ============================================================================
 // quality presets and persistence
 // ============================================================================
 const mob = matchMedia('(pointer:coarse)').matches;
@@ -160,8 +141,8 @@ class MeshBuilder {
   tri(a, b, c) { this.i.push(a, b, c); }
   quad(a, b, c, d) { this.i.push(a, b, c, a, c, d); }
 
-  // Smooth lathe surface from profile points [radius, y, mask] around local +Y
-  lathe(cx, cy, cz, pts, seg, mat, tiltX = 0, tiltZ = 0, scaleX = 1, scaleZ = 1) {
+  // Smooth lathe surface from profile points [radius, y, mask] around local +Y (with optional radial ribs)
+  lathe(cx, cy, cz, pts, seg, mat, tiltX = 0, tiltZ = 0, scaleX = 1, scaleZ = 1, ribAmp = 0, ribCount = 24) {
     const cX = cos(tiltX), sX = sin(tiltX), cZ = cos(tiltZ), sZ = sin(tiltZ);
     const xf = (x, y, z, isDir) => {
       const y1 = y * cX - z * sX, z1 = y * sX + z * cX;
@@ -179,7 +160,8 @@ class MeshBuilder {
       for (let s = 0; s <= seg; s++) {
         const a = (s / seg) * TAU;
         const ca = cos(a), sa = sin(a);
-        const px = r * ca * scaleX, pz = r * sa * scaleZ;
+        const rib = ribAmp > 0 ? 1.0 + ribAmp * cos(a * ribCount) * min(r * 3.0, 1.0) : 1.0;
+        const px = r * rib * ca * scaleX, pz = r * rib * sa * scaleZ;
         const p = xf(px, y, pz, false);
         const n = xf(nr * ca, ny, nr * sa, true);
         const len = hypot(n[0], n[1], n[2]) || 1;
@@ -190,6 +172,36 @@ class MeshBuilder {
     for (let ip = 0; ip < pts.length - 1; ip++) {
       for (let s = 0; s < seg; s++) {
         const a = base + ip * row + s;
+        this.quad(a, a + row, a + row + 1, a + 1);
+      }
+    }
+  }
+
+  // Organic flattened lumpy pine foliage cloud cushion for Japanese Niwaki bonsai tiers
+  cloudPad(cx, cy, cz, rx, ry, rz, mat, mask, latSeg = 10, lonSeg = 18) {
+    const base = this.nv;
+    for (let j = 0; j <= latSeg; j++) {
+      const v = j / latSeg;
+      const phi = (v - 0.5) * PI;
+      const cp = cos(phi), sp = sin(phi);
+      const flatY = sp < 0 ? sp * 0.42 : sp * 1.08;
+      for (let i = 0; i <= lonSeg; i++) {
+        const u = i / lonSeg;
+        const th = u * TAU;
+        const ct = cos(th), st = sin(th);
+        const bx = cp * ct, bz = cp * st;
+        const lump = 0.82 + 0.32 * fbm2(cx * 0.7 + bx * 2.2, cz * 0.7 + bz * 2.2, 3);
+        const px = cx + bx * rx * lump;
+        const py = cy + flatY * ry * (0.86 + 0.28 * lump);
+        const pz = cz + bz * rz * lump;
+        const nl = hypot(bx / rx, flatY / ry, bz / rz) || 1;
+        this.addVert(px, py, pz, (bx / rx) / nl, (flatY / ry) / nl, (bz / rz) / nl, mat, mask);
+      }
+    }
+    const row = lonSeg + 1;
+    for (let j = 0; j < latSeg; j++) {
+      for (let i = 0; i < lonSeg; i++) {
+        const a = base + j * row + i;
         this.quad(a, a + row, a + row + 1, a + 1);
       }
     }
@@ -218,6 +230,43 @@ class MeshBuilder {
     for (let i = 0; i < seg; i++) this.quad(base + i, base + i + 1, base + row + i + 1, base + row + i);
   }
 
+  // Seamless continuous parallel-transport spline tube (zero creases along curved bonsai trunks)
+  tube(pts, seg, mat, mask0 = 0, mask1 = 1) {
+    const n = pts.length;
+    if (n < 2) return;
+    const base = this.nv;
+    let rx = 1, ry = 0, rz = 0;
+    for (let i = 0; i < n; i++) {
+      const pPrev = pts[max(0, i - 1)], pNext = pts[min(n - 1, i + 1)];
+      let tx = pNext[0] - pPrev[0], ty = pNext[1] - pPrev[1], tz = pNext[2] - pPrev[2];
+      const tl = hypot(tx, ty, tz) || 1;
+      tx /= tl; ty /= tl; tz /= tl;
+      if (i === 0) {
+        const ax0 = abs(ty) < 0.9 ? 0 : 1, ay0 = abs(ty) < 0.9 ? 1 : 0;
+        rx = ay0 * tz; ry = -ax0 * tz; rz = ax0 * ty - ay0 * tx;
+      } else {
+        const d = rx * tx + ry * ty + rz * tz;
+        rx -= d * tx; ry -= d * ty; rz -= d * tz;
+      }
+      const rl = hypot(rx, ry, rz) || 1; rx /= rl; ry /= rl; rz /= rl;
+      const ux = ty * rz - tz * ry, uy = tz * rx - tx * rz, uz = tx * ry - ty * rx;
+      const r = pts[i][3], msk = mix(mask0, mask1, i / (n - 1));
+      const [px, py, pz] = pts[i];
+      for (let s = 0; s <= seg; s++) {
+        const a = (s / seg) * TAU, ca = cos(a), sa = sin(a);
+        const nx = rx * ca + ux * sa, ny = ry * ca + uy * sa, nz = rz * ca + uz * sa;
+        this.addVert(px + nx * r, py + ny * r, pz + nz * r, nx, ny, nz, mat, msk);
+      }
+    }
+    const row = seg + 1;
+    for (let i = 0; i < n - 1; i++) {
+      for (let s = 0; s < seg; s++) {
+        const a = base + i * row + s;
+        this.quad(a, a + 1, a + row + 1, a + row);
+      }
+    }
+  }
+
   build() {
     return {
       vb: new Float32Array(this.v),
@@ -228,28 +277,28 @@ class MeshBuilder {
 }
 
 // ============================================================================
-// WGSL shader sources: Crimson Sun, Mountain Mist, Ronin, Grass, Birds, Post
+// WGSL shaders: 24-Hour Sky/Sun/Moon/Stars, Mountain Mist, Ronin, Bonsai, Grass
 // ============================================================================
 
-const W_COMMON = `struct U{vp:mat4x4f,cam:vec4f,camFwd:vec4f,camRight:vec4f,camUp:vec4f,sunDir:vec4f,params:vec4f,ronin:vec4f,};fn h12(p:vec2f)->f32{var q=fract(p*vec2f(123.34,456.21));q+=dot(q,q+45.32);return fract(q.x*q.y);}fn vn2(p:vec2f)->f32{let i=floor(p);let f=fract(p);let u=f*f*(3.0-2.0*f);return mix(mix(h12(i),h12(i+vec2f(1.0,0.0)),u.x),mix(h12(i+vec2f(0.0,1.0)),h12(i+vec2f(1.0,1.0)),u.x),u.y);}fn fbm2(p:vec2f,n:i32)->f32{var s=0.0;var a=0.5;var q=p;var norm=0.0;for(var i=0;i<n;i++){s+=a*vn2(q);norm+=a;q=mat2x2f(1.6,1.2,-1.2,1.6)*q+vec2f(13.7,29.3);a*=0.5;}return s/norm;}fn skyColorAt(rd:vec3f,sunDir:vec3f,sunRad:f32,time:f32)->vec3f{let mu=max(dot(rd,sunDir),0.0);let ang=acos(clamp(dot(rd,sunDir),-1.0,1.0));let skyDark=vec3f(0.16,0.004,0.004);let skyMid=vec3f(0.32,0.007,0.005);let skyBright=vec3f(0.56,0.014,0.007);var col=mix(skyMid,skyDark,smoothstep(0.05,0.55,max(rd.y,0.0)));col=mix(col,skyBright,pow(mu,4.0)*0.65);let skyBands=fbm2(vec2f(rd.x*3.5+time*0.004,rd.y*42.0),3);col*=0.88+0.20*skyBands;let halo=exp(-max(ang-sunRad*0.94,0.0)*14.0);col+=vec3f(0.65,0.018,0.006)*halo*0.45;let edge=1.0-smoothstep(sunRad*0.985,sunRad*1.012,ang);if(edge>0.001){let rNorm=clamp(ang/sunRad,0.0,1.0);let limb=pow(max(1.0-rNorm*rNorm,0.0),0.26);let streak1=fbm2(vec2f(rd.x*4.5+time*0.010,rd.y*140.0+3.1),3);let streak2=fbm2(vec2f(rd.x*11.0-time*0.007,rd.y*310.0+9.4),2);let striation=0.70+0.38*streak1*(0.7+0.4*streak2);let edgeNoise=(streak1-0.5)*0.08*smoothstep(0.78,1.0,rNorm);let crispEdge=1.0-smoothstep(sunRad*(0.97+edgeNoise),sunRad*(1.006+edgeNoise),ang);let sunCore=vec3f(1.85,0.036,0.007);let sunRim=vec3f(0.92,0.009,0.004);let sunCol=mix(sunRim,sunCore,limb)*striation;col=mix(col,sunCol,crispEdge);}return col;}`;
+const W_COMMON = `struct U{vp:mat4x4f,cam:vec4f,camFwd:vec4f,camRight:vec4f,camUp:vec4f,sunDir:vec4f,params:vec4f,ronin:vec4f,tod:vec4f,roninAnim:vec4f,moonDir:vec4f,};struct Pal{skyTop:vec3f,skyHor:vec3f,sunCol:vec3f,haloCol:vec3f,mtnDark:vec3f,mtnLit:vec3f,mistCol:vec3f,grassBase:vec3f,grassTip:vec3f,treeLeaf:vec3f,emberCol:vec3f,fogCol:vec3f,starVis:f32,striation:f32,horizonBand:f32,};fn h12(p:vec2f)->f32{var q=fract(p*vec2f(123.34,456.21));q+=dot(q,q+45.32);return fract(q.x*q.y);}fn vn2(p:vec2f)->f32{let i=floor(p);let f=fract(p);let u=f*f*(3.0-2.0*f);return mix(mix(h12(i),h12(i+vec2f(1.0,0.0)),u.x),mix(h12(i+vec2f(0.0,1.0)),h12(i+vec2f(1.0,1.0)),u.x),u.y);}fn fbm2(p:vec2f,n:i32)->f32{var s=0.0;var a=0.5;var q=p;var norm=0.0;for(var i=0;i<n;i++){s+=a*vn2(q);norm+=a;q=mat2x2f(1.6,1.2,-1.2,1.6)*q+vec2f(13.7,29.3);a*=0.5;}return s/norm;}fn palKey(idx:i32)->Pal{if(idx==0){return Pal(vec3f(0.010,0.042,0.064),vec3f(0.032,0.125,0.155),vec3f(0.95,0.96,0.90),vec3f(0.18,0.34,0.36),vec3f(0.008,0.036,0.046),vec3f(0.035,0.115,0.130),vec3f(0.025,0.095,0.115),vec3f(0.002,0.010,0.011),vec3f(0.16,0.36,0.34),vec3f(0.003,0.012,0.014),vec3f(0.28,0.62,0.58),vec3f(0.022,0.082,0.098),0.95,0.10,0.12);}if(idx==1){return Pal(vec3f(0.015,0.110,0.185),vec3f(1.45,0.50,0.12),vec3f(2.15,0.85,0.20),vec3f(1.55,0.55,0.14),vec3f(0.018,0.052,0.075),vec3f(0.32,0.15,0.085),vec3f(0.62,0.26,0.10),vec3f(0.002,0.005,0.005),vec3f(1.15,0.42,0.10),vec3f(0.004,0.010,0.012),vec3f(1.10,0.48,0.12),vec3f(0.22,0.11,0.08),0.08,0.20,1.00);}if(idx==2){return Pal(vec3f(0.58,0.56,0.52),vec3f(1.08,0.92,0.82),vec3f(1.90,0.30,0.22),vec3f(1.22,0.58,0.48),vec3f(0.24,0.20,0.18),vec3f(0.56,0.38,0.32),vec3f(0.88,0.72,0.64),vec3f(0.020,0.025,0.016),vec3f(0.44,0.18,0.12),vec3f(0.016,0.026,0.018),vec3f(1.05,0.82,0.64),vec3f(0.72,0.60,0.54),0.0,0.12,0.18);}if(idx==3){return Pal(vec3f(0.14,0.48,0.92),vec3f(0.66,0.88,0.98),vec3f(2.40,2.05,1.45),vec3f(1.15,1.05,0.85),vec3f(0.075,0.20,0.25),vec3f(0.16,0.36,0.20),vec3f(0.46,0.70,0.78),vec3f(0.026,0.110,0.014),vec3f(0.36,0.68,0.08),vec3f(0.016,0.068,0.020),vec3f(0.95,0.98,0.72),vec3f(0.32,0.56,0.64),0.0,0.04,0.12);}if(idx==4){return Pal(vec3f(0.10,0.16,0.28),vec3f(1.18,0.56,0.36),vec3f(1.95,0.92,0.48),vec3f(1.28,0.54,0.34),vec3f(0.068,0.095,0.16),vec3f(0.55,0.30,0.22),vec3f(0.68,0.34,0.28),vec3f(0.018,0.030,0.020),vec3f(0.76,0.24,0.26),vec3f(0.024,0.052,0.018),vec3f(1.08,0.62,0.48),vec3f(0.34,0.20,0.22),0.0,0.14,0.55);}if(idx==5){return Pal(vec3f(0.16,0.004,0.004),vec3f(0.42,0.010,0.006),vec3f(1.85,0.036,0.007),vec3f(0.75,0.018,0.006),vec3f(0.026,0.022,0.016),vec3f(0.14,0.016,0.008),vec3f(0.22,0.022,0.008),vec3f(0.0012,0.0026,0.0018),vec3f(0.74,0.010,0.003),vec3f(0.0014,0.0018,0.0018),vec3f(0.65,0.025,0.005),vec3f(0.045,0.009,0.005),0.05,0.95,0.18);}return Pal(vec3f(0.048,0.115,0.175),vec3f(0.16,0.28,0.36),vec3f(1.25,1.22,1.15),vec3f(0.32,0.44,0.52),vec3f(0.026,0.062,0.095),vec3f(0.08,0.16,0.22),vec3f(0.12,0.22,0.28),vec3f(0.014,0.020,0.025),vec3f(0.46,0.50,0.54),vec3f(0.012,0.020,0.026),vec3f(0.55,0.65,0.72),vec3f(0.08,0.15,0.20),0.55,0.12,0.15);}fn mixPal(a:Pal,b:Pal,w:f32)->Pal{let t=w*w*(3.0-2.0*w);return Pal(mix(a.skyTop,b.skyTop,t),mix(a.skyHor,b.skyHor,t),mix(a.sunCol,b.sunCol,t),mix(a.haloCol,b.haloCol,t),mix(a.mtnDark,b.mtnDark,t),mix(a.mtnLit,b.mtnLit,t),mix(a.mistCol,b.mistCol,t),mix(a.grassBase,b.grassBase,t),mix(a.grassTip,b.grassTip,t),mix(a.treeLeaf,b.treeLeaf,t),mix(a.emberCol,b.emberCol,t),mix(a.fogCol,b.fogCol,t),mix(a.starVis,b.starVis,t),mix(a.striation,b.striation,t),mix(a.horizonBand,b.horizonBand,t));}fn samplePalette(hr:f32)->Pal{let h=hr-24.0*floor(hr/24.0);if(h<5.5){return mixPal(palKey(0),palKey(1),smoothstep(2.0,5.5,h));}if(h<8.5){return mixPal(palKey(1),palKey(2),(h-5.5)/3.0);}if(h<12.5){return mixPal(palKey(2),palKey(3),(h-8.5)/4.0);}if(h<16.5){return mixPal(palKey(3),palKey(4),(h-12.5)/4.0);}if(h<18.5){return mixPal(palKey(4),palKey(5),(h-16.5)/2.0);}if(h<20.5){return mixPal(palKey(5),palKey(6),(h-18.5)/2.0);}return mixPal(palKey(6),palKey(0),(h-20.5)/3.5);}fn skyColorAt(rd:vec3f,pal:Pal,uSun:vec4f,uMoon:vec4f,sunVis:f32,moonVis:f32,time:f32)->vec3f{let sunDir=normalize(uSun.xyz);let sunRad=uSun.w;let moonDir=normalize(uMoon.xyz);let moonRad=uMoon.w;let horGlow=pow(1.0-clamp(abs(rd.y),0.0,1.0),mix(3.2,8.5,pal.horizonBand));var col=mix(pal.skyHor,pal.skyTop,smoothstep(0.03,0.58,max(rd.y,0.0)));let bands=fbm2(vec2f(rd.x*3.2+time*0.004,rd.y*28.0),3);col*=0.90+0.18*bands;col+=pal.haloCol*horGlow*(0.28+0.85*pal.horizonBand);if(pal.starVis>0.01&&rd.y>0.02){let sp=rd.xz/max(rd.y+0.35,0.35)*95.0;let id=floor(sp);let f=fract(sp)-0.5;let h=h12(id);if(h>0.986){let twk=0.55+0.45*sin(time*2.1+h*110.0);let st=exp(-dot(f,f)*42.0)*smoothstep(0.02,0.25,rd.y);col+=vec3f(0.85,0.92,1.0)*st*twk*pal.starVis*1.4;}}if(sunVis>0.005){let angS=acos(clamp(dot(rd,sunDir),-1.0,1.0));let muS=max(dot(rd,sunDir),0.0);col+=pal.haloCol*pow(muS,4.5)*0.48*sunVis;let dayShrink=mix(1.0,0.36,u.params.w);let rSun=sunRad*dayShrink;let halo=exp(-max(angS-rSun*0.90,0.0)*(10.0+12.0*u.params.w));col+=pal.haloCol*halo*0.45*sunVis;let edge=1.0-smoothstep(rSun*0.985,rSun*1.015,angS);if(edge>0.001){let rNorm=clamp(angS/rSun,0.0,1.0);let limb=pow(max(1.0-rNorm*rNorm,0.0),0.28);let s1=fbm2(vec2f(rd.x*4.5+time*0.010,rd.y*135.0+3.1),3);let s2=fbm2(vec2f(rd.x*10.5-time*0.007,rd.y*290.0+9.4),2);let stria=mix(1.0,0.70+0.38*s1*(0.7+0.4*s2),pal.striation);let edgeNoise=(s1-0.5)*0.06*pal.striation*smoothstep(0.75,1.0,rNorm);let crisp=1.0-smoothstep(rSun*(0.97+edgeNoise),rSun*(1.008+edgeNoise),angS);let orb=mix(pal.haloCol*1.15,pal.sunCol,limb)*stria;col=mix(col,orb,crisp*sunVis);}}if(moonVis>0.005){let angM=acos(clamp(dot(rd,moonDir),-1.0,1.0));let haloM=exp(-max(angM-moonRad*0.94,0.0)*11.0);col+=vec3f(0.45,0.56,0.62)*haloM*0.35*moonVis;let edgeM=1.0-smoothstep(moonRad*0.982,moonRad*1.012,angM);if(edgeM>0.001){let mr=normalize(cross(vec3f(0.0,1.0,0.0),moonDir));let mu=cross(moonDir,mr);let diskUV=vec2f(dot(rd-moonDir,mr),dot(rd-moonDir,mu))/moonRad;let rNorm=clamp(length(diskUV),0.0,1.0);let sphereN=normalize(vec3f(diskUV,sqrt(max(1.0-dot(diskUV,diskUV),0.01))));let maria=fbm2(diskUV*2.8+vec2f(1.4,-0.7),4);let fine=fbm2(diskUV*9.5+vec2f(4.2,2.1),3);let surface=mix(vec3f(0.58,0.60,0.62),vec3f(1.38,1.35,1.24),smoothstep(0.32,0.68,maria*0.72+fine*0.28));let limb=pow(max(sphereN.z,0.0),0.24);col=mix(col,surface*(0.78+0.28*limb),edgeM*moonVis);}}return col;}`;
 
 // ---------------------------------------------------------------- Sky Pass (reverse-Z background)
-const W_SKY = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;struct VSOut{@builtin(position)pos:vec4f,@location(0)ndc:vec2f,};@vertex fn vs(@builtin(vertex_index)i:u32)->VSOut{let x=f32(i32(i&1u)*4-1);let y=f32(i32(i>>1u)*4-1);var o:VSOut;o.pos=vec4f(x,y,0.0,1.0);o.ndc=vec2f(x,y);return o;}@fragment fn fs(in:VSOut)->@location(0)vec4f{let rd=normalize(u.camFwd.xyz+u.camRight.xyz*(in.ndc.x*u.camFwd.w*u.camRight.w)+u.camUp.xyz*(in.ndc.y*u.camFwd.w));return vec4f(skyColorAt(rd,normalize(u.sunDir.xyz),u.sunDir.w,u.cam.w),1.0);}`;
+const W_SKY = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;struct VSOut{@builtin(position)pos:vec4f,@location(0)ndc:vec2f,};@vertex fn vs(@builtin(vertex_index)i:u32)->VSOut{let x=f32(i32(i&1u)*4-1);let y=f32(i32(i>>1u)*4-1);var o:VSOut;o.pos=vec4f(x,y,0.0,1.0);o.ndc=vec2f(x,y);return o;}@fragment fn fs(in:VSOut)->@location(0)vec4f{let rd=normalize(u.camFwd.xyz+u.camRight.xyz*(in.ndc.x*u.camFwd.w*u.camRight.w)+u.camUp.xyz*(in.ndc.y*u.camFwd.w));let pal=samplePalette(u.tod.y);return vec4f(skyColorAt(rd,pal,u.sunDir,u.moonDir,u.tod.z,u.tod.w,u.cam.w),1.0);}`;
 
-// ---------------------------------------------------------------- Terrain, Mountain, Ronin & Pine Tree
-const W_SOLID = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;struct VIn{@location(0)pos:vec3f,@location(1)norm:vec3f,@location(2)data:vec2f,};struct VOut{@builtin(position)clip:vec4f,@location(0)wPos:vec3f,@location(1)norm:vec3f,@location(2)data:vec2f,};@vertex fn vs(v:VIn)->VOut{var p=v.pos;var n=v.norm;let mat=i32(round(v.data.x));let mask=v.data.y;let wt=u.cam.w*u.params.z;if(mat==1||mat==2||mat==4){let gait=u.cam.w*2.35;let bob=abs(sin(gait))*0.048;let sway=sin(gait)*0.032;if(mat==4){let legPhase=select(sin(gait),-sin(gait),mask<0.0);let footMask=clamp(1.0-p.y/0.85,0.0,1.0);p.z+=legPhase*0.24*footMask;p.y+=max(legPhase,0.0)*0.055*footMask;}else if(mat==2&&mask>0.01){let w1=sin(p.y*4.5+p.z*3.8-wt*3.4);let w2=cos(p.y*9.2-p.x*5.0-wt*5.2)*0.42;let fold=sin(atan2(p.z,p.x)*5.0+p.y*3.0-wt*1.8)*0.022;p.z-=(0.14+0.08*(w1+w2))*mask+sin(gait)*0.04*mask;p.x+=(0.055*w1+0.045*w2+fold)*mask+sway*(1.0-mask*0.5);}else{p.x+=sway*smoothstep(0.65,1.65,p.y);if(p.y>1.54){let lookA=sin(u.cam.w*0.48)*0.10;let cl=cos(lookA);let sl=sin(lookA);let rx=p.x*cl+p.z*sl;let rz=-p.x*sl+p.z*cl;p.x=rx;p.z=rz;}}p.y+=bob;let cy=cos(u.ronin.w);let sy=sin(u.ronin.w);let wx=p.x*cy+p.z*sy;let wz=-p.x*sy+p.z*cy;p=vec3f(u.ronin.x+wx,u.ronin.y+p.y,u.ronin.z+wz);n=vec3f(n.x*cy+n.z*sy,n.y,-n.x*sy+n.z*cy);}else if(mat==3&&mask>0.01){let sway=sin(p.x*0.45+p.y*0.65-wt*1.9)+0.35*cos(p.y*1.4-wt*3.1);p.x+=sway*0.14*mask;p.y-=abs(sway)*0.025*mask;}var o:VOut;o.clip=u.vp*vec4f(p,1.0);o.wPos=p;o.norm=n;o.data=v.data;return o;}@fragment fn fs(in:VOut)->@location(0)vec4f{let n=normalize(in.norm);let V=normalize(u.cam.xyz-in.wPos);let L=normalize(u.sunDir.xyz);let mat=i32(round(in.data.x));let dist=length(in.wPos-u.cam.xyz);let rd=(in.wPos-u.cam.xyz)/max(dist,0.001);if(mat==0){let mDetail=fbm2(in.wPos.xz*0.065,4);let fgCol=vec3f(0.0012,0.0022,0.0016);let hazeFactor=1.0-exp(-max(dist-17.0,0.0)*0.0068);let mu=max(dot(rd,L),0.0);let valleyTint=mix(vec3f(0.026,0.024,0.018),vec3f(0.145,0.014,0.006),pow(mu,2.0));var mtnShade=mix(fgCol,valleyTint*(0.84+0.26*mDetail),hazeFactor);let mistBand=smoothstep(14.0,-4.0,in.wPos.y)*smoothstep(20.0,70.0,dist)*(1.0-smoothstep(165.0,260.0,dist));let mistTex=fbm2(in.wPos.xz*0.022-vec2f(u.cam.w*0.12,0.0),3);let mistCol=mix(vec3f(0.09,0.018,0.008),vec3f(0.28,0.025,0.008),pow(mu,2.6));mtnShade=mix(mtnShade,mistCol,mistBand*(0.35+0.45*mistTex));return vec4f(mtnShade,1.0);}let ndv=clamp(abs(dot(n,V)),0.0,1.0);let fres=pow(1.0-ndv,11.0);let back=pow(max(dot(-V,L),0.0),3.0);let rim=vec3f(0.22,0.007,0.003)*fres*back*select(0.22,0.08,mat==3);let base=vec3f(0.0010,0.0014,0.0014);return vec4f(base+rim,1.0);}`;
+// ---------------------------------------------------------------- Terrain, Mountain, Ronin & Bonsai
+const W_SOLID = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;struct VIn{@location(0)pos:vec3f,@location(1)norm:vec3f,@location(2)data:vec2f,};struct VOut{@builtin(position)clip:vec4f,@location(0)wPos:vec3f,@location(1)norm:vec3f,@location(2)data:vec2f,};@vertex fn vs(v:VIn)->VOut{var p=v.pos;var n=v.norm;let mat=i32(round(v.data.x));let mask=v.data.y;let wt=u.cam.w*u.params.z;if(mat==1||mat==2||mat==4||mat==6){let walkPhase=u.roninAnim.x;let walkBlend=u.roninAnim.y;let breath=u.roninAnim.z;let bob=(abs(sin(walkPhase))*0.048)*walkBlend+breath*0.008;let hipSway=sin(walkPhase)*0.025*walkBlend;if(mat==4){let legPhase=select(sin(walkPhase),-sin(walkPhase),mask<0.0)*walkBlend;let footMask=clamp(1.0-p.y/0.88,0.0,1.0);p.z+=legPhase*0.25*footMask;p.y+=max(legPhase,0.0)*0.055*footMask;}else if(mat==6){let armPhase=select(-sin(walkPhase),sin(walkPhase),mask<0.0)*walkBlend;let cuffMask=clamp((1.34-p.y)/0.42,0.0,1.0);p.z+=(armPhase*0.15+sin(wt*2.4+p.x*3.0)*0.018)*cuffMask;p.x+=sin(wt*3.1+p.y*4.0)*0.016*cuffMask;}else if(mat==2&&mask>0.01){let w1=sin(p.y*4.6+p.z*3.6-wt*3.2);let w2=cos(p.y*9.0-p.x*5.0-wt*5.0)*0.38;p.z-=(0.04+0.14*walkBlend+0.065*(w1+w2))*mask;p.x+=(0.045*w1+0.035*w2)*mask+hipSway*(1.0-mask*0.5);}else if(mat==1){p.x+=hipSway*smoothstep(0.65,1.50,p.y);}p.y+=bob;let cy=cos(u.ronin.w);let sy=sin(u.ronin.w);let wx=p.x*cy+p.z*sy;let wz=-p.x*sy+p.z*cy;p=vec3f(u.ronin.x+wx,u.ronin.y+p.y,u.ronin.z+wz);n=vec3f(n.x*cy+n.z*sy,n.y,-n.x*sy+n.z*cy);}else if((mat==3||mat==5)&&mask>0.01){let sway=sin(p.x*0.35+p.y*0.55-wt*1.8)+0.3*cos(p.y*1.2-wt*2.9);p.x+=sway*0.11*mask;p.y-=abs(sway)*0.02*mask;}var o:VOut;o.clip=u.vp*vec4f(p,1.0);o.wPos=p;o.norm=n;o.data=v.data;return o;}@fragment fn fs(in:VOut)->@location(0)vec4f{let n=normalize(in.norm);let V=normalize(u.cam.xyz-in.wPos);let lightDir=normalize(mix(u.moonDir.xyz,u.sunDir.xyz,smoothstep(0.05,0.25,u.tod.z)));let pal=samplePalette(u.tod.y);let mat=i32(round(in.data.x));let dist=length(in.wPos-u.cam.xyz);let rd=(in.wPos-u.cam.xyz)/max(dist,0.001);let mu=max(dot(rd,lightDir),0.0);if(mat==0){let mDetail=fbm2(in.wPos.xz*0.06,4);let sunLit=max(dot(n,lightDir),0.0);let slopeLit=mix(pal.mtnDark,pal.mtnLit,0.25+0.75*sunLit);let mtnCol=slopeLit*(0.85+0.25*mDetail);let haze=1.0-exp(-max(dist-18.0,0.0)*0.0072);var col=mix(pal.grassBase*0.9,mtnCol,haze);let mistBand=smoothstep(14.0,-4.0,in.wPos.y)*smoothstep(22.0,75.0,dist)*(1.0-smoothstep(175.0,270.0,dist));let mistTex=fbm2(in.wPos.xz*0.022-vec2f(u.cam.w*0.12,0.0),3);let mistTone=mix(pal.fogCol,pal.mistCol,0.35+0.65*pow(mu,1.8));col=mix(col,mistTone,mistBand*(0.35+0.45*mistTex));return vec4f(col,1.0);}if(mat==5){let topLit=max(dot(n,normalize(lightDir+vec3f(0.0,0.6,0.0))),0.0);let leaf=mix(pal.treeLeaf*0.6,pal.treeLeaf*1.45+pal.haloCol*0.04,topLit*0.65);return vec4f(leaf,1.0);}let ndv=clamp(abs(dot(n,V)),0.0,1.0);let fres=pow(1.0-ndv,9.0);let sunFace=max(dot(n,lightDir),0.0);let back=pow(max(dot(-V,lightDir),0.0),2.5);let dayAmbient=vec3f(0.015,0.016,0.018)*pal.skyHor*sunFace;let rim=pal.haloCol*fres*(0.14+0.28*back)*select(0.55,0.12,mat==3);let base=select(vec3f(0.0014,0.0016,0.0018),pal.treeLeaf*0.25+vec3f(0.002),mat==3);return vec4f(base+dayAmbient+rim,1.0);}`;
 
-// ---------------------------------------------------------------- Curved Needle-Thin Grass, Plumes & Pine Needles
-const W_GRASS = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;override ROWS:u32=8u;struct Inst{@location(0)posH:vec4f,@location(1)data:vec4f,};struct VOut{@builtin(position)clip:vec4f,@location(0)wPos:vec3f,@location(1)uv:vec2f,@location(2)info:vec2f,};@vertex fn vs(inst:Inst,@builtin(vertex_index)vid:u32)->VOut{let row=vid>>1u;let side=f32(i32(vid&1u)*2-1);let t=f32(row)/f32(ROWS);let root=inst.posH.xyz;let h=inst.posH.w;let yaw=inst.data.x;let wBase=inst.data.y;let curve=inst.data.z;let seed=inst.data.w;let isNeedle=select(0.0,1.0,curve<0.0);let isPlume=smoothstep(0.85,0.90,seed)*(1.0-isNeedle);let distCam=length(root-u.cam.xyz);let fade=1.0-smoothstep(u.camUp.w*0.72,u.camUp.w,distCam);let taper=pow(max(1.0-t*0.96,0.015),0.75);let plumeSwell=1.0+isPlume*smoothstep(0.62,0.80,t)*(1.0-smoothstep(0.88,1.0,t))*1.4;let halfW=wBase*taper*plumeSwell*fade;let wt=u.cam.w*u.params.z;let g1=sin(root.x*0.16+root.z*0.12-wt*2.4+seed*1.8);let g2=cos(root.x*0.38-root.z*0.30-wt*4.1+seed*5.7)*0.40;let gust=g1+g2;let cY=cos(yaw);let sY=sin(yaw);let right=vec3f(cY,0.0,-sY);let fwd=vec3f(sY,0.0,cY);let windDir=normalize(vec3f(0.94,0.0,0.34));let bendG=(0.24+0.18*gust)*h*(0.45*t*t+0.55*t*t*t);let bendN=(0.04+0.07*gust)*h*t;let bend=select(bendG,bendN,isNeedle>0.5);let droopG=t*t*t*(0.15+0.07*max(gust,0.0));let yGrass=h*(t-droopG);let nLift=0.20+0.45*fract(abs(seed)*13.7);let yNeedle=h*t*nLift;let yGrow=select(yGrass,yNeedle,isNeedle>0.5);var wPos=root;wPos+=vec3f(0.0,yGrow*fade,0.0);wPos+=right*(side*halfW);wPos+=fwd*(h*abs(curve)*(t*t));wPos+=windDir*bend;var o:VOut;o.clip=u.vp*vec4f(wPos,1.0);o.wPos=wPos;o.uv=vec2f(side,t);o.info=vec2f(select(seed,-1.0,isNeedle>0.5),clamp(0.5+0.5*gust,0.0,1.0));return o;}@fragment fn fs(in:VOut)->@location(0)vec4f{let t=in.uv.y;let seed=in.info.x;let gust=in.info.y;if(seed<0.0){return vec4f(0.0012,0.0016,0.0016,1.0);}let V=normalize(u.cam.xyz-in.wPos);let L=normalize(u.sunDir.xyz);let back=pow(max(dot(-V,L),0.0),2.5);let isPlume=smoothstep(0.85,0.92,seed);let edgeSoft=1.0-isPlume*0.45*abs(in.uv.x);let baseCol=vec3f(0.0012,0.0026,0.0018);let tipWeight=smoothstep(0.66,0.99,t)*(0.18+0.82*gust);let bladeSelect=smoothstep(0.36,0.86,fract(seed*19.7))+isPlume*0.45;let crimsonRim=vec3f(0.72,0.010,0.003)*pow(t,3.2)*back*tipWeight*min(bladeSelect,1.0)*edgeSoft;var col=baseCol+crimsonRim;let dist=length(in.wPos-u.cam.xyz);let fog=(1.0-exp(-max(dist-19.0,0.0)*0.0052))*0.65;col=mix(col,vec3f(0.042,0.009,0.005),fog);return vec4f(col,1.0);}`;
+// ---------------------------------------------------------------- Meadow Grass, Susuki Plumes & Bonsai Needles
+const W_GRASS = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;override ROWS:u32=8u;struct Inst{@location(0)posH:vec4f,@location(1)data:vec4f,};struct VOut{@builtin(position)clip:vec4f,@location(0)wPos:vec3f,@location(1)uv:vec2f,@location(2)info:vec2f,};@vertex fn vs(inst:Inst,@builtin(vertex_index)vid:u32)->VOut{let row=vid>>1u;let side=f32(i32(vid&1u)*2-1);let t=f32(row)/f32(ROWS);let root=inst.posH.xyz;let h=inst.posH.w;let yaw=inst.data.x;let wBase=inst.data.y;let curve=inst.data.z;let seed=inst.data.w;let isNeedle=select(0.0,1.0,curve<0.0);let isPlume=smoothstep(0.85,0.90,seed)*(1.0-isNeedle);let distCam=length(root-u.cam.xyz);let fade=1.0-smoothstep(u.camUp.w*0.72,u.camUp.w,distCam);let taper=pow(max(1.0-t*0.96,0.015),0.75);let plumeSwell=1.0+isPlume*smoothstep(0.62,0.80,t)*(1.0-smoothstep(0.88,1.0,t))*1.4;let halfW=wBase*taper*plumeSwell*fade;let wt=u.cam.w*u.params.z;let g1=sin(root.x*0.16+root.z*0.12-wt*2.4+seed*1.8);let g2=cos(root.x*0.38-root.z*0.30-wt*4.1+seed*5.7)*0.40;let gust=g1+g2;let cY=cos(yaw);let sY=sin(yaw);let right=vec3f(cY,0.0,-sY);let fwd=vec3f(sY,0.0,cY);let windDir=normalize(vec3f(0.94,0.0,0.34));let bendG=(0.24+0.18*gust)*h*(0.45*t*t+0.55*t*t*t);let bendN=(0.04+0.06*gust)*h*t;let bend=select(bendG,bendN,isNeedle>0.5);let droopG=t*t*t*(0.15+0.07*max(gust,0.0));let yGrass=h*(t-droopG);let nLift=0.08+0.30*fract(abs(seed)*13.7);let yNeedle=h*t*nLift;let yGrow=select(yGrass,yNeedle,isNeedle>0.5);var wPos=root;wPos+=vec3f(0.0,yGrow*fade,0.0);wPos+=right*(side*halfW);wPos+=fwd*(h*abs(curve)*(t*t));wPos+=windDir*bend;var o:VOut;o.clip=u.vp*vec4f(wPos,1.0);o.wPos=wPos;o.uv=vec2f(side,t);o.info=vec2f(select(seed,-1.0,isNeedle>0.5),clamp(0.5+0.5*gust,0.0,1.0));return o;}@fragment fn fs(in:VOut)->@location(0)vec4f{let t=in.uv.y;let seed=in.info.x;let gust=in.info.y;let pal=samplePalette(u.tod.y);if(seed<0.0){return vec4f(pal.treeLeaf,1.0);}let V=normalize(u.cam.xyz-in.wPos);let lightDir=normalize(mix(u.moonDir.xyz,u.sunDir.xyz,smoothstep(0.05,0.25,u.tod.z)));let back=pow(max(dot(-V,lightDir),0.0),1.8);let isPlume=smoothstep(0.85,0.92,seed);let edgeSoft=1.0-isPlume*0.45*abs(in.uv.x);let tipWeight=smoothstep(0.50,0.98,t)*(0.25+0.75*gust);let bladeSelect=smoothstep(0.28,0.85,fract(seed*19.7))+isPlume*0.45;let highlight=pal.grassTip*pow(t,2.2)*(0.35+0.65*back)*tipWeight*min(bladeSelect,1.0)*edgeSoft;var col=mix(pal.grassBase*0.65,pal.grassBase*1.35,t*0.7)+highlight;let dist=length(in.wPos-u.cam.xyz);let fog=(1.0-exp(-max(dist-20.0,0.0)*0.0055))*0.65;col=mix(col,pal.fogCol,fog);return vec4f(col,1.0);}`;
 
 // ---------------------------------------------------------------- Circling Silhouette Birds
-const W_BIRD = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;struct BIn{@location(0)centerR:vec4f,@location(1)info:vec4f,};@vertex fn vs(b:BIn,@builtin(vertex_index)vid:u32)->@builtin(position)vec4f{let ang=b.info.x+u.cam.w*b.info.y;let pos=b.centerR.xyz+vec3f(cos(ang)*b.centerR.w,sin(ang*1.7+b.info.x)*3.5,sin(ang)*b.centerR.w*0.35);let flap=sin(u.cam.w*b.info.w+b.info.x*7.0)*0.48;let sc=b.info.z;var lx=0.0;var ly=0.0;var lz=0.0;if(vid==0u||vid==3u){lx=0.0;ly=0.0;lz=0.35*sc;}else if(vid==1u||vid==4u){lx=0.0;ly=0.0;lz=-0.35*sc;}else if(vid==2u){lx=-1.0*sc;ly=flap*sc;lz=-0.15*sc;}else{lx=1.0*sc;ly=flap*sc;lz=-0.15*sc;}let tang=normalize(vec3f(-sin(ang),0.0,cos(ang)*0.35));let side=normalize(cross(tang,vec3f(0.0,1.0,0.0)));let wPos=pos+side*lx+vec3f(0.0,ly,0.0)+tang*lz;return u.vp*vec4f(wPos,1.0);}@fragment fn fs()->@location(0)vec4f{return vec4f(0.018,0.006,0.005,1.0);}`;
+const W_BIRD = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;struct BIn{@location(0)centerR:vec4f,@location(1)info:vec4f,};@vertex fn vs(b:BIn,@builtin(vertex_index)vid:u32)->@builtin(position)vec4f{let ang=b.info.x+u.cam.w*b.info.y;let pos=b.centerR.xyz+vec3f(cos(ang)*b.centerR.w,sin(ang*1.7+b.info.x)*3.5,sin(ang)*b.centerR.w*0.35);let flap=sin(u.cam.w*b.info.w+b.info.x*7.0)*0.48;let sc=b.info.z;var lx=0.0;var ly=0.0;var lz=0.0;if(vid==0u||vid==3u){lx=0.0;ly=0.0;lz=0.35*sc;}else if(vid==1u||vid==4u){lx=0.0;ly=0.0;lz=-0.35*sc;}else if(vid==2u){lx=-1.0*sc;ly=flap*sc;lz=-0.15*sc;}else{lx=1.0*sc;ly=flap*sc;lz=-0.15*sc;}let tang=normalize(vec3f(-sin(ang),0.0,cos(ang)*0.35));let side=normalize(cross(tang,vec3f(0.0,1.0,0.0)));let wPos=pos+side*lx+vec3f(0.0,ly,0.0)+tang*lz;return u.vp*vec4f(wPos,1.0);}@fragment fn fs()->@location(0)vec4f{let pal=samplePalette(u.tod.y);return vec4f(mix(vec3f(0.012,0.008,0.010),pal.mtnDark*0.65,0.35),1.0);}`;
 
-// ---------------------------------------------------------------- Drifting Crimson Embers
-const W_EMBER = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;struct EIn{@location(0)posSz:vec4f,@location(1)info:vec4f,};struct VOut{@builtin(position)clip:vec4f,@location(0)uv:vec2f,@location(1)col:vec3f,};@vertex fn vs(e:EIn,@builtin(vertex_index)vid:u32)->VOut{let sx=f32(i32(vid&1u)*2-1);let sy=f32(i32(vid>>1u)*2-1);let t=u.cam.w*e.info.y*u.params.z+e.info.x;let driftX=fract((e.posSz.x+t*2.2+45.0)/90.0)*90.0-45.0;let pos=vec3f(driftX,e.posSz.y+sin(t*1.4+e.info.x)*0.45,e.posSz.z+cos(t*1.1)*0.6);let wPos=pos+u.camRight.xyz*(sx*e.posSz.w)+u.camUp.xyz*(sy*e.posSz.w);let twk=0.55+0.45*sin(t*3.1+e.info.x*5.0);var o:VOut;o.clip=u.vp*vec4f(wPos,1.0);o.uv=vec2f(sx,sy);o.col=vec3f(0.55,0.022,0.004)*e.info.z*twk;return o;}@fragment fn fs(in:VOut)->@location(0)vec4f{let r2=dot(in.uv,in.uv);if(r2>1.0){discard;}let a=pow(1.0-r2,2.2);return vec4f(in.col*a,a);}`;
+// ---------------------------------------------------------------- Drifting Embers / Petals / Pollen / Fireflies
+const W_EMBER = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;struct EIn{@location(0)posSz:vec4f,@location(1)info:vec4f,};struct VOut{@builtin(position)clip:vec4f,@location(0)uv:vec2f,@location(1)col:vec3f,};@vertex fn vs(e:EIn,@builtin(vertex_index)vid:u32)->VOut{let sx=f32(i32(vid&1u)*2-1);let sy=f32(i32(vid>>1u)*2-1);let t=u.cam.w*e.info.y*u.params.z+e.info.x;let driftX=fract((e.posSz.x+t*2.2+45.0)/90.0)*90.0-45.0;let pos=vec3f(driftX,e.posSz.y+sin(t*1.4+e.info.x)*0.45,e.posSz.z+cos(t*1.1)*0.6);let wPos=pos+u.camRight.xyz*(sx*e.posSz.w)+u.camUp.xyz*(sy*e.posSz.w);let twk=0.55+0.45*sin(t*3.1+e.info.x*5.0);let pal=samplePalette(u.tod.y);var o:VOut;o.clip=u.vp*vec4f(wPos,1.0);o.uv=vec2f(sx,sy);o.col=pal.emberCol*e.info.z*twk;return o;}@fragment fn fs(in:VOut)->@location(0)vec4f{let r2=dot(in.uv,in.uv);if(r2>1.0){discard;}let a=pow(1.0-r2,2.2);return vec4f(in.col*a,a);}`;
 
 // ---------------------------------------------------------------- HDR Post: Karis Bloom + AgX + Dither
-const W_POST = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;@group(0)@binding(1)var tSrc:texture_2d<f32>;@group(0)@binding(2)var tAux:texture_2d<f32>;@group(0)@binding(3)var sLin:sampler;struct VSOut{@builtin(position)pos:vec4f,@location(0)uv:vec2f,};@vertex fn vs(@builtin(vertex_index)i:u32)->VSOut{let x=f32(i32(i&1u)*4-1);let y=f32(i32(i>>1u)*4-1);var o:VSOut;o.pos=vec4f(x,y,0.0,1.0);o.uv=vec2f(x*0.5+0.5,0.5-y*0.5);return o;}fn karis(c:vec3f)->f32{return 1.0/(1.0+dot(c,vec3f(0.2126,0.7152,0.0722)));}@fragment fn fsDown0(in:VSOut)->@location(0)vec4f{let t=1.0/vec2f(textureDimensions(tSrc));let a=max(textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,-t.y),0.0).rgb,vec3f(0.0));let b=max(textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,-t.y),0.0).rgb,vec3f(0.0));let c=max(textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,t.y),0.0).rgb,vec3f(0.0));let d=max(textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,t.y),0.0).rgb,vec3f(0.0));let wa=karis(a);let wb=karis(b);let wc=karis(c);let wd=karis(d);var col=(a*wa+b*wb+c*wc+d*wd)/(wa+wb+wc+wd);let lum=dot(col,vec3f(0.2126,0.7152,0.0722));col*=smoothstep(1.65,3.35,lum);return vec4f(col,1.0);}@fragment fn fsDown(in:VSOut)->@location(0)vec4f{let t=1.0/vec2f(textureDimensions(tSrc));var col=textureSampleLevel(tSrc,sLin,in.uv,0.0).rgb*0.25;col+=textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,-t.y),0.0).rgb*0.1875;col+=textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,-t.y),0.0).rgb*0.1875;col+=textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,t.y),0.0).rgb*0.1875;col+=textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,t.y),0.0).rgb*0.1875;return vec4f(col,1.0);}@fragment fn fsUp(in:VSOut)->@location(0)vec4f{let t=1.0/vec2f(textureDimensions(tSrc));var col=textureSampleLevel(tSrc,sLin,in.uv,0.0).rgb*0.25;col+=(textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,0.0),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,0.0),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(0.0,-t.y),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(0.0,t.y),0.0).rgb)*0.125;col+=(textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,-t.y),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,-t.y),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,t.y),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,t.y),0.0).rgb)*0.0625;return vec4f(col,1.0);}fn crimsonFilmic(x:vec3f)->vec3f{let a=x*1.15;let mapped=(a*(2.51*a+0.03))/(a*(2.43*a+0.59)+0.14);return pow(clamp(mapped,vec3f(0.0),vec3f(1.0)),vec3f(1.0/2.2));}@fragment fn fsPost(in:VSOut)->@location(0)vec4f{let hdr=max(textureSampleLevel(tSrc,sLin,in.uv,0.0).rgb,vec3f(0.0));let bloom=textureSampleLevel(tAux,sLin,in.uv,0.0).rgb;var col=(hdr+bloom*u.params.y)*u.params.x;let dC=in.uv-0.5;col*=1.0-dot(dC,dC)*0.42;col=crimsonFilmic(col);let n1=h12(in.pos.xy+fract(u.cam.w)*137.0)-0.5;let n2=h12(in.pos.xy+31.7+fract(u.cam.w)*97.0)-0.5;col+=(n1+n2)*(1.0/255.0);return vec4f(clamp(col,vec3f(0.0),vec3f(1.0)),1.0);}`;
+const W_POST = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;@group(0)@binding(1)var tSrc:texture_2d<f32>;@group(0)@binding(2)var tAux:texture_2d<f32>;@group(0)@binding(3)var sLin:sampler;struct VSOut{@builtin(position)pos:vec4f,@location(0)uv:vec2f,};@vertex fn vs(@builtin(vertex_index)i:u32)->VSOut{let x=f32(i32(i&1u)*4-1);let y=f32(i32(i>>1u)*4-1);var o:VSOut;o.pos=vec4f(x,y,0.0,1.0);o.uv=vec2f(x*0.5+0.5,0.5-y*0.5);return o;}fn karis(c:vec3f)->f32{return 1.0/(1.0+dot(c,vec3f(0.2126,0.7152,0.0722)));}@fragment fn fsDown0(in:VSOut)->@location(0)vec4f{let t=1.0/vec2f(textureDimensions(tSrc));let a=max(textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,-t.y),0.0).rgb,vec3f(0.0));let b=max(textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,-t.y),0.0).rgb,vec3f(0.0));let c=max(textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,t.y),0.0).rgb,vec3f(0.0));let d=max(textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,t.y),0.0).rgb,vec3f(0.0));let wa=karis(a);let wb=karis(b);let wc=karis(c);let wd=karis(d);var col=(a*wa+b*wb+c*wc+d*wd)/(wa+wb+wc+wd);let lum=dot(col,vec3f(0.2126,0.7152,0.0722));col*=smoothstep(1.35,3.10,lum);return vec4f(col,1.0);}@fragment fn fsDown(in:VSOut)->@location(0)vec4f{let t=1.0/vec2f(textureDimensions(tSrc));var col=textureSampleLevel(tSrc,sLin,in.uv,0.0).rgb*0.25;col+=textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,-t.y),0.0).rgb*0.1875;col+=textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,-t.y),0.0).rgb*0.1875;col+=textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,t.y),0.0).rgb*0.1875;col+=textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,t.y),0.0).rgb*0.1875;return vec4f(col,1.0);}@fragment fn fsUp(in:VSOut)->@location(0)vec4f{let t=1.5/vec2f(textureDimensions(tSrc));var col=textureSampleLevel(tSrc,sLin,in.uv,0.0).rgb*(4.0/16.0);col+=(textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,0.0),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,0.0),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(0.0,-t.y),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(0.0,t.y),0.0).rgb)*(2.0/16.0);col+=(textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,-t.y),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,-t.y),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,t.y),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,t.y),0.0).rgb)*(1.0/16.0);return vec4f(col,1.0);}fn agx(c:vec3f)->vec3f{let M1=mat3x3f(0.84247906,0.04232824,0.04237565,0.07843360,0.87846864,0.07843360,0.07922375,0.07916613,0.87914297);let M2=mat3x3f(1.1968790,-0.05289685,-0.05297163,-0.09802088,1.1519031,-0.09804345,-0.09902975,-0.09896118,1.1510737);var v=M1*max(c,vec3f(0.0));v=(log2(max(v,vec3f(1e-10)))+12.47393)/16.5;v=clamp(v,vec3f(0.0),vec3f(1.0));let v2=v*v;let v4=v2*v2;v=15.5*v4*v2*v-40.14*v4*v2+31.96*v4*v-6.868*v4+0.4298*v2*v+0.1191*v2-0.00232*v;return clamp(M2*v,vec3f(0.0),vec3f(1.0));}@fragment fn fsPost(in:VSOut)->@location(0)vec4f{let hdr=textureSampleLevel(tSrc,sLin,in.uv,0.0).rgb;let blm=textureSampleLevel(tAux,sLin,in.uv,0.0).rgb;let col=(hdr+blm*u.params.y)*u.params.x;let q=in.uv-0.5;let vig=1.0-dot(q,q)*0.24;var mapped=agx(col*vig);mapped+=(h12(in.pos.xy)-0.5)/255.0;return vec4f(mapped,1.0);}`;
 
 // ============================================================================
 // procedural world: terrain & mountain, Ronin, pine tree, grass, birds, embers
@@ -290,134 +339,169 @@ function buildTerrainMesh() {
   return { vb, ib, ni: ib.length };
 }
 
-// Builds the Ronin in local space (0, 0, 0) with +Z forward walking direction
+const BONSAI_BASE = [-10.8, -15.4];
+
+// Builds the Ronin cleanly centered around local (0, 0, 0) with +Z forward walking direction
 function buildRonin() {
   const m = new MeshBuilder();
 
-  // Organic woven-bamboo Kasa hat (pivoted near crown so forward tilt stays seated on head)
-  m.lathe(0, 1.73, 0.03, [
-    [0.001, 0.21, 0],
-    [0.045, 0.195, 0],
-    [0.14,  0.145, 0],
-    [0.27,  0.070, 0],
-    [0.41, -0.008, 0],
-    [0.49, -0.062, 0],
-    [0.515, -0.080, 0],
-    [0.495, -0.090, 0],
-    [0.43, -0.072, 0],
-    [0.21, -0.018, 0],
-    [0.08,  0.010, 0],
-    [0.001, 0.020, 0],
-  ], 48, 1, 0.24, -0.06, 0.96, 1.06);
+  // Centered fluted woven-bamboo Kasa hat (symmetric, zero sideways roll tilt, apex finial knob)
+  m.lathe(0, 1.65, 0.0, [
+    [0.001,  0.265, 0],
+    [0.022,  0.255, 0],
+    [0.032,  0.232, 0],
+    [0.022,  0.218, 0],
+    [0.120,  0.148, 0],
+    [0.275,  0.045, 0],
+    [0.425, -0.052, 0],
+    [0.495, -0.095, 0],
+    [0.505, -0.102, 0],
+    [0.482, -0.106, 0],
+    [0.415, -0.088, 0],
+    [0.180, -0.012, 0],
+    [0.001,  0.036, 0],
+  ], 56, 1, 0.13, 0.0, 1.0, 1.04, 0.022, 28);
 
-  // Head, jaw, and wrapped neck scarf blending cleanly into shoulders
-  m.lathe(0, 0, 0.02, [
-    [0.001, 1.73, 0],
-    [0.088, 1.65, 0],
-    [0.092, 1.58, 0],
-    [0.085, 1.52, 0],
-    [0.125, 1.46, 0],
-    [0.165, 1.38, 0],
-    [0.001, 1.34, 0],
+  // Head & wrapped neck collar tucked directly beneath the inner hat cavity
+  m.lathe(0, 0, 0.0, [
+    [0.001, 1.67, 0],
+    [0.078, 1.60, 0],
+    [0.082, 1.54, 0],
+    [0.068, 1.47, 0],
+    [0.115, 1.41, 0],
+    [0.155, 1.34, 0],
+    [0.001, 1.30, 0],
   ], 28, 1);
 
-  // Striding hakama legs (mat = 4, mask = -1 left / +1 right)
-  m.limb( 0.095, 0.88, 0.0,  0.105, 0.02, 0.02, 0.11, 0.058, 14, 4, -1.0);
-  m.limb(-0.095, 0.88, 0.0, -0.105, 0.02, 0.02, 0.11, 0.058, 14, 4,  1.0);
+  // Striding hakama trousers (mat = 4, mask = -1 left (+X) / +1 right (-X))
+  m.limb( 0.095, 0.90, 0.0,  0.105, 0.02, 0.02, 0.125, 0.058, 14, 4, -1.0);
+  m.limb(-0.095, 0.90, 0.0, -0.105, 0.02, 0.02, 0.125, 0.058, 14, 4,  1.0);
 
-  // Sloped shoulder mantle, cinched obi waist, and gracefully flowing haori cloak (clothMask 0 -> 1)
+  // Balanced Kimono torso (wider X shoulders, tailored Z depth), cinched obi & pleated hakama skirt
   m.lathe(0, 0, 0, [
-    [0.095, 1.54, 0.00],
-    [0.165, 1.48, 0.03],
-    [0.215, 1.38, 0.07],
-    [0.215, 1.24, 0.13],
-    [0.185, 1.10, 0.22],
-    [0.142, 0.98, 0.30],
-    [0.172, 0.85, 0.46],
-    [0.215, 0.68, 0.66],
-    [0.265, 0.50, 0.86],
-    [0.305, 0.32, 1.00],
-    [0.001, 0.28, 0.60],
-  ], 40, 2, 0.07, 0.0, 0.76, 1.06);
+    [0.095, 1.47, 0.00],
+    [0.175, 1.42, 0.02],
+    [0.215, 1.32, 0.06],
+    [0.205, 1.18, 0.12],
+    [0.155, 1.00, 0.20],
+    [0.205, 0.84, 0.38],
+    [0.260, 0.64, 0.60],
+    [0.305, 0.44, 0.82],
+    [0.335, 0.26, 1.00],
+    [0.001, 0.23, 0.60],
+  ], 40, 2, 0.04, 0.0, 1.12, 0.76);
 
-  // Curved katana (organic sori arc) across the Z-Y profile plane on camera-facing side (-X)
-  const saya = [
-    [-0.140, 1.72, -0.92, 0.004],
-    [-0.150, 1.52, -0.66, 0.011],
-    [-0.160, 1.32, -0.39, 0.014],
-    [-0.170, 1.13, -0.12, 0.015],
-    [-0.178, 0.95,  0.14, 0.016],
-    [-0.185, 0.82,  0.34, 0.017],
-    [-0.190, 0.71,  0.49, 0.016],
-    [-0.195, 0.60,  0.62, 0.010],
+  // Flowing left & right Kimono sleeves (mat = 6, mask = -1 left / +1 right for subtle walk swing)
+  m.limb( 0.205, 1.34, 0.01,  0.265, 0.92, -0.05, 0.072, 0.110, 12, 6, -1.0);
+  m.limb(-0.205, 1.34, 0.01, -0.265, 0.92, -0.05, 0.072, 0.110, 12, 6,  1.0);
+
+  // Long curved Katana + shorter Wakizashi (balanced authentic Daisho proportions)
+  const katana = [
+    [-0.155, 1.48, -0.64, 0.004],
+    [-0.168, 1.35, -0.44, 0.011],
+    [-0.180, 1.21, -0.22, 0.014],
+    [-0.192, 1.07,  0.00, 0.015],
+    [-0.200, 0.94,  0.20, 0.016],
+    [-0.206, 0.83,  0.36, 0.017],
+    [-0.212, 0.74,  0.48, 0.016],
+    [-0.216, 0.67,  0.57, 0.010],
   ];
-  for (let i = 0; i < saya.length - 1; i++) {
-    const a = saya[i], b = saya[i + 1];
+  for (let i = 0; i < katana.length - 1; i++) {
+    const a = katana[i], b = katana[i + 1];
     m.limb(a[0], a[1], a[2], b[0], b[1], b[2], a[3], b[3], 10, 1, 0);
   }
-  // Slender tsuba handguard disc between scabbard mouth and wrapped tsuka hilt
-  m.limb(-0.185, 0.835, 0.32, -0.185, 0.805, 0.36, 0.050, 0.050, 16, 1, 0);
+  m.limb(-0.204, 0.855, 0.33, -0.208, 0.818, 0.39, 0.048, 0.048, 16, 1, 0);
+
+  const waki = [
+    [ 0.172, 1.04,  0.28, 0.012],
+    [ 0.190, 0.97,  0.10, 0.013],
+    [ 0.198, 0.89, -0.14, 0.013],
+    [ 0.192, 0.81, -0.38, 0.010],
+    [ 0.184, 0.76, -0.54, 0.004],
+  ];
+  for (let i = 0; i < waki.length - 1; i++) {
+    const a = waki[i], b = waki[i + 1];
+    m.limb(a[0], a[1], a[2], b[0], b[1], b[2], a[3], b[3], 8, 1, 0);
+  }
+  m.limb(0.180, 1.01, 0.20, 0.184, 0.99, 0.23, 0.036, 0.036, 12, 1, 0);
 
   return m.build();
 }
 
+function getBonsaiPads() {
+  const [tx, tz] = BONSAI_BASE;
+  const ty = terrainY(tx, tz) - 0.32;
+  return {
+    tx, ty, tz,
+    // Stratified asymmetric Japanese Moyogi / Niwaki horizontal cloud tiers [cx, cy, cz, rx, ry, rz, swayMask]
+    pads: [
+      [tx + 2.55, ty + 2.18, tz + 0.16, 1.55, 0.32, 1.08, 0.48],
+      [tx - 2.65, ty + 2.68, tz + 0.12, 1.75, 0.35, 1.18, 0.62],
+      [tx + 1.85, ty + 3.26, tz - 0.18, 1.38, 0.30, 0.98, 0.74],
+      [tx - 1.55, ty + 3.74, tz - 0.10, 1.20, 0.27, 0.92, 0.84],
+      [tx - 0.15, ty + 4.26, tz + 0.04, 1.68, 0.34, 1.14, 0.96],
+    ],
+  };
+}
+
 function buildProps() {
   const m = new MeshBuilder();
+  const { tx, ty, tz, pads } = getBonsaiPads();
 
-  // ---- Gnarled Japanese Black Pine: Catmull-Rom smoothed organic branches tapering to fine twigs
-  const drawBranch = (pts, seg0, mask0, mask1) => {
+  // Catmull-Rom smoothed continuous bark spline tubes (zero segment seams)
+  const drawBranch = (pts, seg, mask0, mask1) => {
     const dense = [];
     const n = pts.length - 1;
-    const sub = 3;
+    const sub = 5;
     for (let i = 0; i < n; i++) {
       const p0 = pts[max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[min(n, i + 2)];
-      const steps = i === n - 1 ? sub : sub;
-      for (let s = 0; s < steps; s++) {
+      for (let s = 0; s < sub; s++) {
         const t = s / sub, t2 = t * t, t3 = t2 * t;
         const c = [0, 1, 2, 3].map((k) =>
           0.5 * ((2 * p1[k]) + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3)
         );
-        c[3] = max(0.0035, c[3]);
+        c[3] = max(0.004, c[3]);
         dense.push(c);
       }
     }
     dense.push(pts[n]);
-    const dn = dense.length - 1;
-    for (let i = 0; i < dn; i++) {
-      const a = dense[i], b = dense[i + 1];
-      const seg = max(6, round(seg0 - (i / dn) * 4));
-      m.limb(a[0], a[1], a[2], b[0], b[1], b[2], a[3], b[3], seg, 3, mix(mask0, mask1, i / dn));
-    }
+    m.tube(dense, seg, 3, mask0, mask1);
   };
 
-  {
-    const tx = -11.4, tz = -15.4;
-    const ty = terrainY(tx, tz) - 0.42;
-
-    // Windswept gnarled main trunk tapering seamlessly into fine upper-crown twig
+  // Flared Nebari roots anchoring trunk to terrain
+  for (let i = 0; i < 4; i++) {
+    const a = i * (TAU / 4) + 0.45;
     drawBranch([
-      [tx,        ty,        tz,       0.27],
-      [tx - 0.45, ty + 0.95, tz - 0.1, 0.21],
-      [tx - 0.25, ty + 1.95, tz + 0.1, 0.16],
-      [tx + 0.55, ty + 2.85, tz - 0.1, 0.125],
-      [tx + 1.45, ty + 3.45, tz - 0.1, 0.092],
-      [tx + 2.35, ty + 3.78, tz,       0.062],
-      [tx + 3.10, ty + 3.95, tz + 0.05,0.036],
-      [tx + 3.75, ty + 4.04, tz + 0.06,0.016],
-      [tx + 4.20, ty + 4.08, tz + 0.05,0.005],
-    ], 12, 0.0, 0.88);
+      [tx + 0.15, ty + 0.45, tz, 0.24],
+      [tx + cos(a) * 0.65, ty + 0.12, tz + sin(a) * 0.55, 0.11],
+      [tx + cos(a) * 1.25, ty - 0.18, tz + sin(a) * 0.95, 0.02],
+    ], 8, 0.0, 0.02);
+  }
 
-    // Primary & secondary gnarled boughs + delicate terminal twigs (zero chopped caps)
-    const branches = [
-      [[tx - 0.22, ty + 2.00, tz + 0.08, 0.095], [tx - 1.15, ty + 2.42, tz + 0.18, 0.064], [tx - 2.05, ty + 2.66, tz + 0.16, 0.038], [tx - 2.75, ty + 2.78, tz + 0.10, 0.016], [tx - 3.25, ty + 2.82, tz + 0.08, 0.005]],
-      [[tx - 1.25, ty + 2.45, tz + 0.16, 0.042], [tx - 1.75, ty + 2.82, tz + 0.26, 0.020], [tx - 2.25, ty + 3.00, tz + 0.24, 0.006]],
-      [[tx + 0.55, ty + 2.85, tz - 0.10, 0.088], [tx + 1.65, ty + 2.82, tz + 0.16, 0.055], [tx + 2.65, ty + 2.94, tz + 0.26, 0.030], [tx + 3.45, ty + 3.04, tz + 0.28, 0.013], [tx + 3.95, ty + 3.10, tz + 0.26, 0.004]],
-      [[tx + 1.75, ty + 2.84, tz + 0.18, 0.038], [tx + 2.20, ty + 3.22, tz + 0.34, 0.018], [tx + 2.68, ty + 3.38, tz + 0.36, 0.005]],
-      [[tx + 0.18, ty + 2.58, tz - 0.06, 0.078], [tx - 0.65, ty + 3.18, tz - 0.18, 0.048], [tx - 1.48, ty + 3.55, tz - 0.20, 0.024], [tx - 2.15, ty + 3.74, tz - 0.18, 0.010], [tx - 2.58, ty + 3.80, tz - 0.16, 0.004]],
-      [[tx + 1.50, ty + 3.46, tz - 0.10, 0.052], [tx + 1.22, ty + 3.98, tz - 0.16, 0.026], [tx + 1.48, ty + 4.30, tz - 0.10, 0.011], [tx + 1.85, ty + 4.44, tz - 0.06, 0.004]],
-      [[tx + 2.40, ty + 3.78, tz,        0.036], [tx + 2.88, ty + 4.18, tz - 0.12, 0.018], [tx + 3.35, ty + 4.36, tz - 0.14, 0.005]],
-    ];
-    for (const bg of branches) drawBranch(bg, 9, 0.30, 0.95);
+  // Serpentine Moyogi S-curved main trunk rising cleanly through apex tier
+  drawBranch([
+    [tx + 0.18, ty,        tz,        0.36],
+    [tx - 0.65, ty + 0.72, tz - 0.08, 0.25],
+    [tx - 0.25, ty + 1.52, tz + 0.08, 0.19],
+    [tx + 0.78, ty + 2.32, tz - 0.04, 0.145],
+    [tx + 0.16, ty + 3.12, tz - 0.12, 0.105],
+    [tx - 0.52, ty + 3.74, tz - 0.04, 0.072],
+    [tx - 0.18, ty + 4.18, tz + 0.04, 0.032],
+    [tx + 0.10, ty + 4.28, tz + 0.05, 0.008],
+  ], 14, 0.0, 0.96);
+
+  // Horizontal sinuous boughs + fine sub-twigs supporting each staggered Niwaki cloud pad
+  const boughs = [
+    [[tx - 0.18, ty + 1.65, tz + 0.06, 0.11], [tx + 0.85, ty + 1.98, tz + 0.12, 0.078], [tx + 1.95, ty + 2.08, tz + 0.16, 0.044], [tx + 2.85, ty + 2.16, tz + 0.15, 0.008]],
+    [[tx - 0.24, ty + 1.56, tz + 0.08, 0.12], [tx - 1.25, ty + 2.18, tz + 0.14, 0.082], [tx - 2.25, ty + 2.52, tz + 0.12, 0.045], [tx - 3.05, ty + 2.66, tz + 0.10, 0.008]],
+    [[tx + 0.68, ty + 2.46, tz - 0.06, 0.085], [tx + 1.38, ty + 2.95, tz - 0.14, 0.050], [tx + 2.05, ty + 3.22, tz - 0.18, 0.008]],
+    [[tx - 0.15, ty + 3.25, tz - 0.10, 0.072], [tx - 0.92, ty + 3.55, tz - 0.12, 0.042], [tx - 1.72, ty + 3.72, tz - 0.10, 0.008]],
+  ];
+  for (let bi = 0; bi < boughs.length; bi++) drawBranch(boughs[bi], 10, 0.28, pads[bi][6]);
+
+  // Tiny twig core buds tucked invisibly inside dense sculpted pine needle clusters
+  for (const [cx, cy, cz, rx, ry, rz, swayMask] of pads) {
+    m.cloudPad(cx, cy - ry * 0.06, cz, rx * 0.20, ry * 0.26, rz * 0.20, 5, swayMask, 6, 8);
   }
 
   return m.build();
@@ -467,29 +551,21 @@ function makeWorld() {
     pushBlade(x, z, h, w, yaw, rr(0.16, 0.42), seed);
   }
 
-  // 3. Layered Bonsai Pine Needle Cloud Pads (dense fine organic rosette needle tufts)
+  // 3. Rich Dense Layered Pine Foliage Clusters forming organic sculptural Moyogi bonsai pads
   rseed(77);
   {
-    const tx = -11.4, tz = -15.4, ty = terrainY(tx, tz) - 0.42;
-    const pads = [
-      [tx + 3.45, ty + 4.02, tz + 0.04, 1.45, 0.34, 1300],
-      [tx - 2.60, ty + 2.84, tz + 0.12, 1.25, 0.30, 950],
-      [tx + 3.30, ty + 3.12, tz + 0.26, 1.25, 0.30, 950],
-      [tx - 2.05, ty + 3.74, tz - 0.18, 1.15, 0.28, 900],
-      [tx + 1.72, ty + 4.38, tz - 0.08, 1.05, 0.26, 800],
-      [tx + 2.75, ty + 4.30, tz - 0.10, 0.95, 0.24, 720],
-    ];
-    for (const [cx, cy, cz, radX, radY, cnt] of pads) {
-      const n = round(cnt * GRASS_MUL);
+    const { pads } = getBonsaiPads();
+    for (const [cx, cy, cz, radX, radY, radZ] of pads) {
+      const n = round(3100 * GRASS_MUL);
       for (let i = 0; i < n; i++) {
-        const r = pow(rnd(), 0.68) * radX, a = rnd() * TAU;
-        const px = cx + cos(a) * r;
-        const pz = cz + sin(a) * r * 0.62;
-        const dome = sqrt(max(0, 1 - pow(r / radX, 2.0)));
-        const py = cy + (rnd() - 0.42) * 2.0 * radY * dome;
+        // Fill full flattened domed tier volume with overlapping clustered evergreen needle rosettes
+        const r = pow(rnd(), 0.56), a = rnd() * TAU;
+        const px = cx + cos(a) * radX * r;
+        const pz = cz + sin(a) * radZ * r;
+        const dome = sqrt(max(0, 1 - r * r));
+        const py = cy + (rnd() - 0.35) * 1.95 * radY * (0.35 + 0.65 * dome);
         if (px >= GX0 && px <= GX1 && pz >= GZ0 && pz <= GZ1) {
-          // Negative curve marks pine needle tuft in W_GRASS
-          cells[cellOf(px, pz)].push(px, py, pz, rr(0.22, 0.52), rr(0, TAU), rr(0.011, 0.022), -rr(0.18, 0.55), -rr(0.02, 0.98));
+          cells[cellOf(px, pz)].push(px, py, pz, rr(0.24, 0.48), rr(0, TAU), rr(0.024, 0.048), -rr(0.28, 0.72), -rr(0.02, 0.98));
         }
       }
     }
@@ -643,7 +719,7 @@ const mute = () => { muted = !muted; if (OUT) OUT.gain.setTargetAtTime(muted ? 0
 document.addEventListener('visibilitychange', () => { if (AC) document.hidden ? AC.suspend() : AC.resume(); });
 
 // ============================================================================
-// WebGPU renderer, 4x MSAA + Bloom + AgX post, camera, controls
+// WebGPU renderer, 24h cycle, manual Ronin control, C-angle switcher, shortcut HUD
 // ============================================================================
 const $ = (id) => document.getElementById(id);
 const canvas = $('c'), info = $('i'), body = document.body;
@@ -654,14 +730,13 @@ const say = (m, to, ms) => {
   if (!dead) $('s').textContent = m;
   const a = $('b').animate({ transform: [`scaleX(${loaded})`, `scaleX(${to})`] }, { duration: ms, fill: 'forwards', easing: 'cubic-bezier(.3,.5,.5,1)' });
   loaded = to;
-  return new Promise((r) => { a.ready.then(() => setTimeout(r)); setTimeout(r, document.hidden ? 0 : 750); });
+  return new Promise((r) => { a.ready.then(() => setTimeout(r)); setTimeout(r, document.hidden ? 0 : 650); });
 };
 const fail = (m) => { throw new Error(m, { cause: 1 }); };
 
 if (!navigator.gpu) fail('This scene needs WebGPU. Try Chrome or Edge on desktop.');
 const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
 if (!adapter) fail('No WebGPU adapter found.');
-$('w').hidden = !!navigator.userAgentData;
 
 const hasTS = adapter.features.has('timestamp-query');
 const device = await adapter.requestDevice({ requiredFeatures: hasTS ? ['timestamp-query'] : [] });
@@ -702,7 +777,7 @@ const tex = (w, h, format, usage, samples = 1) =>
 
 // ---------------------------------------------------------------- static layouts & pipelines
 const sLin = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
-const U_FLOATS = 44; // 176 bytes
+const U_FLOATS = 56; // 224 bytes matching WGSL U
 const UB = new Float32Array(U_FLOATS);
 const ubo = device.createBuffer({ size: U_FLOATS * 4, usage: BU.UNIFORM | BU.COPY_DST });
 
@@ -721,7 +796,7 @@ const bglPost = device.createBindGroupLayout({
 });
 const plPost = device.createPipelineLayout({ bindGroupLayouts: [bglPost] });
 
-await say('Compiling crimson-sun shaders…', 0.20, 300);
+await say('Compiling 24-hour atmosphere shaders…', 0.22, 260);
 const [mSky, mSolid, mGrass, mBird, mEmber, mPost] = await Promise.all([
   mod(W_SKY, 'sky'),
   mod(W_SOLID, 'solid'),
@@ -813,7 +888,7 @@ const pUp = postPipe('fsUp', HDR, true);
 const pPost = postPipe('fsPost', FMT);
 
 // ---------------------------------------------------------------- build procedural world
-await say('Sculpting mountain & Ronin…', 0.48, 450);
+await say('Sculpting Moyogi bonsai & Ronin…', 0.48, 360);
 const terr = buildTerrainMesh();
 const props = buildProps();
 const ronin = buildRonin();
@@ -821,43 +896,92 @@ const vbTerr = buf(terr.vb, BU.VERTEX), ibTerr = buf(terr.ib, BU.INDEX);
 const vbProps = buf(props.vb, BU.VERTEX), ibProps = buf(props.ib, BU.INDEX);
 const vbRonin = buf(ronin.vb, BU.VERTEX), ibRonin = buf(ronin.ib, BU.INDEX);
 
-await say('Growing wind-swept grass…', 0.78, 650);
+await say('Growing wind-swept grass & mist…', 0.78, 520);
 const world = makeWorld();
 const ibGrass = buf(world.grass, BU.VERTEX);
 const ibBirds = buf(world.birds, BU.VERTEX);
 const ibEmbers = buf(world.embers, BU.VERTEX);
 
-// ---------------------------------------------------------------- sun & viewpoints
-const SUN = (() => { const v = [0.06, 0.165, -0.984]; const l = hypot(...v); return v.map((c) => c / l); })();
-const SUN_RAD = 0.285;
+// ---------------------------------------------------------------- 24h cycle & Camera Angles (cycled with C)
+const SUN_RAD = 0.265;
+const MOON_RAD = 0.245;
+const DAY_SPEED = 0.28; // hours per second (~85s full 24h day-night loop)
+let hours = qs.has('hour') ? ((Number(qs.get('hour')) % 24) + 24) % 24 : 5.6;
+let timePaused = qs.get('pause') === '1';
 
-const POSES = [
-  // 1. Exact reference composition: low in tall dark grass behind Ronin, bonsai left, giant crimson sun & sloped ridge
-  [0.2, terrainY(0.2, -3.8) + 1.02, -3.8, -0.6, terrainY(-0.6, -35) + 4.8, -35.0],
-  // 2. Closer side-profile of Ronin hat & katana against sun limb
-  [-4.2, terrainY(-4.2, -9.8) + 1.35, -9.8, 1.6, terrainY(1.6, -24) + 3.2, -24.0],
-  // 3. Under the gnarled pine tree looking across the ridge toward the sun
-  [-15.8, terrainY(-15.8, -11.6) + 1.45, -11.6, 0.2, terrainY(0.2, -32.0) + 4.4, -32.0],
-  // 4. Low grass macro shot looking through swaying crimson blades
-  [4.5, terrainY(4.5, -6.5) + 0.72, -6.5, -1.2, terrainY(-1.2, -28) + 3.0, -28.0],
-  // 5. Elevated ridge overlook showing valley mist and mountain silhouette
-  [18.0, terrainY(18.0, 14.0) + 9.5, 14.0, 0.0, terrainY(0.0, -35) + 3.0, -35.0],
-  // 6. Front-side twilight silhouette looking back from the valley toward the Ronin
-  [3.5, terrainY(3.5, -24.0) + 1.6, -24.0, -1.4, terrainY(-1.4, -11.5) + 1.4, -11.5],
+const phaseName = (h) => {
+  if (h >= 21.8 || h < 4.5) return 'Midnight Moon';
+  if (h < 7.2) return 'Amber Dawn';
+  if (h < 10.8) return 'Coral Morning';
+  if (h < 15.2) return 'Emerald Midday';
+  if (h < 17.6) return 'Golden-Rose Sunset';
+  if (h < 19.6) return 'Crimson Dusk';
+  return 'Silver Moonrise';
+};
+
+const ANGLES = [
+  { name: 'Epic Horizon',       dist: 8.6,  relYaw:  0.18, pit:  0.03, targetY: 1.32, fov: 46, chase: false },
+  { name: 'Samurai Follow',     dist: 4.5,  relYaw:  0.16, pit: -0.09, targetY: 1.38, fov: 50, chase: true  },
+  { name: 'Blade & Hat Profile',dist: 3.5,  relYaw:  0.26, pit:  0.03, targetY: 1.30, fov: 44, chase: false },
+  { name: 'Meadow Worm’s-Eye',  dist: 4.6,  relYaw: -0.48, pit:  0.14, targetY: 1.46, fov: 50, chase: false },
+  { name: 'Bonsai Sanctuary',   dist: 0,    eye: [-16.2, -10.8], look: [-3.0, -16.8], targetY: 1.6, fov: 46, chase: false },
+  { name: 'Skyline Overlook',   dist: 24.5, relYaw: -0.52, pit: -0.26, targetY: 1.20, fov: 52, chase: false },
 ];
+
+let camIdx = clamp((Number(qs.get('pose')) || 1) - 1, 0, ANGLES.length - 1);
+let orbitYaw = 0, orbitPit = 0, zoomMul = 1.0, fovNow = 46;
+let freeFly = false;
+
+// Ronin manual state (zero automatic movement)
+const R = {
+  x: -1.4,
+  z: -11.5,
+  y: terrainY(-1.4, -11.5) - 0.05,
+  yaw: 1.15,
+  vx: 0,
+  vz: 0,
+  walkPhase: 0,
+  walkBlend: 0,
+};
 
 const F = new Float64Array(16);
 const CX = 0, CY = 1, CZ = 2, YAW = 3, PIT = 4, VX = 5, VY = 6, VZ = 7, TIME = 8, LAST = 9, GPU = 10;
-let freeFly = false;
 
-function applyPose(idx) {
-  const p = POSES[clamp(idx, 0, POSES.length - 1)];
-  F[CX] = p[0]; F[CY] = p[1]; F[CZ] = p[2];
-  const dx = p[3] - p[0], dy = p[4] - p[1], dz = p[5] - p[2];
-  F[YAW] = atan2(dx, -dz);
-  F[PIT] = atan2(dy, hypot(dx, dz));
-  F[VX] = F[VY] = F[VZ] = 0;
-  freeFly = idx === 4;
+function angleCamGoal(idx) {
+  const a = ANGLES[idx];
+  if (a.eye) {
+    const ey = terrainY(a.eye[0], a.eye[1]) + 1.5;
+    const lx = mix(a.look[0], R.x, 0.25), lz = mix(a.look[1], R.z, 0.25);
+    const ly = terrainY(lx, lz) + 2.4;
+    const dx = lx - a.eye[0], dy = ly - ey, dz = lz - a.eye[1];
+    const yaw = atan2(dx, -dz) + orbitYaw;
+    const pit = clamp(atan2(dy, hypot(dx, dz)) + orbitPit, -1.35, 1.35);
+    return { cx: a.eye[0], cy: ey, cz: a.eye[1], yaw, pit, fov: a.fov };
+  }
+  const baseYaw = (a.chase ? R.yaw - PI : 0) + a.relYaw + orbitYaw;
+  const pit = clamp(a.pit + orbitPit, -1.35, 1.35);
+  const d = a.dist * zoomMul;
+  const tx = R.x, ty = R.y + a.targetY, tz = R.z;
+  // Camera sits backward along -fwd where fwd = (sin(yaw)*cos(pit), sin(pit), -cos(yaw)*cos(pit))
+  const cp = cos(pit), sp = sin(pit), sy = sin(baseYaw), cy = cos(baseYaw);
+  const fx = sy * cp, fy = sp, fz = -cy * cp;
+  let cx = clamp(tx - fx * d, GX0 + 2, GX1 - 2);
+  let cz = clamp(tz - fz * d, GZ0 + 2, GZ1 - 2);
+  let cyPos = ty - fy * d;
+  const minGround = terrainY(cx, cz) + (idx === 3 ? 0.42 : 0.65);
+  if (cyPos < minGround) cyPos = minGround;
+  return { cx, cy: cyPos, cz, yaw: baseYaw, pit, fov: a.fov };
+}
+
+function selectAngle(idx, snap = false) {
+  camIdx = ((idx % ANGLES.length) + ANGLES.length) % ANGLES.length;
+  freeFly = false;
+  orbitYaw = 0; orbitPit = 0; zoomMul = 1.0;
+  if (snap) {
+    const g = angleCamGoal(camIdx);
+    F[CX] = g.cx; F[CY] = g.cy; F[CZ] = g.cz;
+    F[YAW] = g.yaw; F[PIT] = g.pit; fovNow = g.fov;
+  }
 }
 
 // ---------------------------------------------------------------- resize & MSAA render targets
@@ -902,35 +1026,35 @@ function rebuildTargets() {
     bw = max(2, bw >> 1); bh = max(2, bh >> 1);
   }
   bgDown = [makePostBG(vHdr, vHdr)];
-  for (let i = 1; i < 5; i++) bgDown.push(makePostBG(vBlm[i - 1], vBlm[i - 1]));
+  for (let i = 0; i < 4; i++) bgDown.push(makePostBG(vBlm[i], vHdr));
   bgUp = [];
-  for (let i = 3; i >= 0; i--) bgUp.push(makePostBG(vBlm[i + 1], vBlm[i + 1]));
+  for (let i = 0; i < 4; i++) bgUp.push(makePostBG(vBlm[4 - i], vHdr));
   bgPost = makePostBG(vHdr, vBlm[0]);
 
   passScene = {
     colorAttachments: [AA > 1 ? colorAtt(vMsaa, true, vHdr) : colorAtt(vHdr, true)],
-    depthStencilAttachment: { view: vDepth, depthClearValue: 0.0, depthLoadOp: 'clear', depthStoreOp: 'store' },
+    depthStencilAttachment: { view: vDepth, depthLoadOp: 'clear', depthStoreOp: 'discard', depthClearValue: 0 },
   };
   bloomPass = [];
   for (let i = 0; i < 5; i++) bloomPass.push({ colorAttachments: [colorAtt(vBlm[i], true)] });
-  for (let i = 3; i >= 0; i--) bloomPass.push({ colorAttachments: [colorAtt(vBlm[i], false)] });
-  passPost = { colorAttachments: [colorAtt(vHdr, true)] };
+  for (let i = 0; i < 4; i++) bloomPass.push({ colorAttachments: [colorAtt(vBlm[3 - i], false)] });
+  passPost = { colorAttachments: [colorAtt(undefined, false)] };
 }
 
 function resize() {
-  const fw = Number(qs.get('w')) || 0;
-  const fh = Number(qs.get('h')) || 0;
-  const dpr = min(devicePixelRatio || 1, 2);
-  DW = fw || max(320, round(innerWidth * dpr));
-  DH = fh || max(180, round(innerHeight * dpr));
-  const area = DW * DH;
-  const tgt = fw ? area : clamp(pix, PIXMIN, min(PIXMAX, area));
-  const sc = sqrt(tgt / area);
-  const nw = max(320, round(DW * sc)), nh = max(180, round(DH * sc));
-  if (nw === W && nh === H) return;
-  W = nw; H = nh;
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  DW = Math.max(1, Math.round(innerWidth * dpr));
+  DH = Math.max(1, Math.round(innerHeight * dpr));
+  const qw = Number(qs.get('w')), qh = Number(qs.get('h'));
+  if (qw > 0 && qh > 0) {
+    W = qw; H = qh;
+  } else {
+    const sc = Math.min(1, Math.sqrt(Math.min(pix, DW * DH) / (DW * DH)));
+    W = Math.max(64, Math.round(DW * sc));
+    H = Math.max(64, Math.round(DH * sc));
+  }
   canvas.width = W; canvas.height = H;
-  ctx.configure({ device, format: FMT, alphaMode: 'opaque', usage: TU.RENDER_ATTACHMENT | TU.COPY_SRC });
+  ctx.configure({ device, format: FMT, usage: TU.RENDER_ATTACHMENT | TU.COPY_SRC, alphaMode: 'opaque' });
   rebuildTargets();
 }
 
@@ -960,6 +1084,31 @@ function cellVisible(cx, cz, loY, hiY, rPad) {
   return true;
 }
 
+// ---------------------------------------------------------------- celestial sun & moon arcs over 24 hours
+function updateCelestial(hr) {
+  // Sun trajectory: Dawn left-horizon (~05:00) -> high overhead Noon (~12:30) -> Crimson Dusk right-horizon (~18:30)
+  const su = clamp((hr - 4.8) / 14.4, 0, 1);
+  const sunEl = 0.06 + sin(su * PI) * 0.52;
+  const sunAz = mix(-0.18, 0.14, su);
+  const sdx = sin(sunAz) * cos(sunEl), sdy = sin(sunEl), sdz = -cos(sunAz) * cos(sunEl);
+  const sl = hypot(sdx, sdy, sdz) || 1;
+  UB[32] = sdx / sl; UB[33] = sdy / sl; UB[34] = sdz / sl; UB[35] = SUN_RAD;
+
+  // Moon trajectory: arches cleanly above the lower right-shoulder ridge (like ref pin 2 & 4)
+  const mHr = hr < 12 ? hr + 24 : hr;
+  const mu = clamp((mHr - 18.8) / 10.6, 0, 1);
+  const moonEl = 0.14 + sin(mu * PI) * 0.24;
+  const moonAz = mix(0.06, 0.26, mu);
+  const mdx = sin(moonAz) * cos(moonEl), mdy = sin(moonEl), mdz = -cos(moonAz) * cos(moonEl);
+  const ml = hypot(mdx, mdy, mdz) || 1;
+  UB[52] = mdx / ml; UB[53] = mdy / ml; UB[54] = mdz / ml; UB[55] = MOON_RAD;
+
+  const sunVis = sstep(4.6, 5.4, hr) * (1.0 - sstep(18.7, 19.6, hr));
+  const moonVis = sstep(18.8, 19.9, mHr) * (1.0 - sstep(28.4, 29.6, mHr));
+  const dayLight = sunVis * (0.25 + 0.75 * sin(su * PI));
+  return { sunVis, moonVis, dayLight };
+}
+
 // ---------------------------------------------------------------- render frame
 const submitList = [null];
 let frameIdx = 0;
@@ -974,8 +1123,7 @@ function render() {
   const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
 
   const aspect = W / H;
-  const fovY = 48 * (PI / 180);
-  const tanHalf = Math.tan(fovY * 0.5);
+  const tanHalf = Math.tan(fovNow * (PI / 360));
   const f = 1.0 / tanHalf;
   const near = 0.15;
 
@@ -995,19 +1143,12 @@ function render() {
   UB[20] = fx; UB[21] = fy;    UB[22] = fz; UB[23] = tanHalf;
   UB[24] = rx; UB[25] = ry;    UB[26] = rz; UB[27] = aspect;
   UB[28] = ux; UB[29] = uy;    UB[30] = uz; UB[31] = drawDist;
-  UB[32] = SUN[0]; UB[33] = SUN[1]; UB[34] = SUN[2]; UB[35] = SUN_RAD;
-  UB[36] = 1.02; UB[37] = 0.12; UB[38] = 1.0; UB[39] = 0;
 
-  // Live walking Ronin patrolling calmly along a scenic elliptical path across the ridge
-  const walkT = F[TIME] * 0.14;
-  const rxR = RONIN_POS[0] + sin(walkT) * 4.8;
-  const rzR = RONIN_POS[1] + (cos(walkT) - 1.0) * 2.2;
-  const dxR = cos(walkT) * 4.8;
-  const dzR = -sin(walkT) * 2.2;
-  UB[40] = rxR;
-  UB[41] = terrainY(rxR, rzR) - 0.08;
-  UB[42] = rzR;
-  UB[43] = atan2(dxR, dzR);
+  const cel = updateCelestial(hours);
+  UB[36] = 1.02; UB[37] = mix(0.16, 0.10, cel.dayLight); UB[38] = 1.0; UB[39] = cel.dayLight;
+  UB[40] = R.x; UB[41] = R.y; UB[42] = R.z; UB[43] = R.yaw;
+  UB[44] = hours / 24.0; UB[45] = hours; UB[46] = cel.sunVis; UB[47] = cel.moonVis;
+  UB[48] = R.walkPhase; UB[49] = R.walkBlend; UB[50] = sin(F[TIME] * 1.4); UB[51] = 0;
 
   Q.writeBuffer(ubo, 0, UB);
   extractPlanes(UB);
@@ -1034,7 +1175,6 @@ function render() {
   rp.setVertexBuffer(0, vbRonin); rp.setIndexBuffer(ibRonin, 'uint32');
   rp.drawIndexed(ronin.ni);
 
-  // Cell-culled grass & pine needles
   rp.setVertexBuffer(0, ibGrass);
   const halfCell = max(CWX, CWZ) * 0.5 + 1.5;
   rp.setPipeline(pGrassHi);
@@ -1064,16 +1204,13 @@ function render() {
     }
   }
 
-  // Circling silhouette birds
   rp.setPipeline(pBird);
   rp.setVertexBuffer(0, ibBirds);
   rp.draw(6, world.nBirds);
 
-  // Sky + Giant Crimson Sun at far plane (z = 0.0)
   rp.setPipeline(pSky);
   rp.draw(3);
 
-  // Drifting glowing embers
   if (world.nEmbers) {
     rp.setPipeline(pEmber);
     rp.setVertexBuffer(0, ibEmbers);
@@ -1157,11 +1294,19 @@ async function saveShot(buf, bpr) {
   document.title = 'SHOT DONE';
 }
 
-// ---------------------------------------------------------------- controls & frame loop
-let kf = 0, kb = 0, kl = 0, kr = 0, ku = 0, kd = 0, ks = 0;
+// ---------------------------------------------------------------- controls & frame loop (zero UI buttons!)
+let kf = 0, kb = 0, kl = 0, kr = 0, ku = 0, kd = 0, ks = 0, tBack = 0, tFwd = 0;
 let mdx = 0, mdy = 0, lkx = 0, lky = 0, l2x = 0, l2y = 0;
-let hud = false, hN = 0, hT = 0;
-let menu = qs.get('ui') !== '0';
+let hud = qs.get('hud') === '1', hN = 0, hT = 0;
+if (hud) info.className = 'on';
+
+const wrapAngle = (a) => ((a + PI) % TAU + TAU) % TAU - PI;
+const fmtClock = (hr) => {
+  const mTotal = Math.floor(((hr % 24 + 24) % 24) * 60);
+  const hh = String(Math.floor(mTotal / 60)).padStart(2, '0');
+  const mm = String(mTotal % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+};
 
 function frame(now) {
   requestAnimationFrame(frame);
@@ -1170,9 +1315,13 @@ function frame(now) {
   const dt = min(dtr / 1000, 0.1);
   F[TIME] += dt;
 
+  // Live 24-hour progression + manual [ / ] time scrub
+  if (!timePaused) hours = (hours + DAY_SPEED * dt) % 24;
+  if (tFwd - tBack !== 0) hours = ((hours + (tFwd - tBack) * 2.4 * dt) % 24 + 24) % 24;
+
   if (!qs.get('w') && dtr < 1000) {
     dynT += dtr; dynN++;
-    if (dynT > (menu ? 450 : 1100)) {
+    if (dynT > 900) {
       const avg = dynT / dynN;
       const g = dynGN ? dynG / dynGN : 0;
       let k = 1;
@@ -1194,114 +1343,170 @@ function frame(now) {
     }
   }
 
+  // Mouse look smoothing
   const kq = 1 - exp(-dt * 28);
-  lkx += mdx * 0.0021; lky += mdy * 0.0021; mdx = 0; mdy = 0;
+  lkx += mdx * 0.0022; lky += mdy * 0.0022; mdx = 0; mdy = 0;
   const ax = lkx * kq, ay = lky * kq; lkx -= ax; lky -= ay; l2x += ax; l2y += ay;
   const dyw = l2x * kq, dpt = l2y * kq; l2x -= dyw; l2y -= dpt;
-  F[YAW] += dyw;
-  F[PIT] = clamp(F[PIT] - dpt, -1.52, 1.52);
 
-  const sp = ks ? 16 : 5.5;
-  const k = 1 - exp(-dt * 5.5);
   const mf = kf - kb, mr = kr - kl, mu = ku - kd;
-  const sy = sin(F[YAW]), cy = cos(F[YAW]), cp = cos(F[PIT]), spt = sin(F[PIT]);
-  const dirX = sy * (freeFly ? cp : 1) * mf + cy * mr;
-  const dirY = freeFly ? spt * mf + mu : 0;
-  const dirZ = -cy * (freeFly ? cp : 1) * mf + sy * mr;
 
-  F[VX] += (dirX * sp - F[VX]) * k;
-  F[VY] += (dirY * sp - F[VY]) * k;
-  F[VZ] += (dirZ * sp - F[VZ]) * k;
+  if (freeFly) {
+    // Free-Fly exploration camera
+    F[YAW] += dyw;
+    F[PIT] = clamp(F[PIT] - dpt, -1.52, 1.52);
+    const sp = ks ? 16 : 6.0;
+    const k = 1 - exp(-dt * 6.0);
+    const sy = sin(F[YAW]), cy = cos(F[YAW]), cp = cos(F[PIT]), spt = sin(F[PIT]);
+    const dirX = sy * cp * mf + cy * mr;
+    const dirY = spt * mf + mu;
+    const dirZ = -cy * cp * mf + sy * mr;
+    F[VX] += (dirX * sp - F[VX]) * k;
+    F[VY] += (dirY * sp - F[VY]) * k;
+    F[VZ] += (dirZ * sp - F[VZ]) * k;
+    F[CX] = clamp(F[CX] + F[VX] * dt, GX0 + 4, GX1 - 4);
+    F[CZ] = clamp(F[CZ] + F[VZ] * dt, GZ0 + 4, GZ1 - 4);
+    const floorY = terrainY(F[CX], F[CZ]) + 0.9;
+    F[CY] = clamp(F[CY] + F[VY] * dt, floorY, 65);
+    R.walkBlend *= exp(-dt * 8.0);
+    R.vx *= exp(-dt * 8.0);
+    R.vz *= exp(-dt * 8.0);
+  } else {
+    // Manual Ronin control ONLY (camera orbits smoothly, WASD/Arrows move the Ronin!)
+    orbitYaw += dyw;
+    orbitPit = clamp(orbitPit - dpt, -0.75, 0.75);
 
-  let nx = clamp(F[CX] + F[VX] * dt, GX0 + 4, GX1 - 4);
-  let nz = clamp(F[CZ] + F[VZ] * dt, GZ0 + 4, GZ1 - 4);
-  let ny = F[CY] + F[VZ] * 0 + F[VY] * dt;
-  const ground = terrainY(nx, nz) + 1.25;
-  if (freeFly) ny = clamp(ny, ground - 0.25, 65);
-  else ny = mix(ny, ground + mu * 0.65, 1 - exp(-dt * 9));
-  F[CX] = nx; F[CY] = ny; F[CZ] = nz;
+    const kR = 1 - exp(-dt * 9.0);
+    let moveX = sin(F[YAW]) * mf + cos(F[YAW]) * mr;
+    let moveZ = -cos(F[YAW]) * mf + sin(F[YAW]) * mr;
+    const mag = hypot(moveX, moveZ);
+    const targetSp = ks ? 7.8 : 3.6;
+    if (mag > 0.01) {
+      moveX /= mag; moveZ /= mag;
+      R.vx += (moveX * targetSp - R.vx) * kR;
+      R.vz += (moveZ * targetSp - R.vz) * kR;
+    } else {
+      R.vx += -R.vx * kR;
+      R.vz += -R.vz * kR;
+    }
+    const rSpeed = hypot(R.vx, R.vz);
+    if (rSpeed > 0.06) {
+      const targetYaw = atan2(R.vx, R.vz);
+      R.yaw += wrapAngle(targetYaw - R.yaw) * (1 - exp(-dt * 9.5));
+      R.walkPhase += rSpeed * dt * 1.45;
+    }
+    R.walkBlend += (clamp(rSpeed / 3.0, 0, 1) - R.walkBlend) * (1 - exp(-dt * 10.0));
+    R.x = clamp(R.x + R.vx * dt, GX0 + 6, GX1 - 6);
+    R.z = clamp(R.z + R.vz * dt, GZ0 + 6, GZ1 - 6);
+    R.y = terrainY(R.x, R.z) - 0.05;
 
-  if (tickAudio) tickAudio(clamp(hypot(F[VX], F[VZ]) / 12, 0, 1));
+    // Smooth camera glide to selected C angle framing the Ronin
+    const g = angleCamGoal(camIdx);
+    const kc = 1 - exp(-dt * 7.5);
+    F[CX] = mix(F[CX], g.cx, kc);
+    F[CY] = mix(F[CY], g.cy, kc);
+    F[CZ] = mix(F[CZ], g.cz, kc);
+    F[YAW] += wrapAngle(g.yaw - F[YAW]) * kc;
+    F[PIT] = mix(F[PIT], g.pit, kc);
+    fovNow = mix(fovNow, g.fov, kc);
+  }
+
+  if (tickAudio) tickAudio(clamp(hypot(R.vx, R.vz) / 8 + (freeFly ? hypot(F[VX], F[VZ]) / 12 : 0), 0, 1));
   render();
 
   if (hud) {
     hN++; hT += dtr / 1000;
-    if (hT > 0.45) {
-      info.textContent = `${(hN / hT).toFixed(0)} fps · GPU ${F[GPU].toFixed(2)} ms · ${W}x${H} · ${AA}x MSAA`;
+    if (hT > 0.25) {
+      const qName = ['Low', 'Med', 'High'][LV];
+      info.textContent =
+        `${fmtClock(hours)} · ${phaseName(hours)}${timePaused ? ' (Paused)' : ' (Live 24h)'}\n` +
+        `Camera [C]: ${camIdx + 1}/${ANGLES.length} ${ANGLES[camIdx].name}${freeFly ? ' · Free-Fly [F]' : ''}\n` +
+        `${(hN / hT).toFixed(0)} fps · GPU ${F[GPU].toFixed(2)} ms · ${W}x${H} · ${AA}x MSAA · ${qName} [P]\n` +
+        `WASD/Arrows Move Ronin · Shift Sprint · Mouse Look · Scroll Zoom\n` +
+        `C Angle (1-6) · F Free-Fly · Space Play/Pause · [ ] Time · 7-0 Presets · R Reset · M Audio · H HUD`;
       hN = 0; hT = 0;
     }
   }
 }
 
-// ---------------------------------------------------------------- input & UI
-const release = () => { kf = kb = kl = kr = ku = kd = ks = 0; };
+// ---------------------------------------------------------------- input shortcuts (zero buttons)
+const release = () => { kf = kb = kl = kr = ku = kd = ks = tBack = tFwd = 0; };
 const capture = () => {
   sound();
   const p = canvas.requestPointerLock?.({ unadjustedMovement: true });
   if (p && p.catch) p.catch(() => canvas.requestPointerLock?.()).catch(() => {});
 };
-const ui = (m) => {
-  if (dead) return;
-  menu = m;
-  body.className = m ? 'm' : document.pointerLockElement === canvas ? 'g p' : 'g';
-  if (m) { release(); setTimeout(() => menu && $('d').focus(), 80); }
-  else document.activeElement?.blur?.();
-};
 
 addEventListener('keydown', (e) => {
-  if (e.code === 'KeyM' && !e.repeat) { sound(); mute(); return; }
-  if (e.code === 'KeyH' && !e.repeat) { hud = !hud; if (!hud) info.textContent = ''; return; }
-  if (menu) return;
   sound();
   switch (e.code) {
-    case 'KeyW': kf = 1; break; case 'KeyS': kb = 1; break;
-    case 'KeyA': kl = 1; break; case 'KeyD': kr = 1; break;
-    case 'KeyE': case 'Space': ku = 1; break;
-    case 'KeyQ': case 'KeyC': kd = 1; break;
+    case 'KeyW': case 'ArrowUp': kf = 1; break;
+    case 'KeyS': case 'ArrowDown': kb = 1; break;
+    case 'KeyA': case 'ArrowLeft': kl = 1; break;
+    case 'KeyD': case 'ArrowRight': kr = 1; break;
+    case 'KeyE': ku = 1; break;
+    case 'KeyQ': kd = 1; break;
     case 'ShiftLeft': case 'ShiftRight': ks = 1; break;
+    case 'BracketLeft': tBack = 1; break;
+    case 'BracketRight': tFwd = 1; break;
     default:
       if (!e.repeat) {
-        if (e.code === 'Escape') ui(true);
+        if (e.code === 'KeyC') selectAngle(camIdx + 1, false);
+        else if (e.code >= 'Digit1' && e.code <= 'Digit6') selectAngle(e.code.charCodeAt(5) - 49, false);
+        else if (e.code === 'Digit7') hours = 5.5;   // Dawn Amber
+        else if (e.code === 'Digit8') hours = 12.5;  // Emerald Noon
+        else if (e.code === 'Digit9') hours = 18.5;  // Crimson Dusk
+        else if (e.code === 'Digit0') hours = 0.0;   // Midnight Moon
+        else if (e.code === 'Space') { timePaused = !timePaused; e.preventDefault(); }
         else if (e.code === 'KeyF') freeFly = !freeFly;
-        else if (e.code >= 'Digit1' && e.code <= 'Digit6') applyPose(e.code.charCodeAt(5) - 49);
+        else if (e.code === 'KeyM') mute();
+        else if (e.code === 'KeyH') {
+          hud = !hud;
+          info.className = hud ? 'on' : '';
+          if (hud) { hT = 1; hN = 0; }
+        }
+        else if (e.code === 'KeyP') { keep('earthly_ronin', (LV + 2) % 3); location.reload(); }
+        else if (e.code === 'KeyR') {
+          R.x = -1.4; R.z = -11.5; R.y = terrainY(R.x, R.z) - 0.05; R.yaw = 1.15; R.vx = R.vz = 0;
+          selectAngle(0, false);
+        }
       }
   }
 });
 addEventListener('keyup', (e) => {
   switch (e.code) {
-    case 'KeyW': kf = 0; break; case 'KeyS': kb = 0; break;
-    case 'KeyA': kl = 0; break; case 'KeyD': kr = 0; break;
-    case 'KeyE': case 'Space': ku = 0; break;
-    case 'KeyQ': case 'KeyC': kd = 0; break;
+    case 'KeyW': case 'ArrowUp': kf = 0; break;
+    case 'KeyS': case 'ArrowDown': kb = 0; break;
+    case 'KeyA': case 'ArrowLeft': kl = 0; break;
+    case 'KeyD': case 'ArrowRight': kr = 0; break;
+    case 'KeyE': ku = 0; break;
+    case 'KeyQ': kd = 0; break;
     case 'ShiftLeft': case 'ShiftRight': ks = 0; break;
+    case 'BracketLeft': tBack = 0; break;
+    case 'BracketRight': tFwd = 0; break;
   }
 });
 
-canvas.addEventListener('click', () => { if (!menu) capture(); });
+canvas.addEventListener('click', capture);
+canvas.addEventListener('wheel', (e) => {
+  zoomMul = clamp(zoomMul * exp(e.deltaY * 0.001), 0.45, 2.2);
+}, { passive: true });
 addEventListener('mousemove', (e) => {
-  if (document.pointerLockElement === canvas || (!menu && (e.buttons & 1))) {
+  if (document.pointerLockElement === canvas || (e.buttons & 1)) {
     mdx += e.movementX; mdy += e.movementY;
   }
 });
 addEventListener('blur', release);
 addEventListener('resize', resize);
-
-$('d').onclick = () => { sound(); ui(false); $('d').textContent = 'Resume'; capture(); };
-$('o').onclick = () => ui(true);
-$('q').querySelectorAll('button').forEach((b, i) => {
-  const tier = 2 - i;
-  if (tier === LV) b.className = 'on';
-  else b.onclick = () => { keep('earthly_ronin', tier); location.reload(); };
-});
 document.addEventListener('pointerlockchange', () => {
-  if (!menu) body.className = document.pointerLockElement === canvas ? 'g p' : 'g';
+  if (!dead) body.className = document.pointerLockElement === canvas ? 'g p' : 'g';
 });
 
-// ---------------------------------------------------------------- boot
-applyPose((Number(qs.get('pose')) || 1) - 1);
+// ---------------------------------------------------------------- boot directly into scene
+selectAngle(camIdx, true);
 resize();
 
-await say('Lighting the crimson sun…', 0.96, 300);
+await say('Lighting the 24-hour horizon…', 0.96, 260);
 keep('earthlyRoninLoad', 1);
 addEventListener('pagehide', () => keep('earthlyRoninLoad', ''));
 
@@ -1309,7 +1514,7 @@ render();
 await Q.onSubmittedWorkDone();
 setTimeout(keep, 10000, 'earthlyRoninLoad', '');
 
-ui(menu);
+body.className = 'g';
 requestAnimationFrame((t) => { F[LAST] = t; requestAnimationFrame(frame); });
 
 })().catch(e=>{console.error(e);document.body.className='l e';document.getElementById('s').textContent=(e.cause?'':'Failed to start: ')+e.message});</script></body></html>

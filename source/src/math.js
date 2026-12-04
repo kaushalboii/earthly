@@ -104,8 +104,8 @@ class MeshBuilder {
   tri(a, b, c) { this.i.push(a, b, c); }
   quad(a, b, c, d) { this.i.push(a, b, c, a, c, d); }
 
-  // Smooth lathe surface from profile points [radius, y, mask] around local +Y
-  lathe(cx, cy, cz, pts, seg, mat, tiltX = 0, tiltZ = 0, scaleX = 1, scaleZ = 1) {
+  // Smooth lathe surface from profile points [radius, y, mask] around local +Y (with optional radial ribs)
+  lathe(cx, cy, cz, pts, seg, mat, tiltX = 0, tiltZ = 0, scaleX = 1, scaleZ = 1, ribAmp = 0, ribCount = 24) {
     const cX = cos(tiltX), sX = sin(tiltX), cZ = cos(tiltZ), sZ = sin(tiltZ);
     const xf = (x, y, z, isDir) => {
       const y1 = y * cX - z * sX, z1 = y * sX + z * cX;
@@ -123,7 +123,8 @@ class MeshBuilder {
       for (let s = 0; s <= seg; s++) {
         const a = (s / seg) * TAU;
         const ca = cos(a), sa = sin(a);
-        const px = r * ca * scaleX, pz = r * sa * scaleZ;
+        const rib = ribAmp > 0 ? 1.0 + ribAmp * cos(a * ribCount) * min(r * 3.0, 1.0) : 1.0;
+        const px = r * rib * ca * scaleX, pz = r * rib * sa * scaleZ;
         const p = xf(px, y, pz, false);
         const n = xf(nr * ca, ny, nr * sa, true);
         const len = hypot(n[0], n[1], n[2]) || 1;
@@ -134,6 +135,36 @@ class MeshBuilder {
     for (let ip = 0; ip < pts.length - 1; ip++) {
       for (let s = 0; s < seg; s++) {
         const a = base + ip * row + s;
+        this.quad(a, a + row, a + row + 1, a + 1);
+      }
+    }
+  }
+
+  // Organic flattened lumpy pine foliage cloud cushion for Japanese Niwaki bonsai tiers
+  cloudPad(cx, cy, cz, rx, ry, rz, mat, mask, latSeg = 10, lonSeg = 18) {
+    const base = this.nv;
+    for (let j = 0; j <= latSeg; j++) {
+      const v = j / latSeg;
+      const phi = (v - 0.5) * PI;
+      const cp = cos(phi), sp = sin(phi);
+      const flatY = sp < 0 ? sp * 0.42 : sp * 1.08;
+      for (let i = 0; i <= lonSeg; i++) {
+        const u = i / lonSeg;
+        const th = u * TAU;
+        const ct = cos(th), st = sin(th);
+        const bx = cp * ct, bz = cp * st;
+        const lump = 0.82 + 0.32 * fbm2(cx * 0.7 + bx * 2.2, cz * 0.7 + bz * 2.2, 3);
+        const px = cx + bx * rx * lump;
+        const py = cy + flatY * ry * (0.86 + 0.28 * lump);
+        const pz = cz + bz * rz * lump;
+        const nl = hypot(bx / rx, flatY / ry, bz / rz) || 1;
+        this.addVert(px, py, pz, (bx / rx) / nl, (flatY / ry) / nl, (bz / rz) / nl, mat, mask);
+      }
+    }
+    const row = lonSeg + 1;
+    for (let j = 0; j < latSeg; j++) {
+      for (let i = 0; i < lonSeg; i++) {
+        const a = base + j * row + i;
         this.quad(a, a + row, a + row + 1, a + 1);
       }
     }
@@ -160,6 +191,43 @@ class MeshBuilder {
     }
     const row = seg + 1;
     for (let i = 0; i < seg; i++) this.quad(base + i, base + i + 1, base + row + i + 1, base + row + i);
+  }
+
+  // Seamless continuous parallel-transport spline tube (zero creases along curved bonsai trunks)
+  tube(pts, seg, mat, mask0 = 0, mask1 = 1) {
+    const n = pts.length;
+    if (n < 2) return;
+    const base = this.nv;
+    let rx = 1, ry = 0, rz = 0;
+    for (let i = 0; i < n; i++) {
+      const pPrev = pts[max(0, i - 1)], pNext = pts[min(n - 1, i + 1)];
+      let tx = pNext[0] - pPrev[0], ty = pNext[1] - pPrev[1], tz = pNext[2] - pPrev[2];
+      const tl = hypot(tx, ty, tz) || 1;
+      tx /= tl; ty /= tl; tz /= tl;
+      if (i === 0) {
+        const ax0 = abs(ty) < 0.9 ? 0 : 1, ay0 = abs(ty) < 0.9 ? 1 : 0;
+        rx = ay0 * tz; ry = -ax0 * tz; rz = ax0 * ty - ay0 * tx;
+      } else {
+        const d = rx * tx + ry * ty + rz * tz;
+        rx -= d * tx; ry -= d * ty; rz -= d * tz;
+      }
+      const rl = hypot(rx, ry, rz) || 1; rx /= rl; ry /= rl; rz /= rl;
+      const ux = ty * rz - tz * ry, uy = tz * rx - tx * rz, uz = tx * ry - ty * rx;
+      const r = pts[i][3], msk = mix(mask0, mask1, i / (n - 1));
+      const [px, py, pz] = pts[i];
+      for (let s = 0; s <= seg; s++) {
+        const a = (s / seg) * TAU, ca = cos(a), sa = sin(a);
+        const nx = rx * ca + ux * sa, ny = ry * ca + uy * sa, nz = rz * ca + uz * sa;
+        this.addVert(px + nx * r, py + ny * r, pz + nz * r, nx, ny, nz, mat, msk);
+      }
+    }
+    const row = seg + 1;
+    for (let i = 0; i < n - 1; i++) {
+      for (let s = 0; s < seg; s++) {
+        const a = base + i * row + s;
+        this.quad(a, a + 1, a + row + 1, a + row);
+      }
+    }
   }
 
   build() {

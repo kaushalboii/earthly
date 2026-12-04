@@ -1,5 +1,5 @@
 // ============================================================================
-// WebGPU renderer, 4x MSAA + Bloom + AgX post, camera, controls
+// WebGPU renderer, 24h cycle, manual Ronin control, C-angle switcher, shortcut HUD
 // ============================================================================
 const $ = (id) => document.getElementById(id);
 const canvas = $('c'), info = $('i'), body = document.body;
@@ -10,14 +10,13 @@ const say = (m, to, ms) => {
   if (!dead) $('s').textContent = m;
   const a = $('b').animate({ transform: [`scaleX(${loaded})`, `scaleX(${to})`] }, { duration: ms, fill: 'forwards', easing: 'cubic-bezier(.3,.5,.5,1)' });
   loaded = to;
-  return new Promise((r) => { a.ready.then(() => setTimeout(r)); setTimeout(r, document.hidden ? 0 : 750); });
+  return new Promise((r) => { a.ready.then(() => setTimeout(r)); setTimeout(r, document.hidden ? 0 : 650); });
 };
 const fail = (m) => { throw new Error(m, { cause: 1 }); };
 
 if (!navigator.gpu) fail('This scene needs WebGPU. Try Chrome or Edge on desktop.');
 const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
 if (!adapter) fail('No WebGPU adapter found.');
-$('w').hidden = !!navigator.userAgentData;
 
 const hasTS = adapter.features.has('timestamp-query');
 const device = await adapter.requestDevice({ requiredFeatures: hasTS ? ['timestamp-query'] : [] });
@@ -58,7 +57,7 @@ const tex = (w, h, format, usage, samples = 1) =>
 
 // ---------------------------------------------------------------- static layouts & pipelines
 const sLin = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
-const U_FLOATS = 44; // 176 bytes
+const U_FLOATS = 56; // 224 bytes matching WGSL U
 const UB = new Float32Array(U_FLOATS);
 const ubo = device.createBuffer({ size: U_FLOATS * 4, usage: BU.UNIFORM | BU.COPY_DST });
 
@@ -77,7 +76,7 @@ const bglPost = device.createBindGroupLayout({
 });
 const plPost = device.createPipelineLayout({ bindGroupLayouts: [bglPost] });
 
-await say('Compiling crimson-sun shaders…', 0.20, 300);
+await say('Compiling 24-hour atmosphere shaders…', 0.22, 260);
 const [mSky, mSolid, mGrass, mBird, mEmber, mPost] = await Promise.all([
   mod(W_SKY, 'sky'),
   mod(W_SOLID, 'solid'),
@@ -169,7 +168,7 @@ const pUp = postPipe('fsUp', HDR, true);
 const pPost = postPipe('fsPost', FMT);
 
 // ---------------------------------------------------------------- build procedural world
-await say('Sculpting mountain & Ronin…', 0.48, 450);
+await say('Sculpting Moyogi bonsai & Ronin…', 0.48, 360);
 const terr = buildTerrainMesh();
 const props = buildProps();
 const ronin = buildRonin();
@@ -177,43 +176,92 @@ const vbTerr = buf(terr.vb, BU.VERTEX), ibTerr = buf(terr.ib, BU.INDEX);
 const vbProps = buf(props.vb, BU.VERTEX), ibProps = buf(props.ib, BU.INDEX);
 const vbRonin = buf(ronin.vb, BU.VERTEX), ibRonin = buf(ronin.ib, BU.INDEX);
 
-await say('Growing wind-swept grass…', 0.78, 650);
+await say('Growing wind-swept grass & mist…', 0.78, 520);
 const world = makeWorld();
 const ibGrass = buf(world.grass, BU.VERTEX);
 const ibBirds = buf(world.birds, BU.VERTEX);
 const ibEmbers = buf(world.embers, BU.VERTEX);
 
-// ---------------------------------------------------------------- sun & viewpoints
-const SUN = (() => { const v = [0.06, 0.165, -0.984]; const l = hypot(...v); return v.map((c) => c / l); })();
-const SUN_RAD = 0.285;
+// ---------------------------------------------------------------- 24h cycle & Camera Angles (cycled with C)
+const SUN_RAD = 0.265;
+const MOON_RAD = 0.245;
+const DAY_SPEED = 0.28; // hours per second (~85s full 24h day-night loop)
+let hours = qs.has('hour') ? ((Number(qs.get('hour')) % 24) + 24) % 24 : 5.6;
+let timePaused = qs.get('pause') === '1';
 
-const POSES = [
-  // 1. Exact reference composition: low in tall dark grass behind Ronin, bonsai left, giant crimson sun & sloped ridge
-  [0.2, terrainY(0.2, -3.8) + 1.02, -3.8, -0.6, terrainY(-0.6, -35) + 4.8, -35.0],
-  // 2. Closer side-profile of Ronin hat & katana against sun limb
-  [-4.2, terrainY(-4.2, -9.8) + 1.35, -9.8, 1.6, terrainY(1.6, -24) + 3.2, -24.0],
-  // 3. Under the gnarled pine tree looking across the ridge toward the sun
-  [-15.8, terrainY(-15.8, -11.6) + 1.45, -11.6, 0.2, terrainY(0.2, -32.0) + 4.4, -32.0],
-  // 4. Low grass macro shot looking through swaying crimson blades
-  [4.5, terrainY(4.5, -6.5) + 0.72, -6.5, -1.2, terrainY(-1.2, -28) + 3.0, -28.0],
-  // 5. Elevated ridge overlook showing valley mist and mountain silhouette
-  [18.0, terrainY(18.0, 14.0) + 9.5, 14.0, 0.0, terrainY(0.0, -35) + 3.0, -35.0],
-  // 6. Front-side twilight silhouette looking back from the valley toward the Ronin
-  [3.5, terrainY(3.5, -24.0) + 1.6, -24.0, -1.4, terrainY(-1.4, -11.5) + 1.4, -11.5],
+const phaseName = (h) => {
+  if (h >= 21.8 || h < 4.5) return 'Midnight Moon';
+  if (h < 7.2) return 'Amber Dawn';
+  if (h < 10.8) return 'Coral Morning';
+  if (h < 15.2) return 'Emerald Midday';
+  if (h < 17.6) return 'Golden-Rose Sunset';
+  if (h < 19.6) return 'Crimson Dusk';
+  return 'Silver Moonrise';
+};
+
+const ANGLES = [
+  { name: 'Epic Horizon',       dist: 8.6,  relYaw:  0.18, pit:  0.03, targetY: 1.32, fov: 46, chase: false },
+  { name: 'Samurai Follow',     dist: 4.5,  relYaw:  0.16, pit: -0.09, targetY: 1.38, fov: 50, chase: true  },
+  { name: 'Blade & Hat Profile',dist: 3.5,  relYaw:  0.26, pit:  0.03, targetY: 1.30, fov: 44, chase: false },
+  { name: 'Meadow Worm’s-Eye',  dist: 4.6,  relYaw: -0.48, pit:  0.14, targetY: 1.46, fov: 50, chase: false },
+  { name: 'Bonsai Sanctuary',   dist: 0,    eye: [-16.2, -10.8], look: [-3.0, -16.8], targetY: 1.6, fov: 46, chase: false },
+  { name: 'Skyline Overlook',   dist: 24.5, relYaw: -0.52, pit: -0.26, targetY: 1.20, fov: 52, chase: false },
 ];
+
+let camIdx = clamp((Number(qs.get('pose')) || 1) - 1, 0, ANGLES.length - 1);
+let orbitYaw = 0, orbitPit = 0, zoomMul = 1.0, fovNow = 46;
+let freeFly = false;
+
+// Ronin manual state (zero automatic movement)
+const R = {
+  x: -1.4,
+  z: -11.5,
+  y: terrainY(-1.4, -11.5) - 0.05,
+  yaw: 1.15,
+  vx: 0,
+  vz: 0,
+  walkPhase: 0,
+  walkBlend: 0,
+};
 
 const F = new Float64Array(16);
 const CX = 0, CY = 1, CZ = 2, YAW = 3, PIT = 4, VX = 5, VY = 6, VZ = 7, TIME = 8, LAST = 9, GPU = 10;
-let freeFly = false;
 
-function applyPose(idx) {
-  const p = POSES[clamp(idx, 0, POSES.length - 1)];
-  F[CX] = p[0]; F[CY] = p[1]; F[CZ] = p[2];
-  const dx = p[3] - p[0], dy = p[4] - p[1], dz = p[5] - p[2];
-  F[YAW] = atan2(dx, -dz);
-  F[PIT] = atan2(dy, hypot(dx, dz));
-  F[VX] = F[VY] = F[VZ] = 0;
-  freeFly = idx === 4;
+function angleCamGoal(idx) {
+  const a = ANGLES[idx];
+  if (a.eye) {
+    const ey = terrainY(a.eye[0], a.eye[1]) + 1.5;
+    const lx = mix(a.look[0], R.x, 0.25), lz = mix(a.look[1], R.z, 0.25);
+    const ly = terrainY(lx, lz) + 2.4;
+    const dx = lx - a.eye[0], dy = ly - ey, dz = lz - a.eye[1];
+    const yaw = atan2(dx, -dz) + orbitYaw;
+    const pit = clamp(atan2(dy, hypot(dx, dz)) + orbitPit, -1.35, 1.35);
+    return { cx: a.eye[0], cy: ey, cz: a.eye[1], yaw, pit, fov: a.fov };
+  }
+  const baseYaw = (a.chase ? R.yaw - PI : 0) + a.relYaw + orbitYaw;
+  const pit = clamp(a.pit + orbitPit, -1.35, 1.35);
+  const d = a.dist * zoomMul;
+  const tx = R.x, ty = R.y + a.targetY, tz = R.z;
+  // Camera sits backward along -fwd where fwd = (sin(yaw)*cos(pit), sin(pit), -cos(yaw)*cos(pit))
+  const cp = cos(pit), sp = sin(pit), sy = sin(baseYaw), cy = cos(baseYaw);
+  const fx = sy * cp, fy = sp, fz = -cy * cp;
+  let cx = clamp(tx - fx * d, GX0 + 2, GX1 - 2);
+  let cz = clamp(tz - fz * d, GZ0 + 2, GZ1 - 2);
+  let cyPos = ty - fy * d;
+  const minGround = terrainY(cx, cz) + (idx === 3 ? 0.42 : 0.65);
+  if (cyPos < minGround) cyPos = minGround;
+  return { cx, cy: cyPos, cz, yaw: baseYaw, pit, fov: a.fov };
+}
+
+function selectAngle(idx, snap = false) {
+  camIdx = ((idx % ANGLES.length) + ANGLES.length) % ANGLES.length;
+  freeFly = false;
+  orbitYaw = 0; orbitPit = 0; zoomMul = 1.0;
+  if (snap) {
+    const g = angleCamGoal(camIdx);
+    F[CX] = g.cx; F[CY] = g.cy; F[CZ] = g.cz;
+    F[YAW] = g.yaw; F[PIT] = g.pit; fovNow = g.fov;
+  }
 }
 
 // ---------------------------------------------------------------- resize & MSAA render targets
@@ -258,35 +306,35 @@ function rebuildTargets() {
     bw = max(2, bw >> 1); bh = max(2, bh >> 1);
   }
   bgDown = [makePostBG(vHdr, vHdr)];
-  for (let i = 1; i < 5; i++) bgDown.push(makePostBG(vBlm[i - 1], vBlm[i - 1]));
+  for (let i = 0; i < 4; i++) bgDown.push(makePostBG(vBlm[i], vHdr));
   bgUp = [];
-  for (let i = 3; i >= 0; i--) bgUp.push(makePostBG(vBlm[i + 1], vBlm[i + 1]));
+  for (let i = 0; i < 4; i++) bgUp.push(makePostBG(vBlm[4 - i], vHdr));
   bgPost = makePostBG(vHdr, vBlm[0]);
 
   passScene = {
     colorAttachments: [AA > 1 ? colorAtt(vMsaa, true, vHdr) : colorAtt(vHdr, true)],
-    depthStencilAttachment: { view: vDepth, depthClearValue: 0.0, depthLoadOp: 'clear', depthStoreOp: 'store' },
+    depthStencilAttachment: { view: vDepth, depthLoadOp: 'clear', depthStoreOp: 'discard', depthClearValue: 0 },
   };
   bloomPass = [];
   for (let i = 0; i < 5; i++) bloomPass.push({ colorAttachments: [colorAtt(vBlm[i], true)] });
-  for (let i = 3; i >= 0; i--) bloomPass.push({ colorAttachments: [colorAtt(vBlm[i], false)] });
-  passPost = { colorAttachments: [colorAtt(vHdr, true)] };
+  for (let i = 0; i < 4; i++) bloomPass.push({ colorAttachments: [colorAtt(vBlm[3 - i], false)] });
+  passPost = { colorAttachments: [colorAtt(undefined, false)] };
 }
 
 function resize() {
-  const fw = Number(qs.get('w')) || 0;
-  const fh = Number(qs.get('h')) || 0;
-  const dpr = min(devicePixelRatio || 1, 2);
-  DW = fw || max(320, round(innerWidth * dpr));
-  DH = fh || max(180, round(innerHeight * dpr));
-  const area = DW * DH;
-  const tgt = fw ? area : clamp(pix, PIXMIN, min(PIXMAX, area));
-  const sc = sqrt(tgt / area);
-  const nw = max(320, round(DW * sc)), nh = max(180, round(DH * sc));
-  if (nw === W && nh === H) return;
-  W = nw; H = nh;
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  DW = Math.max(1, Math.round(innerWidth * dpr));
+  DH = Math.max(1, Math.round(innerHeight * dpr));
+  const qw = Number(qs.get('w')), qh = Number(qs.get('h'));
+  if (qw > 0 && qh > 0) {
+    W = qw; H = qh;
+  } else {
+    const sc = Math.min(1, Math.sqrt(Math.min(pix, DW * DH) / (DW * DH)));
+    W = Math.max(64, Math.round(DW * sc));
+    H = Math.max(64, Math.round(DH * sc));
+  }
   canvas.width = W; canvas.height = H;
-  ctx.configure({ device, format: FMT, alphaMode: 'opaque', usage: TU.RENDER_ATTACHMENT | TU.COPY_SRC });
+  ctx.configure({ device, format: FMT, usage: TU.RENDER_ATTACHMENT | TU.COPY_SRC, alphaMode: 'opaque' });
   rebuildTargets();
 }
 
@@ -316,6 +364,31 @@ function cellVisible(cx, cz, loY, hiY, rPad) {
   return true;
 }
 
+// ---------------------------------------------------------------- celestial sun & moon arcs over 24 hours
+function updateCelestial(hr) {
+  // Sun trajectory: Dawn left-horizon (~05:00) -> high overhead Noon (~12:30) -> Crimson Dusk right-horizon (~18:30)
+  const su = clamp((hr - 4.8) / 14.4, 0, 1);
+  const sunEl = 0.06 + sin(su * PI) * 0.52;
+  const sunAz = mix(-0.18, 0.14, su);
+  const sdx = sin(sunAz) * cos(sunEl), sdy = sin(sunEl), sdz = -cos(sunAz) * cos(sunEl);
+  const sl = hypot(sdx, sdy, sdz) || 1;
+  UB[32] = sdx / sl; UB[33] = sdy / sl; UB[34] = sdz / sl; UB[35] = SUN_RAD;
+
+  // Moon trajectory: arches cleanly above the lower right-shoulder ridge (like ref pin 2 & 4)
+  const mHr = hr < 12 ? hr + 24 : hr;
+  const mu = clamp((mHr - 18.8) / 10.6, 0, 1);
+  const moonEl = 0.14 + sin(mu * PI) * 0.24;
+  const moonAz = mix(0.06, 0.26, mu);
+  const mdx = sin(moonAz) * cos(moonEl), mdy = sin(moonEl), mdz = -cos(moonAz) * cos(moonEl);
+  const ml = hypot(mdx, mdy, mdz) || 1;
+  UB[52] = mdx / ml; UB[53] = mdy / ml; UB[54] = mdz / ml; UB[55] = MOON_RAD;
+
+  const sunVis = sstep(4.6, 5.4, hr) * (1.0 - sstep(18.7, 19.6, hr));
+  const moonVis = sstep(18.8, 19.9, mHr) * (1.0 - sstep(28.4, 29.6, mHr));
+  const dayLight = sunVis * (0.25 + 0.75 * sin(su * PI));
+  return { sunVis, moonVis, dayLight };
+}
+
 // ---------------------------------------------------------------- render frame
 const submitList = [null];
 let frameIdx = 0;
@@ -330,8 +403,7 @@ function render() {
   const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
 
   const aspect = W / H;
-  const fovY = 48 * (PI / 180);
-  const tanHalf = Math.tan(fovY * 0.5);
+  const tanHalf = Math.tan(fovNow * (PI / 360));
   const f = 1.0 / tanHalf;
   const near = 0.15;
 
@@ -351,19 +423,12 @@ function render() {
   UB[20] = fx; UB[21] = fy;    UB[22] = fz; UB[23] = tanHalf;
   UB[24] = rx; UB[25] = ry;    UB[26] = rz; UB[27] = aspect;
   UB[28] = ux; UB[29] = uy;    UB[30] = uz; UB[31] = drawDist;
-  UB[32] = SUN[0]; UB[33] = SUN[1]; UB[34] = SUN[2]; UB[35] = SUN_RAD;
-  UB[36] = 1.02; UB[37] = 0.12; UB[38] = 1.0; UB[39] = 0;
 
-  // Live walking Ronin patrolling calmly along a scenic elliptical path across the ridge
-  const walkT = F[TIME] * 0.14;
-  const rxR = RONIN_POS[0] + sin(walkT) * 4.8;
-  const rzR = RONIN_POS[1] + (cos(walkT) - 1.0) * 2.2;
-  const dxR = cos(walkT) * 4.8;
-  const dzR = -sin(walkT) * 2.2;
-  UB[40] = rxR;
-  UB[41] = terrainY(rxR, rzR) - 0.08;
-  UB[42] = rzR;
-  UB[43] = atan2(dxR, dzR);
+  const cel = updateCelestial(hours);
+  UB[36] = 1.02; UB[37] = mix(0.16, 0.10, cel.dayLight); UB[38] = 1.0; UB[39] = cel.dayLight;
+  UB[40] = R.x; UB[41] = R.y; UB[42] = R.z; UB[43] = R.yaw;
+  UB[44] = hours / 24.0; UB[45] = hours; UB[46] = cel.sunVis; UB[47] = cel.moonVis;
+  UB[48] = R.walkPhase; UB[49] = R.walkBlend; UB[50] = sin(F[TIME] * 1.4); UB[51] = 0;
 
   Q.writeBuffer(ubo, 0, UB);
   extractPlanes(UB);
@@ -390,7 +455,6 @@ function render() {
   rp.setVertexBuffer(0, vbRonin); rp.setIndexBuffer(ibRonin, 'uint32');
   rp.drawIndexed(ronin.ni);
 
-  // Cell-culled grass & pine needles
   rp.setVertexBuffer(0, ibGrass);
   const halfCell = max(CWX, CWZ) * 0.5 + 1.5;
   rp.setPipeline(pGrassHi);
@@ -420,16 +484,13 @@ function render() {
     }
   }
 
-  // Circling silhouette birds
   rp.setPipeline(pBird);
   rp.setVertexBuffer(0, ibBirds);
   rp.draw(6, world.nBirds);
 
-  // Sky + Giant Crimson Sun at far plane (z = 0.0)
   rp.setPipeline(pSky);
   rp.draw(3);
 
-  // Drifting glowing embers
   if (world.nEmbers) {
     rp.setPipeline(pEmber);
     rp.setVertexBuffer(0, ibEmbers);
@@ -513,11 +574,19 @@ async function saveShot(buf, bpr) {
   document.title = 'SHOT DONE';
 }
 
-// ---------------------------------------------------------------- controls & frame loop
-let kf = 0, kb = 0, kl = 0, kr = 0, ku = 0, kd = 0, ks = 0;
+// ---------------------------------------------------------------- controls & frame loop (zero UI buttons!)
+let kf = 0, kb = 0, kl = 0, kr = 0, ku = 0, kd = 0, ks = 0, tBack = 0, tFwd = 0;
 let mdx = 0, mdy = 0, lkx = 0, lky = 0, l2x = 0, l2y = 0;
-let hud = false, hN = 0, hT = 0;
-let menu = qs.get('ui') !== '0';
+let hud = qs.get('hud') === '1', hN = 0, hT = 0;
+if (hud) info.className = 'on';
+
+const wrapAngle = (a) => ((a + PI) % TAU + TAU) % TAU - PI;
+const fmtClock = (hr) => {
+  const mTotal = Math.floor(((hr % 24 + 24) % 24) * 60);
+  const hh = String(Math.floor(mTotal / 60)).padStart(2, '0');
+  const mm = String(mTotal % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+};
 
 function frame(now) {
   requestAnimationFrame(frame);
@@ -526,9 +595,13 @@ function frame(now) {
   const dt = min(dtr / 1000, 0.1);
   F[TIME] += dt;
 
+  // Live 24-hour progression + manual [ / ] time scrub
+  if (!timePaused) hours = (hours + DAY_SPEED * dt) % 24;
+  if (tFwd - tBack !== 0) hours = ((hours + (tFwd - tBack) * 2.4 * dt) % 24 + 24) % 24;
+
   if (!qs.get('w') && dtr < 1000) {
     dynT += dtr; dynN++;
-    if (dynT > (menu ? 450 : 1100)) {
+    if (dynT > 900) {
       const avg = dynT / dynN;
       const g = dynGN ? dynG / dynGN : 0;
       let k = 1;
@@ -550,114 +623,170 @@ function frame(now) {
     }
   }
 
+  // Mouse look smoothing
   const kq = 1 - exp(-dt * 28);
-  lkx += mdx * 0.0021; lky += mdy * 0.0021; mdx = 0; mdy = 0;
+  lkx += mdx * 0.0022; lky += mdy * 0.0022; mdx = 0; mdy = 0;
   const ax = lkx * kq, ay = lky * kq; lkx -= ax; lky -= ay; l2x += ax; l2y += ay;
   const dyw = l2x * kq, dpt = l2y * kq; l2x -= dyw; l2y -= dpt;
-  F[YAW] += dyw;
-  F[PIT] = clamp(F[PIT] - dpt, -1.52, 1.52);
 
-  const sp = ks ? 16 : 5.5;
-  const k = 1 - exp(-dt * 5.5);
   const mf = kf - kb, mr = kr - kl, mu = ku - kd;
-  const sy = sin(F[YAW]), cy = cos(F[YAW]), cp = cos(F[PIT]), spt = sin(F[PIT]);
-  const dirX = sy * (freeFly ? cp : 1) * mf + cy * mr;
-  const dirY = freeFly ? spt * mf + mu : 0;
-  const dirZ = -cy * (freeFly ? cp : 1) * mf + sy * mr;
 
-  F[VX] += (dirX * sp - F[VX]) * k;
-  F[VY] += (dirY * sp - F[VY]) * k;
-  F[VZ] += (dirZ * sp - F[VZ]) * k;
+  if (freeFly) {
+    // Free-Fly exploration camera
+    F[YAW] += dyw;
+    F[PIT] = clamp(F[PIT] - dpt, -1.52, 1.52);
+    const sp = ks ? 16 : 6.0;
+    const k = 1 - exp(-dt * 6.0);
+    const sy = sin(F[YAW]), cy = cos(F[YAW]), cp = cos(F[PIT]), spt = sin(F[PIT]);
+    const dirX = sy * cp * mf + cy * mr;
+    const dirY = spt * mf + mu;
+    const dirZ = -cy * cp * mf + sy * mr;
+    F[VX] += (dirX * sp - F[VX]) * k;
+    F[VY] += (dirY * sp - F[VY]) * k;
+    F[VZ] += (dirZ * sp - F[VZ]) * k;
+    F[CX] = clamp(F[CX] + F[VX] * dt, GX0 + 4, GX1 - 4);
+    F[CZ] = clamp(F[CZ] + F[VZ] * dt, GZ0 + 4, GZ1 - 4);
+    const floorY = terrainY(F[CX], F[CZ]) + 0.9;
+    F[CY] = clamp(F[CY] + F[VY] * dt, floorY, 65);
+    R.walkBlend *= exp(-dt * 8.0);
+    R.vx *= exp(-dt * 8.0);
+    R.vz *= exp(-dt * 8.0);
+  } else {
+    // Manual Ronin control ONLY (camera orbits smoothly, WASD/Arrows move the Ronin!)
+    orbitYaw += dyw;
+    orbitPit = clamp(orbitPit - dpt, -0.75, 0.75);
 
-  let nx = clamp(F[CX] + F[VX] * dt, GX0 + 4, GX1 - 4);
-  let nz = clamp(F[CZ] + F[VZ] * dt, GZ0 + 4, GZ1 - 4);
-  let ny = F[CY] + F[VZ] * 0 + F[VY] * dt;
-  const ground = terrainY(nx, nz) + 1.25;
-  if (freeFly) ny = clamp(ny, ground - 0.25, 65);
-  else ny = mix(ny, ground + mu * 0.65, 1 - exp(-dt * 9));
-  F[CX] = nx; F[CY] = ny; F[CZ] = nz;
+    const kR = 1 - exp(-dt * 9.0);
+    let moveX = sin(F[YAW]) * mf + cos(F[YAW]) * mr;
+    let moveZ = -cos(F[YAW]) * mf + sin(F[YAW]) * mr;
+    const mag = hypot(moveX, moveZ);
+    const targetSp = ks ? 7.8 : 3.6;
+    if (mag > 0.01) {
+      moveX /= mag; moveZ /= mag;
+      R.vx += (moveX * targetSp - R.vx) * kR;
+      R.vz += (moveZ * targetSp - R.vz) * kR;
+    } else {
+      R.vx += -R.vx * kR;
+      R.vz += -R.vz * kR;
+    }
+    const rSpeed = hypot(R.vx, R.vz);
+    if (rSpeed > 0.06) {
+      const targetYaw = atan2(R.vx, R.vz);
+      R.yaw += wrapAngle(targetYaw - R.yaw) * (1 - exp(-dt * 9.5));
+      R.walkPhase += rSpeed * dt * 1.45;
+    }
+    R.walkBlend += (clamp(rSpeed / 3.0, 0, 1) - R.walkBlend) * (1 - exp(-dt * 10.0));
+    R.x = clamp(R.x + R.vx * dt, GX0 + 6, GX1 - 6);
+    R.z = clamp(R.z + R.vz * dt, GZ0 + 6, GZ1 - 6);
+    R.y = terrainY(R.x, R.z) - 0.05;
 
-  if (tickAudio) tickAudio(clamp(hypot(F[VX], F[VZ]) / 12, 0, 1));
+    // Smooth camera glide to selected C angle framing the Ronin
+    const g = angleCamGoal(camIdx);
+    const kc = 1 - exp(-dt * 7.5);
+    F[CX] = mix(F[CX], g.cx, kc);
+    F[CY] = mix(F[CY], g.cy, kc);
+    F[CZ] = mix(F[CZ], g.cz, kc);
+    F[YAW] += wrapAngle(g.yaw - F[YAW]) * kc;
+    F[PIT] = mix(F[PIT], g.pit, kc);
+    fovNow = mix(fovNow, g.fov, kc);
+  }
+
+  if (tickAudio) tickAudio(clamp(hypot(R.vx, R.vz) / 8 + (freeFly ? hypot(F[VX], F[VZ]) / 12 : 0), 0, 1));
   render();
 
   if (hud) {
     hN++; hT += dtr / 1000;
-    if (hT > 0.45) {
-      info.textContent = `${(hN / hT).toFixed(0)} fps · GPU ${F[GPU].toFixed(2)} ms · ${W}x${H} · ${AA}x MSAA`;
+    if (hT > 0.25) {
+      const qName = ['Low', 'Med', 'High'][LV];
+      info.textContent =
+        `${fmtClock(hours)} · ${phaseName(hours)}${timePaused ? ' (Paused)' : ' (Live 24h)'}\n` +
+        `Camera [C]: ${camIdx + 1}/${ANGLES.length} ${ANGLES[camIdx].name}${freeFly ? ' · Free-Fly [F]' : ''}\n` +
+        `${(hN / hT).toFixed(0)} fps · GPU ${F[GPU].toFixed(2)} ms · ${W}x${H} · ${AA}x MSAA · ${qName} [P]\n` +
+        `WASD/Arrows Move Ronin · Shift Sprint · Mouse Look · Scroll Zoom\n` +
+        `C Angle (1-6) · F Free-Fly · Space Play/Pause · [ ] Time · 7-0 Presets · R Reset · M Audio · H HUD`;
       hN = 0; hT = 0;
     }
   }
 }
 
-// ---------------------------------------------------------------- input & UI
-const release = () => { kf = kb = kl = kr = ku = kd = ks = 0; };
+// ---------------------------------------------------------------- input shortcuts (zero buttons)
+const release = () => { kf = kb = kl = kr = ku = kd = ks = tBack = tFwd = 0; };
 const capture = () => {
   sound();
   const p = canvas.requestPointerLock?.({ unadjustedMovement: true });
   if (p && p.catch) p.catch(() => canvas.requestPointerLock?.()).catch(() => {});
 };
-const ui = (m) => {
-  if (dead) return;
-  menu = m;
-  body.className = m ? 'm' : document.pointerLockElement === canvas ? 'g p' : 'g';
-  if (m) { release(); setTimeout(() => menu && $('d').focus(), 80); }
-  else document.activeElement?.blur?.();
-};
 
 addEventListener('keydown', (e) => {
-  if (e.code === 'KeyM' && !e.repeat) { sound(); mute(); return; }
-  if (e.code === 'KeyH' && !e.repeat) { hud = !hud; if (!hud) info.textContent = ''; return; }
-  if (menu) return;
   sound();
   switch (e.code) {
-    case 'KeyW': kf = 1; break; case 'KeyS': kb = 1; break;
-    case 'KeyA': kl = 1; break; case 'KeyD': kr = 1; break;
-    case 'KeyE': case 'Space': ku = 1; break;
-    case 'KeyQ': case 'KeyC': kd = 1; break;
+    case 'KeyW': case 'ArrowUp': kf = 1; break;
+    case 'KeyS': case 'ArrowDown': kb = 1; break;
+    case 'KeyA': case 'ArrowLeft': kl = 1; break;
+    case 'KeyD': case 'ArrowRight': kr = 1; break;
+    case 'KeyE': ku = 1; break;
+    case 'KeyQ': kd = 1; break;
     case 'ShiftLeft': case 'ShiftRight': ks = 1; break;
+    case 'BracketLeft': tBack = 1; break;
+    case 'BracketRight': tFwd = 1; break;
     default:
       if (!e.repeat) {
-        if (e.code === 'Escape') ui(true);
+        if (e.code === 'KeyC') selectAngle(camIdx + 1, false);
+        else if (e.code >= 'Digit1' && e.code <= 'Digit6') selectAngle(e.code.charCodeAt(5) - 49, false);
+        else if (e.code === 'Digit7') hours = 5.5;   // Dawn Amber
+        else if (e.code === 'Digit8') hours = 12.5;  // Emerald Noon
+        else if (e.code === 'Digit9') hours = 18.5;  // Crimson Dusk
+        else if (e.code === 'Digit0') hours = 0.0;   // Midnight Moon
+        else if (e.code === 'Space') { timePaused = !timePaused; e.preventDefault(); }
         else if (e.code === 'KeyF') freeFly = !freeFly;
-        else if (e.code >= 'Digit1' && e.code <= 'Digit6') applyPose(e.code.charCodeAt(5) - 49);
+        else if (e.code === 'KeyM') mute();
+        else if (e.code === 'KeyH') {
+          hud = !hud;
+          info.className = hud ? 'on' : '';
+          if (hud) { hT = 1; hN = 0; }
+        }
+        else if (e.code === 'KeyP') { keep('earthly_ronin', (LV + 2) % 3); location.reload(); }
+        else if (e.code === 'KeyR') {
+          R.x = -1.4; R.z = -11.5; R.y = terrainY(R.x, R.z) - 0.05; R.yaw = 1.15; R.vx = R.vz = 0;
+          selectAngle(0, false);
+        }
       }
   }
 });
 addEventListener('keyup', (e) => {
   switch (e.code) {
-    case 'KeyW': kf = 0; break; case 'KeyS': kb = 0; break;
-    case 'KeyA': kl = 0; break; case 'KeyD': kr = 0; break;
-    case 'KeyE': case 'Space': ku = 0; break;
-    case 'KeyQ': case 'KeyC': kd = 0; break;
+    case 'KeyW': case 'ArrowUp': kf = 0; break;
+    case 'KeyS': case 'ArrowDown': kb = 0; break;
+    case 'KeyA': case 'ArrowLeft': kl = 0; break;
+    case 'KeyD': case 'ArrowRight': kr = 0; break;
+    case 'KeyE': ku = 0; break;
+    case 'KeyQ': kd = 0; break;
     case 'ShiftLeft': case 'ShiftRight': ks = 0; break;
+    case 'BracketLeft': tBack = 0; break;
+    case 'BracketRight': tFwd = 0; break;
   }
 });
 
-canvas.addEventListener('click', () => { if (!menu) capture(); });
+canvas.addEventListener('click', capture);
+canvas.addEventListener('wheel', (e) => {
+  zoomMul = clamp(zoomMul * exp(e.deltaY * 0.001), 0.45, 2.2);
+}, { passive: true });
 addEventListener('mousemove', (e) => {
-  if (document.pointerLockElement === canvas || (!menu && (e.buttons & 1))) {
+  if (document.pointerLockElement === canvas || (e.buttons & 1)) {
     mdx += e.movementX; mdy += e.movementY;
   }
 });
 addEventListener('blur', release);
 addEventListener('resize', resize);
-
-$('d').onclick = () => { sound(); ui(false); $('d').textContent = 'Resume'; capture(); };
-$('o').onclick = () => ui(true);
-$('q').querySelectorAll('button').forEach((b, i) => {
-  const tier = 2 - i;
-  if (tier === LV) b.className = 'on';
-  else b.onclick = () => { keep('earthly_ronin', tier); location.reload(); };
-});
 document.addEventListener('pointerlockchange', () => {
-  if (!menu) body.className = document.pointerLockElement === canvas ? 'g p' : 'g';
+  if (!dead) body.className = document.pointerLockElement === canvas ? 'g p' : 'g';
 });
 
-// ---------------------------------------------------------------- boot
-applyPose((Number(qs.get('pose')) || 1) - 1);
+// ---------------------------------------------------------------- boot directly into scene
+selectAngle(camIdx, true);
 resize();
 
-await say('Lighting the crimson sun…', 0.96, 300);
+await say('Lighting the 24-hour horizon…', 0.96, 260);
 keep('earthlyRoninLoad', 1);
 addEventListener('pagehide', () => keep('earthlyRoninLoad', ''));
 
@@ -665,5 +794,5 @@ render();
 await Q.onSubmittedWorkDone();
 setTimeout(keep, 10000, 'earthlyRoninLoad', '');
 
-ui(menu);
+body.className = 'g';
 requestAnimationFrame((t) => { F[LAST] = t; requestAnimationFrame(frame); });
