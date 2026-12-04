@@ -47,7 +47,7 @@ body.g #o:hover{opacity:1}
 .row{margin-bottom:9px}
 .row label{display:flex;justify-content:space-between;color:#cddcf5;margin-bottom:3px}
 .row input[type=range]{width:100%;accent-color:#68adff}
-</style></style></head><body class="l"><canvas id="c"></canvas><div id="load"><h1>Earthly</h1><div id="bar"><div id="b"></div></div><div id="s">Charting spiral arms…</div></div><div id="menu"><div class="card"><h1>Earthly</h1><p class="sub">First-person WebGPU galaxy &amp; exoplanet explorer. Fly seamlessly from a 220,000-star volumetric spiral galaxy straight into ray-traced star systems, black holes, ringed giants, and living worlds.</p><div class="cta"><button id="d">Launch Flight</button><div id="q"><button>Low</button><button>Med</button><button>High</button></div></div><div class="keys"><div><span>Fly</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></div><div><span>Look</span><span><kbd>Mouse</kbd></span></div><div><span>Up / Down</span><span><kbd>Space</kbd> / <kbd>C</kbd></span></div><div><span>Warp Speed</span><span><kbd>Scroll</kbd> / <kbd>Shift</kbd></span></div><div><span>Next / Prev System</span><span><kbd>N</kbd> / <kbd>B</kbd></span></div><div><span>Jump to System</span><span><kbd>1</kbd> – <kbd>8</kbd></span></div><div><span>Settings / Stats</span><span><kbd>P</kbd> / <kbd>H</kbd></span></div><div><span>Audio / Menu</span><span><kbd>M</kbd> / <kbd>Esc</kbd></span></div></div><p id="w" hidden>Best experienced in desktop Chrome or Edge with WebGPU enabled.</p></div></div><div id="hud"><div id="hudName"></div><div id="hudSub"></div><div id="hudStats"></div></div><div id="reticle"><span id="retLbl"></span></div><div id="navHint">[N] Next System · [B] Previous · [1–8] Jump · [Scroll] Speed · [P] Optics</div><button id="o" title="Menu (Esc)">☰</button><div id="panel"><h2>Optics &amp; Galaxy</h2><div class="row"><label><span>Exposure</span><span id="v_exp">1.05</span></label><input id="s_exp" type="range" min="0.50" max="2.00" step="0.02" value="1.05"></div><div class="row"><label><span>Bloom</span><span id="v_blm">0.42</span></label><input id="s_blm" type="range" min="0.00" max="1.20" step="0.02" value="0.42"></div><div class="row"><label><span>Nebula &amp; Dust</span><span id="v_neb">1.00</span></label><input id="s_neb" type="range" min="0.20" max="2.00" step="0.05" value="1.00"></div><div class="row"><label><span>Star Brightness</span><span id="v_str">1.00</span></label><input id="s_str" type="range" min="0.30" max="2.20" step="0.05" value="1.00"></div><div class="row"><label><span>Flight Speed</span><span id="v_spd">1.00</span></label><input id="s_spd" type="range" min="0.20" max="3.00" step="0.05" value="1.00"></div></div><script>(async()=>{// ============================================================================
+</style></style></head><body class="l"><canvas id="c"></canvas><div id="load"><h1>Earthly</h1><div id="bar"><div id="b"></div></div><div id="s">Charting spiral arms…</div></div><div id="menu"><div class="card"><h1>Earthly</h1><p class="sub">First-person WebGPU galaxy &amp; exoplanet explorer. Fly seamlessly from a 220,000-star volumetric spiral galaxy straight into ray-traced star systems, black holes, ringed giants, and living worlds.</p><div class="cta"><button id="d">Launch Galaxy</button><button id="eBtn">Eden Horizon (9)</button><div id="q"><button>Low</button><button>Med</button><button>High</button></div></div><div class="keys"><div><span>Fly / Walk</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></div><div><span>Look</span><span><kbd>Mouse</kbd></span></div><div><span>Up / Down</span><span><kbd>Space</kbd> / <kbd>C</kbd></span></div><div><span>Warp Speed</span><span><kbd>Scroll</kbd> / <kbd>Shift</kbd></span></div><div><span>Next / Prev System</span><span><kbd>N</kbd> / <kbd>B</kbd></span></div><div><span>Galaxy / Eden Surface</span><span><kbd>1</kbd>–<kbd>8</kbd> / <kbd>9</kbd></span></div><div><span>Settings / Stats</span><span><kbd>P</kbd> / <kbd>H</kbd></span></div><div><span>Audio / Menu</span><span><kbd>M</kbd> / <kbd>Esc</kbd></span></div></div><p id="w" hidden>Best experienced in desktop Chrome or Edge with WebGPU enabled.</p></div></div><div id="hud"><div id="hudName"></div><div id="hudSub"></div><div id="hudStats"></div></div><div id="reticle"><span id="retLbl"></span></div><div id="navHint">[N] Next System · [B] Previous · [1–8] Galaxy · [9] Eden Horizon · [P] Optics</div><button id="o" title="Menu (Esc)">☰</button><div id="panel"><h2>Optics &amp; Galaxy</h2><div class="row"><label><span>Exposure</span><span id="v_exp">1.05</span></label><input id="s_exp" type="range" min="0.50" max="2.00" step="0.02" value="1.05"></div><div class="row"><label><span>Bloom</span><span id="v_blm">0.42</span></label><input id="s_blm" type="range" min="0.00" max="1.20" step="0.02" value="0.42"></div><div class="row"><label><span>Nebula &amp; Dust</span><span id="v_neb">1.00</span></label><input id="s_neb" type="range" min="0.20" max="2.00" step="0.05" value="1.00"></div><div class="row"><label><span>Star Brightness</span><span id="v_str">1.00</span></label><input id="s_str" type="range" min="0.30" max="2.20" step="0.05" value="1.00"></div><div class="row"><label><span>Flight Speed</span><span id="v_spd">1.00</span></label><input id="s_spd" type="range" min="0.20" max="3.00" step="0.05" value="1.00"></div></div><script>(async()=>{// ============================================================================
 // quality presets and persistence
 // ============================================================================
 const mob = matchMedia('(pointer:coarse)').matches;
@@ -121,6 +121,11 @@ const W_SYSTEM = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;struct VSOut{@b
 
 // ---------------------------------------------------------------- Pass 4: Karis Bloom + AgX Tone Mapping
 const W_POST = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;@group(0)@binding(1)var tSrc:texture_2d<f32>;@group(0)@binding(2)var tAux:texture_2d<f32>;@group(0)@binding(3)var sLin:sampler;struct VSOut{@builtin(position)pos:vec4f,@location(0)uv:vec2f,};@vertex fn vs(@builtin(vertex_index)i:u32)->VSOut{let x=f32(i32(i&1u)*4 - 1);let y=f32(i32(i>>1u)*4 - 1);var o:VSOut;o.pos=vec4f(x,y,0.0,1.0);o.uv=vec2f(x*0.5 + 0.5,0.5 - y*0.5);return o;}fn karis(c:vec3f)->f32{return 1.0 /(1.0 + dot(c,vec3f(0.2126,0.7152,0.0722)));}@fragment fn fsDown0(in:VSOut)->@location(0)vec4f{let t=1.0 / vec2f(textureDimensions(tSrc));let a=max(textureSampleLevel(tSrc,sLin,in.uv + vec2f(-t.x,-t.y),0.0).rgb,vec3f(0.0));let b=max(textureSampleLevel(tSrc,sLin,in.uv + vec2f(t.x,-t.y),0.0).rgb,vec3f(0.0));let c=max(textureSampleLevel(tSrc,sLin,in.uv + vec2f(-t.x,t.y),0.0).rgb,vec3f(0.0));let d=max(textureSampleLevel(tSrc,sLin,in.uv + vec2f(t.x,t.y),0.0).rgb,vec3f(0.0));let wa=karis(a);let wb=karis(b);let wc=karis(c);let wd=karis(d);var col=(a*wa + b*wb + c*wc + d*wd)/(wa + wb + wc + wd);let lum=dot(col,vec3f(0.2126,0.7152,0.0722));col*=smoothstep(0.95,2.35,lum);return vec4f(col,1.0);}@fragment fn fsDown(in:VSOut)->@location(0)vec4f{let t=1.0 / vec2f(textureDimensions(tSrc));var col=textureSampleLevel(tSrc,sLin,in.uv,0.0).rgb*0.25;col +=textureSampleLevel(tSrc,sLin,in.uv + vec2f(-t.x,-t.y),0.0).rgb*0.1875;col +=textureSampleLevel(tSrc,sLin,in.uv + vec2f(t.x,-t.y),0.0).rgb*0.1875;col +=textureSampleLevel(tSrc,sLin,in.uv + vec2f(-t.x,t.y),0.0).rgb*0.1875;col +=textureSampleLevel(tSrc,sLin,in.uv + vec2f(t.x,t.y),0.0).rgb*0.1875;return vec4f(col,1.0);}@fragment fn fsUp(in:VSOut)->@location(0)vec4f{let t=1.0 / vec2f(textureDimensions(tSrc));var col=textureSampleLevel(tSrc,sLin,in.uv,0.0).rgb*0.25;col +=(textureSampleLevel(tSrc,sLin,in.uv + vec2f(-t.x,0.0),0.0).rgb + textureSampleLevel(tSrc,sLin,in.uv + vec2f(t.x,0.0),0.0).rgb + textureSampleLevel(tSrc,sLin,in.uv + vec2f(0.0,-t.y),0.0).rgb + textureSampleLevel(tSrc,sLin,in.uv + vec2f(0.0,t.y),0.0).rgb)*0.125;col +=(textureSampleLevel(tSrc,sLin,in.uv + vec2f(-t.x,-t.y),0.0).rgb + textureSampleLevel(tSrc,sLin,in.uv + vec2f(t.x,-t.y),0.0).rgb + textureSampleLevel(tSrc,sLin,in.uv + vec2f(-t.x,t.y),0.0).rgb + textureSampleLevel(tSrc,sLin,in.uv + vec2f(t.x,t.y),0.0).rgb)*0.0625;return vec4f(col,1.0);}fn agxDefaultContrastApprox(x:vec3f)->vec3f{let x2=x*x;let x4=x2*x2;return 15.5*x4*x2 - 40.14*x4*x + 31.96*x4 - 6.868*x2*x + 0.4298*x2 + 0.1191*x - 0.00232;}fn agxTone(colIn:vec3f)->vec3f{let mIn=mat3x3f(0.84247906,0.04232824,0.04237565,0.07843360,0.87846864,0.07843360,0.07922375,0.07916613,0.87914297);let mOut=mat3x3f(1.19687900,-0.05289685,-0.05297163,-0.09802088,1.15190313,-0.09804345,-0.09902974,-0.09896118,1.15107367);var v=mIn*max(colIn,vec3f(0.0));v=clamp((log2(max(v,vec3f(1e-6)))+ 12.47393)/ 16.5,vec3f(0.0),vec3f(1.0));v=agxDefaultContrastApprox(v);return clamp(mOut*v,vec3f(0.0),vec3f(1.0));}@fragment fn fsPost(in:VSOut)->@location(0)vec4f{let hdr=max(textureSampleLevel(tSrc,sLin,in.uv,0.0).rgb,vec3f(0.0));let bloom=textureSampleLevel(tAux,sLin,in.uv,0.0).rgb;var col=(hdr + bloom*u.params.y)*u.params.x;let dC=in.uv - 0.5;col*=1.0 - dot(dC,dC)*0.28;col=agxTone(col);let n1=h12(in.pos.xy + fract(u.camGal.w)*137.0)- 0.5;let n2=h12(in.pos.xy + 31.7 + fract(u.camGal.w)*97.0)- 0.5;col +=(n1 + n2)*(1.0 / 255.0);return vec4f(clamp(col,vec3f(0.0),vec3f(1.0)),1.0);}`;
+
+// ---------------------------------------------------------------- Option 9: Eden Horizon (Planetary Surface)
+// Rolling sunlit green prairie + volumetric cumulus horizon clouds + colossal crescent planet
+const W_EDEN = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;struct VSOut{@builtin(position)pos:vec4f,@location(0)ndc:vec2f,};@vertex fn vs(@builtin(vertex_index)i:u32)->VSOut{let x=f32(i32(i&1u)*4 - 1);let y=f32(i32(i>>1u)*4 - 1);var o:VSOut;o.pos=vec4f(x,y,0.0,1.0);o.ndc=vec2f(x,y);return o;}fn hash2E(p:vec2f)->f32{return fract(sin(dot(p,vec2f(127.1,311.7)))*43758.5453123);}fn vn2E(p:vec2f)->f32{let i=floor(p);let f=fract(p);let u=f*f*(3.0 - 2.0*f);return mix(mix(hash2E(i),hash2E(i + vec2f(1.0,0.0)),u.x),mix(hash2E(i + vec2f(0.0,1.0)),hash2E(i + vec2f(1.0,1.0)),u.x),u.y);}fn edenH(p:vec2f)->f32{var q=p*0.0048;var a=0.5;var s=0.0;var norm=0.0;for(var i=0;i<4;i++){s +=a*vn2E(q);norm +=a;q=mat2x2f(1.62,1.18,-1.18,1.62)*q + vec2f(11.3,27.1);a*=0.5;}let mac=(s / norm)*44.0;let hills=(vn2E(p*0.022 + vec2f(3.1,-1.7))- 0.5)*9.0;let valley=smoothstep(60.0,420.0,abs(p.x))*16.0;return mac + hills + valley - 18.0;}fn edenHDetail(p:vec2f)->f32{return edenH(p)+(vn2E(p*0.16)- 0.5)*0.35;}fn edenNormal(p:vec2f,dist:f32)->vec3f{let e=clamp(0.18 + dist*0.0035,0.18,2.8);let hL=edenHDetail(p - vec2f(e,0.0));let hR=edenHDetail(p + vec2f(e,0.0));let hD=edenHDetail(p - vec2f(0.0,e));let hU=edenHDetail(p + vec2f(0.0,e));return normalize(vec3f(hL - hR,2.0*e,hD - hU));}fn cloudDensity(p:vec3f,time:f32)->f32{let baseAlt=smoothstep(-8.0,32.0,p.y)*(1.0 - smoothstep(160.0,450.0,p.y));if(baseAlt<0.01){return 0.0;}let q=vec3f(p.x*0.0042 + time*0.0015,p.y*0.0062,p.z*0.0042);let n1=fbm3(q,4);let billow=1.0 - abs(vn3(q*2.8 + vec3f(2.1,-0.8,5.4))- 0.5)*1.9;let n2=fbm3(q*5.6 + vec3f(4.2,-1.3,8.9),3);let d=(n1*0.62 + billow*0.28 + n2*0.24)*baseAlt - 0.36;return clamp(d*3.8,0.0,1.0);}@fragment fn fs(in:VSOut)->@location(0)vec4f{let rd=normalize(u.camFwd.xyz + u.camRight.xyz*(in.ndc.x*u.camFwd.w*u.camRight.w)+ u.camUp.xyz*(in.ndc.y*u.camFwd.w));let ro=u.camGal.xyz;let time=u.camGal.w;let sunDir=normalize(vec3f(-0.76,0.25,-0.60));let mu=max(dot(rd,sunDir),0.0);let zenith=vec3f(0.008,0.026,0.062);let midSky=vec3f(0.022,0.095,0.19);let horizCol=vec3f(0.14,0.35,0.45)+ vec3f(0.42,0.22,0.09)*pow(mu,3.0);var sky=mix(midSky,zenith,smoothstep(0.04,0.56,max(rd.y,0.0)));sky=mix(horizCol,sky,smoothstep(0.0,0.24,max(rd.y,0.0)));let sp=rd*185.0;let sid=floor(sp);let sf=fract(sp)- 0.5;let srnd=h31(sid);if(srnd>0.991&&rd.y>0.04){let dSt=length(sf);let bSt=smoothstep(0.16,0.01,dSt)*pow((srnd - 0.991)/ 0.009,2.4);sky +=vec3f(0.84,0.92,1.0)*bSt*1.5*smoothstep(0.04,0.32,rd.y);}let pDir=normalize(vec3f(0.21,0.26,-0.94));let pCenter=pDir*4400.0;let pR=2020.0;let ocP=-pCenter;let bP=dot(ocP,rd);let discP=bP*bP -(dot(ocP,ocP)- pR*pR);let angP=length(rd - pDir*max(dot(rd,pDir),0.0));let limbDist=max(angP -(pR / 4400.0),0.0);let haloP=exp(-limbDist*30.0)*pow(max(dot(pDir,sunDir)*0.5 + 0.5,0.2),1.4);sky +=vec3f(0.24,0.62,0.90)*haloP*0.48;if(discP>0.0&&bP<0.0){let tP=-bP - sqrt(discP);if(tP>0.0){let pn=normalize(rd*tP - pCenter);let ndl=dot(pn,sunDir);let fres=pow(1.0 - max(dot(pn,-rd),0.0),2.8);let sw=vec3f(fbm3(pn*3.4,3),fbm3(pn*3.4 + 5.1,3),fbm3(pn*3.4 + 9.7,3))- 0.5;let clouds=smoothstep(0.42,0.76,fbm3(pn*5.8 + sw*1.8 + vec3f(time*0.002,0.0,0.0),4));let land=smoothstep(0.48,0.62,fbm3(pn*3.6,3));let surf=mix(vec3f(0.015,0.09,0.22),vec3f(0.11,0.20,0.18),land);let dayCol=mix(surf,vec3f(0.96,0.98,1.0),clouds*0.88);let lit=smoothstep(-0.08,0.46,ndl);let limbRim=pow(fres,1.25)*smoothstep(-0.22,0.20,ndl);var pCol=dayCol*(vec3f(0.008,0.025,0.055)+ vec3f(2.4,2.3,2.05)*lit);pCol +=vec3f(0.42,0.88,1.48)*limbRim*2.1;pCol +=vec3f(2.3,2.6,3.1)*pow(fres,4.5)*smoothstep(-0.04,0.24,ndl)*1.8;let nightMask=smoothstep(0.06,-0.26,ndl);let cityWeb=pow(fbm3(pn*12.0 + sw*1.3,4),2.2);let pinGold=pow(1.0 - smoothstep(0.0,0.22,worley3(pn*95.0)),3.2);let pinCyan=pow(1.0 - smoothstep(0.0,0.16,worley3(pn*145.0 + 9.2)),4.5);pCol +=vec3f(2.1,1.45,0.65)*pinGold*smoothstep(0.16,0.42,cityWeb)*nightMask*2.4;pCol +=vec3f(0.65,1.05,1.55)*pinCyan*smoothstep(0.12,0.36,cityWeb)*nightMask*2.2;sky=mix(sky,pCol,smoothstep(-0.02,0.05,rd.y));}}var tHit=-1.0;var t=0.25;for(var i=0;i<104;i++){let p=ro + rd*t;let h=edenH(p.xz);let diff=p.y - h;if(diff<0.08){var tA=max(0.1,t - max(0.35,diff + t*0.014));var tB=t;for(var k=0;k<4;k++){let tm=0.5*(tA + tB);let pm=ro + rd*tm;if(pm.y<edenH(pm.xz)){tB=tm;}else{tA=tm;}}tHit=0.5*(tA + tB);break;}if(t>2050.0){break;}t +=max(0.28,diff*0.42 + t*0.015);}var cloudCol=vec3f(0.0);var cloudTrans=1.0;if(rd.y>-0.02&&(tHit<0.0||tHit>1250.0)){let cStart=1250.0;let cEnd=select(2450.0,min(tHit,2450.0),tHit>0.0);let steps=32;let cdt=(cEnd - cStart)/ f32(steps);if(cdt>1.0){let jit=h12(in.pos.xy + fract(time)*11.3);for(var i=0;i<32;i++){if(cloudTrans<0.02){break;}let ct=cStart +(f32(i)+ jit)*cdt;let cp=ro + rd*ct;let dens=cloudDensity(cp,time);if(dens>0.01){var sh=0.0;for(var s=1;s<=4;s++){sh +=cloudDensity(cp + sunDir*(f32(s)*34.0),time);}let sunLit=pow(exp(-sh*1.45),1.2)*(1.0 - 0.35*exp(-dens*3.5));let hg=0.65 + 0.55*pow(mu,4.0);let cLit=vec3f(2.35,1.52,0.92)*sunLit*hg + vec3f(0.07,0.12,0.21);cloudCol +=cloudTrans*cLit*dens*cdt*0.028;cloudTrans*=exp(-dens*cdt*0.024);}}}}var finalCol=cloudCol + cloudTrans*sky;if(tHit>0.0){let wPos=ro + rd*tHit;let n=edenNormal(wPos.xz,tHit);let ndl=max(dot(n,sunDir),0.0);var vis=1.0;var st=2.0;for(var s=0;s<12;s++){let sp2=wPos + sunDir*st;let sh=edenH(sp2.xz)- sp2.y;if(sh>0.0){vis=0.06;break;}vis=min(vis,clamp(-sh*0.35 + 0.14,0.06,1.0));st*=1.44;}let forest=smoothstep(0.55,0.72,vn2E(wPos.xz*0.0085 + 7.2));let blade=vn2E(wPos.xz*3.8)*0.65 + vn2E(wPos.xz*15.0)*0.35;let grassCol=mix(vec3f(0.11,0.15,0.045),vec3f(0.25,0.28,0.095),blade);let albedo=mix(grassCol,vec3f(0.025,0.055,0.022),forest*0.86);let sunCol=vec3f(2.25,1.58,0.96);let ambCol=vec3f(0.10,0.17,0.23);let tCol=albedo*(ambCol*(0.4 + 0.6*n.y)+ sunCol*ndl*vis);let fog=1.0 - exp(-tHit*0.00145);let fogCol=mix(vec3f(0.14,0.29,0.36)+ vec3f(0.18,0.12,0.06)*pow(mu,2.0),finalCol,smoothstep(1400.0,2050.0,tHit));finalCol=mix(tCol,fogCol,clamp(fog*0.96,0.0,1.0));}return vec4f(finalCol,1.0);}`;
+
 
 // ============================================================================
 // full 4-arm spiral galaxy + 8 explorable hero star systems
@@ -273,6 +278,37 @@ const SYSTEMS = [
     bodies: [],
   },
 ];
+
+// JS terrain heightfield matching W_EDEN GPU shader for grounded walking on Eden Horizon
+function hash2Eden(x, z) {
+  const s = sin(x * 127.1 + z * 311.7) * 43758.5453123;
+  return s - floor(s);
+}
+function vn2Eden(x, z) {
+  const ix = floor(x), iz = floor(z);
+  let fx = x - ix, fz = z - iz;
+  fx = fx * fx * (3 - 2 * fx); fz = fz * fz * (3 - 2 * fz);
+  return mix(
+    mix(hash2Eden(ix, iz), hash2Eden(ix + 1, iz), fx),
+    mix(hash2Eden(ix, iz + 1), hash2Eden(ix + 1, iz + 1), fx),
+    fz
+  );
+}
+function terrainEden(x, z) {
+  let sx = x * 0.0048, sz = z * 0.0048;
+  let a = 0.5, s = 0, norm = 0;
+  for (let i = 0; i < 4; i++) {
+    s += a * vn2Eden(sx, sz);
+    norm += a;
+    const nx = sx * 1.62 + sz * 1.18 + 11.3;
+    const nz = -sx * 1.18 + sz * 1.62 + 27.1;
+    sx = nx; sz = nz; a *= 0.5;
+  }
+  const mac = (s / norm) * 44.0;
+  const hills = (vn2Eden(x * 0.022 + 3.1, z * 0.022 - 1.7) - 0.5) * 9.0;
+  const valley = sstep(60, 420, abs(x)) * 16.0;
+  return mac + hills + valley - 18.0;
+}
 
 // Generates ~220,000 instanced stars along a realistic 4-arm barred spiral galaxy
 // Instance layout: 32 bytes (8 floats): x, y, z, size, r, g, b, seed
@@ -542,10 +578,11 @@ const bglPost = device.createBindGroupLayout({
 const plPost = device.createPipelineLayout({ bindGroupLayouts: [bglPost] });
 
 await say('Compiling galaxy & planetary shaders…', 0.28, 300);
-const [mGal, mStars, mSys, mPost] = await Promise.all([
+const [mGal, mStars, mSys, mEden, mPost] = await Promise.all([
   mod(W_GALAXY, 'galaxy'),
   mod(W_STARS, 'stars'),
   mod(W_SYSTEM, 'system'),
+  mod(W_EDEN, 'eden'),
   mod(W_POST, 'post'),
 ]);
 
@@ -556,6 +593,12 @@ const pGal = device.createRenderPipeline({
   layout: plScene,
   vertex: { module: mGal, entryPoint: 'vs' },
   fragment: { module: mGal, entryPoint: 'fs', targets: [{ format: HDR }] },
+});
+
+const pEden = device.createRenderPipeline({
+  layout: plScene,
+  vertex: { module: mEden, entryPoint: 'vs' },
+  fragment: { module: mEden, entryPoint: 'fs', targets: [{ format: HDR }] },
 });
 
 const ibStarsLayout = {
@@ -607,6 +650,8 @@ const S = {
 const F = new Float64Array(16);
 const GX = 0, GY = 1, GZ = 2, YAW = 3, PIT = 4, VX = 5, VY = 6, VZ = 7, TIME = 8, LAST = 9, GPU = 10;
 
+let mode = 'galaxy'; // 'galaxy' | 'eden'
+let edenFree = false;
 let activeSysIdx = 0;
 let targetSysIdx = 1;
 let warpActive = false;
@@ -615,6 +660,18 @@ const warpDur = 2.6;
 const warpStartG = [0, 0, 0];
 const warpEndG = [0, 0, 0];
 let warpStartYaw = 0, warpStartPit = 0, warpEndYaw = 0, warpEndPit = 0;
+
+function enterEden() {
+  mode = 'eden';
+  warpActive = false;
+  edenFree = false;
+  F[GX] = 18;
+  F[GZ] = 140;
+  F[GY] = terrainEden(18, 140) + 18.0;
+  F[YAW] = 0.05;
+  F[PIT] = 0.08;
+  F[VX] = F[VY] = F[VZ] = 0;
+}
 
 function bodyWorldLocal(sys, idx, t) {
   const b = sys.bodies[idx];
@@ -641,6 +698,8 @@ function bodyWorldLocal(sys, idx, t) {
 }
 
 function snapToSystem(idx) {
+  if (idx === 8) { enterEden(); return; }
+  mode = 'galaxy';
   const sys = SYSTEMS[clamp(idx, 0, SYSTEMS.length - 1)];
   activeSysIdx = sys.id;
   targetSysIdx = (sys.id + 1) % SYSTEMS.length;
@@ -663,6 +722,10 @@ function shortestAngle(a, b) {
 }
 
 function warpToSystem(idx) {
+  if (mode === 'eden') {
+    snapToSystem(idx);
+    return;
+  }
   const sys = SYSTEMS[clamp(idx, 0, SYSTEMS.length - 1)];
   activeSysIdx = sys.id;
   targetSysIdx = (sys.id + 1) % SYSTEMS.length;
@@ -842,14 +905,19 @@ function render() {
 
   let rp = enc.beginRenderPass(passScene);
   rp.setBindGroup(0, bgScene);
-  rp.setPipeline(pGal);
-  rp.draw(3);
-  rp.setPipeline(pStars);
-  rp.setVertexBuffer(0, ibStars);
-  rp.draw(4, galaxy.count);
-  if (sysFade > 0.005) {
-    rp.setPipeline(pSys);
+  if (mode === 'eden') {
+    rp.setPipeline(pEden);
     rp.draw(3);
+  } else {
+    rp.setPipeline(pGal);
+    rp.draw(3);
+    rp.setPipeline(pStars);
+    rp.setVertexBuffer(0, ibStars);
+    rp.draw(4, galaxy.count);
+    if (sysFade > 0.005) {
+      rp.setPipeline(pSys);
+      rp.draw(3);
+    }
   }
   rp.end();
 
@@ -906,7 +974,7 @@ function render() {
   frameIdx++;
 
   // Update target reticle projection for the next destination system
-  if (!menu && qs.get('ui') !== '0') {
+  if (mode === 'galaxy' && !menu && qs.get('ui') !== '0') {
     const tgt = SYSTEMS[targetSysIdx];
     const tx = tgt.gal[0] - F[GX], ty = tgt.gal[1] - F[GY], tz = tgt.gal[2] - F[GZ];
     const vz = tx * fx + ty * fy + tz * fz;
@@ -996,7 +1064,25 @@ function frame(now) {
   F[PIT] = clamp(F[PIT] - dpt, -1.52, 1.52);
 
   let speedGal = 0;
-  if (warpActive) {
+  if (mode === 'eden') {
+    const sp = (ks ? 36 : 12) * S.speedMul;
+    const k = 1 - exp(-dt * 6.0);
+    const mf = kf - kb, mr = kr - kl, mu = ku - kd;
+    const sy = sin(F[YAW]), cy = cos(F[YAW]), cp = cos(F[PIT]), spt = sin(F[PIT]);
+    const dirX = sy * (edenFree ? cp : 1) * mf + cy * mr;
+    const dirY = edenFree ? spt * mf + mu : 0;
+    const dirZ = -cy * (edenFree ? cp : 1) * mf + sy * mr;
+    F[VX] += (dirX * sp - F[VX]) * k;
+    F[VY] += (dirY * sp - F[VY]) * k;
+    F[VZ] += (dirZ * sp - F[VZ]) * k;
+    F[GX] += F[VX] * dt;
+    F[GY] += F[VY] * dt;
+    F[GZ] += F[VZ] * dt;
+    const ground = terrainEden(F[GX], F[GZ]) + 2.2;
+    if (edenFree) F[GY] = clamp(F[GY], ground, 220);
+    else F[GY] = mix(F[GY], ground + mu * 4.5, 1 - exp(-dt * 8));
+    speedGal = hypot(F[VX], F[VZ]) * 0.08;
+  } else if (warpActive) {
     warpT += dt / warpDur;
     if (warpT >= 1.0) {
       warpActive = false;
@@ -1062,15 +1148,20 @@ function frame(now) {
   render();
 
   if (!menu && qs.get('ui') !== '0') {
-    const inSys = nearestDistGal < 1.1;
-    const curSys = inSys ? nearestSys : SYSTEMS[7];
-    if (inSys) {
-      hudName.textContent = curSys.name;
-      hudSub.textContent = curSys.sub + ' · ' + curSys.spectral;
+    if (mode === 'eden') {
+      hudName.textContent = 'Eden Horizon';
+      hudSub.textContent = 'Planetary Surface · Rolling Prairie & Crescent Giant · Press 1–8 for Galaxy';
     } else {
-      const distCore = (hypot(F[GX], F[GY], F[GZ]) * 500).toFixed(0);
-      hudName.textContent = 'Interstellar Space';
-      hudSub.textContent = `${distCore} ly from Galactic Core · Next: ${SYSTEMS[targetSysIdx].name}`;
+      const inSys = nearestDistGal < 1.1;
+      const curSys = inSys ? nearestSys : SYSTEMS[7];
+      if (inSys) {
+        hudName.textContent = curSys.name;
+        hudSub.textContent = curSys.sub + ' · ' + curSys.spectral;
+      } else {
+        const distCore = (hypot(F[GX], F[GY], F[GZ]) * 500).toFixed(0);
+        hudName.textContent = 'Interstellar Space';
+        hudSub.textContent = `${distCore} ly from Galactic Core · Next: ${SYSTEMS[targetSysIdx].name}`;
+      }
     }
   }
 
@@ -1134,9 +1225,13 @@ addEventListener('keydown', (e) => {
           warpToSystem((activeSysIdx + 1) % SYSTEMS.length);
         } else if (e.code === 'KeyB') {
           warpToSystem((activeSysIdx - 1 + SYSTEMS.length) % SYSTEMS.length);
+        } else if (e.code === 'KeyF' && mode === 'eden') {
+          edenFree = !edenFree;
         } else if (e.code === 'KeyP') {
           panel.classList.toggle('open');
           if (panel.classList.contains('open') && document.pointerLockElement) document.exitPointerLock?.();
+        } else if (e.code === 'Digit9') {
+          enterEden();
         } else if (e.code >= 'Digit1' && e.code <= 'Digit8') {
           warpToSystem(e.code.charCodeAt(5) - 49);
         }
@@ -1168,6 +1263,7 @@ addEventListener('blur', release);
 addEventListener('resize', resize);
 
 $('d').onclick = () => { sound(); ui(false); $('d').textContent = 'Resume'; capture(); };
+$('eBtn').onclick = () => { enterEden(); sound(); ui(false); $('d').textContent = 'Resume'; capture(); };
 $('o').onclick = () => ui(true);
 $('q').querySelectorAll('button').forEach((b, i) => {
   const tier = 2 - i;

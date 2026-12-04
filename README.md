@@ -4,22 +4,22 @@
 
 Fly seamlessly in first person from an overview of a **220,000-star volumetric spiral galaxy** straight down into **8 distinct star systems**—passing through dark dust lanes and emission nebulae to orbit ray-traced supermassive black holes, ringed gas giants, living ocean worlds, volcanic lava planets, and millisecond pulsars.
 
-Everything is generated procedurally by code: no texture images, no 3D model files, and no audio files. The entire engine fits in **one ~74 KB HTML file**.
+Everything is generated procedurally by code: no texture images, no 3D model files, and no audio files. The entire engine fits in **one ~84 KB HTML file**, and includes an optional **Eden Horizon (`9`)** planetary surface exploration mode.
 
 **▶ Live Demo: [kaushalboii.github.io/earthly](https://kaushalboii.github.io/earthly/)**
 
 ![Full 4-arm volumetric spiral galaxy rendered in WebGPU](.github/screenshots/galaxy-overview.jpg)
 
-## Explore System by System
+## Two Modes: Full Galaxy (`1`–`8`) & Eden Horizon (`9`)
 
-Fly manually with `W A S D` + mouse look, or press **`N`** / **`B`** (or **`1`–`8`**) to warp smoothly from one star system to the next:
+Fly manually with `W A S D` + mouse look, press **`N`** / **`B`** (or **`1`–`8`**) to warp smoothly from one star system to the next, or press **`9`** (or click **Eden Horizon (9)** in the menu) to explore the rolling prairie surface beneath cumulus horizon clouds and a colossal crescent planet:
 
 | | |
 |---|---|
-| ![Sagittarius Core Supermassive Black Hole](.github/screenshots/sagittarius-core.jpg) **1 · Sagittarius Core** — Supermassive black hole with relativistic Doppler accretion disk, photon ring, and S-stars | ![Carina Nursery](.github/screenshots/carina-nursery.jpg) **2 · Carina Nursery** — Binary O-type blue giants inside ionized emission nebula pillars |
-| ![Aurelia Prime Ringed Gas Giant](.github/screenshots/aurelia-rings.jpg) **3 · Aurelia Prime** — Banded gas giant with Cassini-division rings, mutual ring shadows, and icy moons | ![Gaia-9 Haven Terran World](.github/screenshots/gaia-terran.jpg) **4 · Gaia-9 Haven** — Terran ocean world with continents, swirling cloud shadows, Rayleigh sky, and city lights |
-| ![Pyros Binary Magma World](.github/screenshots/pyros-lava.jpg) **5 · Pyros Binary** — Tidally locked volcanic world with glowing tectonic magma rivers under twin suns | ![Vela Pulsar](.github/screenshots/vela-pulsar.jpg) **6 · Vela Pulsar** — Spinning magnetized neutron star with volumetric twin synchrotron jets |
-| ![Borealis Rim Ice World](.github/screenshots/borealis-ice.jpg) **7 · Borealis Rim** — Fractured cryogenic ice exoplanet with rings on the outer spiral arm | ![Full Spiral Galaxy Overview](.github/screenshots/galaxy-overview.jpg) **8 · Galactic Zenith** — High-inclination overview of the 100,000 ly spiral disk |
+| ![Eden Horizon Planetary Surface](.github/screenshots/eden-horizon.jpg) **9 · Eden Horizon (Surface Option)** — Rolling sunlit green prairie, volumetric cumulus horizon clouds, and colossal crescent planet | ![Sagittarius Core Supermassive Black Hole](.github/screenshots/sagittarius-core.jpg) **1 · Sagittarius Core** — Supermassive black hole with relativistic Doppler accretion disk, photon ring, and S-stars |
+| ![Carina Nursery](.github/screenshots/carina-nursery.jpg) **2 · Carina Nursery** — Binary O-type blue giants inside ionized emission nebula pillars | ![Aurelia Prime Ringed Gas Giant](.github/screenshots/aurelia-rings.jpg) **3 · Aurelia Prime** — Banded gas giant with Cassini-division rings, mutual ring shadows, and icy moons |
+| ![Gaia-9 Haven Terran World](.github/screenshots/gaia-terran.jpg) **4 · Gaia-9 Haven** — Terran ocean world with continents, swirling cloud shadows, Rayleigh sky, and city lights | ![Pyros Binary Magma World](.github/screenshots/pyros-lava.jpg) **5 · Pyros Binary** — Tidally locked volcanic world with glowing tectonic magma rivers under twin suns |
+| ![Vela Pulsar](.github/screenshots/vela-pulsar.jpg) **6 · Vela Pulsar** — Spinning magnetized neutron star with volumetric twin synchrotron jets | ![Borealis Rim Ice World](.github/screenshots/borealis-ice.jpg) **7 · Borealis Rim** — Fractured cryogenic ice exoplanet with rings on the outer spiral arm |
 
 ## Try it
 
@@ -36,7 +36,7 @@ Fly manually with `W A S D` + mouse look, or press **`N`** / **`B`** (or **`1`�
 | `Mouse Wheel` | Continuously scale speed from planetary orbit to galactic warp |
 | `Shift` | Warp boost |
 | `N` / `B` | Smoothly warp to Next / Previous star system one by one |
-| `1` – `8` | Warp directly to any of the 8 star systems |
+| `1` – `8` / `9` | Warp to any Galaxy system (`1`–`8`) or switch to **Eden Horizon** surface (`9`) |
 | `P` | Live **Optics & Galaxy** sliders (Exposure, Bloom, Nebula & Dust, Star Brightness, Speed) |
 | `H` | Performance HUD (FPS, GPU frame time via `timestamp-query`, resolution, `ly/s`) |
 | `M` | Procedural soundscape on / off |

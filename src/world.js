@@ -150,6 +150,37 @@ const SYSTEMS = [
   },
 ];
 
+// JS terrain heightfield matching W_EDEN GPU shader for grounded walking on Eden Horizon
+function hash2Eden(x, z) {
+  const s = sin(x * 127.1 + z * 311.7) * 43758.5453123;
+  return s - floor(s);
+}
+function vn2Eden(x, z) {
+  const ix = floor(x), iz = floor(z);
+  let fx = x - ix, fz = z - iz;
+  fx = fx * fx * (3 - 2 * fx); fz = fz * fz * (3 - 2 * fz);
+  return mix(
+    mix(hash2Eden(ix, iz), hash2Eden(ix + 1, iz), fx),
+    mix(hash2Eden(ix, iz + 1), hash2Eden(ix + 1, iz + 1), fx),
+    fz
+  );
+}
+function terrainEden(x, z) {
+  let sx = x * 0.0048, sz = z * 0.0048;
+  let a = 0.5, s = 0, norm = 0;
+  for (let i = 0; i < 4; i++) {
+    s += a * vn2Eden(sx, sz);
+    norm += a;
+    const nx = sx * 1.62 + sz * 1.18 + 11.3;
+    const nz = -sx * 1.18 + sz * 1.62 + 27.1;
+    sx = nx; sz = nz; a *= 0.5;
+  }
+  const mac = (s / norm) * 44.0;
+  const hills = (vn2Eden(x * 0.022 + 3.1, z * 0.022 - 1.7) - 0.5) * 9.0;
+  const valley = sstep(60, 420, abs(x)) * 16.0;
+  return mac + hills + valley - 18.0;
+}
+
 // Generates ~220,000 instanced stars along a realistic 4-arm barred spiral galaxy
 // Instance layout: 32 bytes (8 floats): x, y, z, size, r, g, b, seed
 function generateGalaxyStars() {

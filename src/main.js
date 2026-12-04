@@ -79,10 +79,11 @@ const bglPost = device.createBindGroupLayout({
 const plPost = device.createPipelineLayout({ bindGroupLayouts: [bglPost] });
 
 await say('Compiling galaxy & planetary shaders…', 0.28, 300);
-const [mGal, mStars, mSys, mPost] = await Promise.all([
+const [mGal, mStars, mSys, mEden, mPost] = await Promise.all([
   mod(W_GALAXY, 'galaxy'),
   mod(W_STARS, 'stars'),
   mod(W_SYSTEM, 'system'),
+  mod(W_EDEN, 'eden'),
   mod(W_POST, 'post'),
 ]);
 
@@ -93,6 +94,12 @@ const pGal = device.createRenderPipeline({
   layout: plScene,
   vertex: { module: mGal, entryPoint: 'vs' },
   fragment: { module: mGal, entryPoint: 'fs', targets: [{ format: HDR }] },
+});
+
+const pEden = device.createRenderPipeline({
+  layout: plScene,
+  vertex: { module: mEden, entryPoint: 'vs' },
+  fragment: { module: mEden, entryPoint: 'fs', targets: [{ format: HDR }] },
 });
 
 const ibStarsLayout = {
@@ -144,6 +151,8 @@ const S = {
 const F = new Float64Array(16);
 const GX = 0, GY = 1, GZ = 2, YAW = 3, PIT = 4, VX = 5, VY = 6, VZ = 7, TIME = 8, LAST = 9, GPU = 10;
 
+let mode = 'galaxy'; // 'galaxy' | 'eden'
+let edenFree = false;
 let activeSysIdx = 0;
 let targetSysIdx = 1;
 let warpActive = false;
@@ -152,6 +161,18 @@ const warpDur = 2.6;
 const warpStartG = [0, 0, 0];
 const warpEndG = [0, 0, 0];
 let warpStartYaw = 0, warpStartPit = 0, warpEndYaw = 0, warpEndPit = 0;
+
+function enterEden() {
+  mode = 'eden';
+  warpActive = false;
+  edenFree = false;
+  F[GX] = 18;
+  F[GZ] = 140;
+  F[GY] = terrainEden(18, 140) + 18.0;
+  F[YAW] = 0.05;
+  F[PIT] = 0.08;
+  F[VX] = F[VY] = F[VZ] = 0;
+}
 
 function bodyWorldLocal(sys, idx, t) {
   const b = sys.bodies[idx];
@@ -178,6 +199,8 @@ function bodyWorldLocal(sys, idx, t) {
 }
 
 function snapToSystem(idx) {
+  if (idx === 8) { enterEden(); return; }
+  mode = 'galaxy';
   const sys = SYSTEMS[clamp(idx, 0, SYSTEMS.length - 1)];
   activeSysIdx = sys.id;
   targetSysIdx = (sys.id + 1) % SYSTEMS.length;
@@ -200,6 +223,10 @@ function shortestAngle(a, b) {
 }
 
 function warpToSystem(idx) {
+  if (mode === 'eden') {
+    snapToSystem(idx);
+    return;
+  }
   const sys = SYSTEMS[clamp(idx, 0, SYSTEMS.length - 1)];
   activeSysIdx = sys.id;
   targetSysIdx = (sys.id + 1) % SYSTEMS.length;
@@ -379,14 +406,19 @@ function render() {
 
   let rp = enc.beginRenderPass(passScene);
   rp.setBindGroup(0, bgScene);
-  rp.setPipeline(pGal);
-  rp.draw(3);
-  rp.setPipeline(pStars);
-  rp.setVertexBuffer(0, ibStars);
-  rp.draw(4, galaxy.count);
-  if (sysFade > 0.005) {
-    rp.setPipeline(pSys);
+  if (mode === 'eden') {
+    rp.setPipeline(pEden);
     rp.draw(3);
+  } else {
+    rp.setPipeline(pGal);
+    rp.draw(3);
+    rp.setPipeline(pStars);
+    rp.setVertexBuffer(0, ibStars);
+    rp.draw(4, galaxy.count);
+    if (sysFade > 0.005) {
+      rp.setPipeline(pSys);
+      rp.draw(3);
+    }
   }
   rp.end();
 
@@ -443,7 +475,7 @@ function render() {
   frameIdx++;
 
   // Update target reticle projection for the next destination system
-  if (!menu && qs.get('ui') !== '0') {
+  if (mode === 'galaxy' && !menu && qs.get('ui') !== '0') {
     const tgt = SYSTEMS[targetSysIdx];
     const tx = tgt.gal[0] - F[GX], ty = tgt.gal[1] - F[GY], tz = tgt.gal[2] - F[GZ];
     const vz = tx * fx + ty * fy + tz * fz;
@@ -533,7 +565,25 @@ function frame(now) {
   F[PIT] = clamp(F[PIT] - dpt, -1.52, 1.52);
 
   let speedGal = 0;
-  if (warpActive) {
+  if (mode === 'eden') {
+    const sp = (ks ? 36 : 12) * S.speedMul;
+    const k = 1 - exp(-dt * 6.0);
+    const mf = kf - kb, mr = kr - kl, mu = ku - kd;
+    const sy = sin(F[YAW]), cy = cos(F[YAW]), cp = cos(F[PIT]), spt = sin(F[PIT]);
+    const dirX = sy * (edenFree ? cp : 1) * mf + cy * mr;
+    const dirY = edenFree ? spt * mf + mu : 0;
+    const dirZ = -cy * (edenFree ? cp : 1) * mf + sy * mr;
+    F[VX] += (dirX * sp - F[VX]) * k;
+    F[VY] += (dirY * sp - F[VY]) * k;
+    F[VZ] += (dirZ * sp - F[VZ]) * k;
+    F[GX] += F[VX] * dt;
+    F[GY] += F[VY] * dt;
+    F[GZ] += F[VZ] * dt;
+    const ground = terrainEden(F[GX], F[GZ]) + 2.2;
+    if (edenFree) F[GY] = clamp(F[GY], ground, 220);
+    else F[GY] = mix(F[GY], ground + mu * 4.5, 1 - exp(-dt * 8));
+    speedGal = hypot(F[VX], F[VZ]) * 0.08;
+  } else if (warpActive) {
     warpT += dt / warpDur;
     if (warpT >= 1.0) {
       warpActive = false;
@@ -599,15 +649,20 @@ function frame(now) {
   render();
 
   if (!menu && qs.get('ui') !== '0') {
-    const inSys = nearestDistGal < 1.1;
-    const curSys = inSys ? nearestSys : SYSTEMS[7];
-    if (inSys) {
-      hudName.textContent = curSys.name;
-      hudSub.textContent = curSys.sub + ' · ' + curSys.spectral;
+    if (mode === 'eden') {
+      hudName.textContent = 'Eden Horizon';
+      hudSub.textContent = 'Planetary Surface · Rolling Prairie & Crescent Giant · Press 1–8 for Galaxy';
     } else {
-      const distCore = (hypot(F[GX], F[GY], F[GZ]) * 500).toFixed(0);
-      hudName.textContent = 'Interstellar Space';
-      hudSub.textContent = `${distCore} ly from Galactic Core · Next: ${SYSTEMS[targetSysIdx].name}`;
+      const inSys = nearestDistGal < 1.1;
+      const curSys = inSys ? nearestSys : SYSTEMS[7];
+      if (inSys) {
+        hudName.textContent = curSys.name;
+        hudSub.textContent = curSys.sub + ' · ' + curSys.spectral;
+      } else {
+        const distCore = (hypot(F[GX], F[GY], F[GZ]) * 500).toFixed(0);
+        hudName.textContent = 'Interstellar Space';
+        hudSub.textContent = `${distCore} ly from Galactic Core · Next: ${SYSTEMS[targetSysIdx].name}`;
+      }
     }
   }
 
@@ -671,9 +726,13 @@ addEventListener('keydown', (e) => {
           warpToSystem((activeSysIdx + 1) % SYSTEMS.length);
         } else if (e.code === 'KeyB') {
           warpToSystem((activeSysIdx - 1 + SYSTEMS.length) % SYSTEMS.length);
+        } else if (e.code === 'KeyF' && mode === 'eden') {
+          edenFree = !edenFree;
         } else if (e.code === 'KeyP') {
           panel.classList.toggle('open');
           if (panel.classList.contains('open') && document.pointerLockElement) document.exitPointerLock?.();
+        } else if (e.code === 'Digit9') {
+          enterEden();
         } else if (e.code >= 'Digit1' && e.code <= 'Digit8') {
           warpToSystem(e.code.charCodeAt(5) - 49);
         }
@@ -705,6 +764,7 @@ addEventListener('blur', release);
 addEventListener('resize', resize);
 
 $('d').onclick = () => { sound(); ui(false); $('d').textContent = 'Resume'; capture(); };
+$('eBtn').onclick = () => { enterEden(); sound(); ui(false); $('d').textContent = 'Resume'; capture(); };
 $('o').onclick = () => ui(true);
 $('q').querySelectorAll('button').forEach((b, i) => {
   const tier = 2 - i;

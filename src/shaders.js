@@ -902,3 +902,236 @@ fn agxTone(colIn: vec3f) -> vec3f {
   return vec4f(clamp(col, vec3f(0.0), vec3f(1.0)), 1.0);
 }
 `;
+
+// ---------------------------------------------------------------- Option 9: Eden Horizon (Planetary Surface)
+// Rolling sunlit green prairie + volumetric cumulus horizon clouds + colossal crescent planet
+const W_EDEN = W_COMMON + /*wgsl*/`
+@group(0) @binding(0) var<uniform> u: U;
+
+struct VSOut {
+  @builtin(position) pos: vec4f,
+  @location(0) ndc: vec2f,
+};
+
+@vertex fn vs(@builtin(vertex_index) i: u32) -> VSOut {
+  let x = f32(i32(i & 1u) * 4 - 1);
+  let y = f32(i32(i >> 1u) * 4 - 1);
+  var o: VSOut;
+  o.pos = vec4f(x, y, 0.0, 1.0);
+  o.ndc = vec2f(x, y);
+  return o;
+}
+
+fn hash2E(p: vec2f) -> f32 {
+  return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453123);
+}
+fn vn2E(p: vec2f) -> f32 {
+  let i = floor(p); let f = fract(p);
+  let u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hash2E(i), hash2E(i + vec2f(1.0, 0.0)), u.x),
+    mix(hash2E(i + vec2f(0.0, 1.0)), hash2E(i + vec2f(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+fn edenH(p: vec2f) -> f32 {
+  var q = p * 0.0048;
+  var a = 0.5; var s = 0.0; var norm = 0.0;
+  for (var i = 0; i < 4; i++) {
+    s += a * vn2E(q);
+    norm += a;
+    q = mat2x2f(1.62, 1.18, -1.18, 1.62) * q + vec2f(11.3, 27.1);
+    a *= 0.5;
+  }
+  let mac = (s / norm) * 44.0;
+  let hills = (vn2E(p * 0.022 + vec2f(3.1, -1.7)) - 0.5) * 9.0;
+  let valley = smoothstep(60.0, 420.0, abs(p.x)) * 16.0;
+  return mac + hills + valley - 18.0;
+}
+fn edenHDetail(p: vec2f) -> f32 {
+  return edenH(p) + (vn2E(p * 0.16) - 0.5) * 0.35;
+}
+
+fn edenNormal(p: vec2f, dist: f32) -> vec3f {
+  let e = clamp(0.18 + dist * 0.0035, 0.18, 2.8);
+  let hL = edenHDetail(p - vec2f(e, 0.0));
+  let hR = edenHDetail(p + vec2f(e, 0.0));
+  let hD = edenHDetail(p - vec2f(0.0, e));
+  let hU = edenHDetail(p + vec2f(0.0, e));
+  return normalize(vec3f(hL - hR, 2.0 * e, hD - hU));
+}
+
+fn cloudDensity(p: vec3f, time: f32) -> f32 {
+  // Billowing cumulus towers grounded flush on the distant horizon (y = -8..450)
+  let baseAlt = smoothstep(-8.0, 32.0, p.y) * (1.0 - smoothstep(160.0, 450.0, p.y));
+  if (baseAlt < 0.01) { return 0.0; }
+  let q = vec3f(p.x * 0.0042 + time * 0.0015, p.y * 0.0062, p.z * 0.0042);
+  let n1 = fbm3(q, 4);
+  let billow = 1.0 - abs(vn3(q * 2.8 + vec3f(2.1, -0.8, 5.4)) - 0.5) * 1.9;
+  let n2 = fbm3(q * 5.6 + vec3f(4.2, -1.3, 8.9), 3);
+  let d = (n1 * 0.62 + billow * 0.28 + n2 * 0.24) * baseAlt - 0.36;
+  return clamp(d * 3.8, 0.0, 1.0);
+}
+
+@fragment fn fs(in: VSOut) -> @location(0) vec4f {
+  let rd = normalize(
+    u.camFwd.xyz +
+    u.camRight.xyz * (in.ndc.x * u.camFwd.w * u.camRight.w) +
+    u.camUp.xyz * (in.ndc.y * u.camFwd.w)
+  );
+  let ro = u.camGal.xyz;
+  let time = u.camGal.w;
+  let sunDir = normalize(vec3f(-0.76, 0.25, -0.60));
+
+  // 1. Deep sapphire-teal twilight sky + colossal crescent planet
+  let mu = max(dot(rd, sunDir), 0.0);
+  let zenith = vec3f(0.008, 0.026, 0.062);
+  let midSky = vec3f(0.022, 0.095, 0.19);
+  let horizCol = vec3f(0.14, 0.35, 0.45) + vec3f(0.42, 0.22, 0.09) * pow(mu, 3.0);
+  var sky = mix(midSky, zenith, smoothstep(0.04, 0.56, max(rd.y, 0.0)));
+  sky = mix(horizCol, sky, smoothstep(0.0, 0.24, max(rd.y, 0.0)));
+
+  // Crisp upper-sky stars
+  let sp = rd * 185.0;
+  let sid = floor(sp);
+  let sf = fract(sp) - 0.5;
+  let srnd = h31(sid);
+  if (srnd > 0.991 && rd.y > 0.04) {
+    let dSt = length(sf);
+    let bSt = smoothstep(0.16, 0.01, dSt) * pow((srnd - 0.991) / 0.009, 2.4);
+    sky += vec3f(0.84, 0.92, 1.0) * bSt * 1.5 * smoothstep(0.04, 0.32, rd.y);
+  }
+
+  // Colossal Crescent Planet rising behind the horizon clouds
+  let pDir = normalize(vec3f(0.21, 0.26, -0.94));
+  let pCenter = pDir * 4400.0;
+  let pR = 2020.0;
+  let ocP = -pCenter;
+  let bP = dot(ocP, rd);
+  let discP = bP * bP - (dot(ocP, ocP) - pR * pR);
+
+  let angP = length(rd - pDir * max(dot(rd, pDir), 0.0));
+  let limbDist = max(angP - (pR / 4400.0), 0.0);
+  let haloP = exp(-limbDist * 30.0) * pow(max(dot(pDir, sunDir) * 0.5 + 0.5, 0.2), 1.4);
+  sky += vec3f(0.24, 0.62, 0.90) * haloP * 0.48;
+
+  if (discP > 0.0 && bP < 0.0) {
+    let tP = -bP - sqrt(discP);
+    if (tP > 0.0) {
+      let pn = normalize(rd * tP - pCenter);
+      let ndl = dot(pn, sunDir);
+      let fres = pow(1.0 - max(dot(pn, -rd), 0.0), 2.8);
+
+      // Sweeping atmospheric swirls + oceans
+      let sw = vec3f(fbm3(pn * 3.4, 3), fbm3(pn * 3.4 + 5.1, 3), fbm3(pn * 3.4 + 9.7, 3)) - 0.5;
+      let clouds = smoothstep(0.42, 0.76, fbm3(pn * 5.8 + sw * 1.8 + vec3f(time * 0.002, 0.0, 0.0), 4));
+      let land = smoothstep(0.48, 0.62, fbm3(pn * 3.6, 3));
+      let surf = mix(vec3f(0.015, 0.09, 0.22), vec3f(0.11, 0.20, 0.18), land);
+      let dayCol = mix(surf, vec3f(0.96, 0.98, 1.0), clouds * 0.88);
+
+      let lit = smoothstep(-0.08, 0.46, ndl);
+      let limbRim = pow(fres, 1.25) * smoothstep(-0.22, 0.20, ndl);
+      var pCol = dayCol * (vec3f(0.008, 0.025, 0.055) + vec3f(2.4, 2.3, 2.05) * lit);
+      pCol += vec3f(0.42, 0.88, 1.48) * limbRim * 2.1;
+      pCol += vec3f(2.3, 2.6, 3.1) * pow(fres, 4.5) * smoothstep(-0.04, 0.24, ndl) * 1.8;
+
+      // Sharp pinpoint golden city-light webs & cyan star sparkles on shadowed face (zero blocky noise!)
+      let nightMask = smoothstep(0.06, -0.26, ndl);
+      let cityWeb = pow(fbm3(pn * 12.0 + sw * 1.3, 4), 2.2);
+      let pinGold = pow(1.0 - smoothstep(0.0, 0.22, worley3(pn * 95.0)), 3.2);
+      let pinCyan = pow(1.0 - smoothstep(0.0, 0.16, worley3(pn * 145.0 + 9.2)), 4.5);
+      pCol += vec3f(2.1, 1.45, 0.65) * pinGold * smoothstep(0.16, 0.42, cityWeb) * nightMask * 2.4;
+      pCol += vec3f(0.65, 1.05, 1.55) * pinCyan * smoothstep(0.12, 0.36, cityWeb) * nightMask * 2.2;
+
+      sky = mix(sky, pCol, smoothstep(-0.02, 0.05, rd.y));
+    }
+  }
+
+  // 2. Raymarch rolling green prairie terrain (0.2 .. 2050 m)
+  var tHit = -1.0;
+  var t = 0.25;
+  for (var i = 0; i < 104; i++) {
+    let p = ro + rd * t;
+    let h = edenH(p.xz);
+    let diff = p.y - h;
+    if (diff < 0.08) {
+      var tA = max(0.1, t - max(0.35, diff + t * 0.014));
+      var tB = t;
+      for (var k = 0; k < 4; k++) {
+        let tm = 0.5 * (tA + tB);
+        let pm = ro + rd * tm;
+        if (pm.y < edenH(pm.xz)) { tB = tm; } else { tA = tm; }
+      }
+      tHit = 0.5 * (tA + tB);
+      break;
+    }
+    if (t > 2050.0) { break; }
+    t += max(0.28, diff * 0.42 + t * 0.015);
+  }
+
+  // 3. Raymarch sunlit cumulus clouds along the horizon (1250 .. 2450 m, behind terrain if closer)
+  var cloudCol = vec3f(0.0);
+  var cloudTrans = 1.0;
+  if (rd.y > -0.02 && (tHit < 0.0 || tHit > 1250.0)) {
+    let cStart = 1250.0;
+    let cEnd = select(2450.0, min(tHit, 2450.0), tHit > 0.0);
+    let steps = 32;
+    let cdt = (cEnd - cStart) / f32(steps);
+    if (cdt > 1.0) {
+      let jit = h12(in.pos.xy + fract(time) * 11.3);
+      for (var i = 0; i < 32; i++) {
+        if (cloudTrans < 0.02) { break; }
+        let ct = cStart + (f32(i) + jit) * cdt;
+        let cp = ro + rd * ct;
+        let dens = cloudDensity(cp, time);
+        if (dens > 0.01) {
+          var sh = 0.0;
+          for (var s = 1; s <= 4; s++) {
+            sh += cloudDensity(cp + sunDir * (f32(s) * 34.0), time);
+          }
+          let sunLit = pow(exp(-sh * 1.45), 1.2) * (1.0 - 0.35 * exp(-dens * 3.5));
+          let hg = 0.65 + 0.55 * pow(mu, 4.0);
+          let cLit = vec3f(2.35, 1.52, 0.92) * sunLit * hg + vec3f(0.07, 0.12, 0.21);
+          cloudCol += cloudTrans * cLit * dens * cdt * 0.028;
+          cloudTrans *= exp(-dens * cdt * 0.024);
+        }
+      }
+    }
+  }
+
+  var finalCol = cloudCol + cloudTrans * sky;
+
+  if (tHit > 0.0) {
+    let wPos = ro + rd * tHit;
+    let n = edenNormal(wPos.xz, tHit);
+    let ndl = max(dot(n, sunDir), 0.0);
+
+    var vis = 1.0;
+    var st = 2.0;
+    for (var s = 0; s < 12; s++) {
+      let sp2 = wPos + sunDir * st;
+      let sh = edenH(sp2.xz) - sp2.y;
+      if (sh > 0.0) { vis = 0.06; break; }
+      vis = min(vis, clamp(-sh * 0.35 + 0.14, 0.06, 1.0));
+      st *= 1.44;
+    }
+
+    let forest = smoothstep(0.55, 0.72, vn2E(wPos.xz * 0.0085 + 7.2));
+    let blade = vn2E(wPos.xz * 3.8) * 0.65 + vn2E(wPos.xz * 15.0) * 0.35;
+    let grassCol = mix(vec3f(0.11, 0.15, 0.045), vec3f(0.25, 0.28, 0.095), blade);
+    let albedo = mix(grassCol, vec3f(0.025, 0.055, 0.022), forest * 0.86);
+
+    let sunCol = vec3f(2.25, 1.58, 0.96);
+    let ambCol = vec3f(0.10, 0.17, 0.23);
+    let tCol = albedo * (ambCol * (0.4 + 0.6 * n.y) + sunCol * ndl * vis);
+
+    // Smooth aerial haze blending distant valley seamlessly into cloud base
+    let fog = 1.0 - exp(-tHit * 0.00145);
+    let fogCol = mix(vec3f(0.14, 0.29, 0.36) + vec3f(0.18, 0.12, 0.06) * pow(mu, 2.0), finalCol, smoothstep(1400.0, 2050.0, tHit));
+    finalCol = mix(tCol, fogCol, clamp(fog * 0.96, 0.0, 1.0));
+  }
+
+  return vec4f(finalCol, 1.0);
+}
+`;
+
