@@ -1,0 +1,16 @@
+{
+  "name": "earthly",
+  "version": "1.0.0",
+  "description": "Real-time procedural WebGPU black-hole prairie and violet meadow scene, bundled into a single HTML file",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "build": "node build.mjs",
+    "build:readable": "node build.mjs --readable"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

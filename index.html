@@ -1,0 +1,1492 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Earthly — Under the Event Horizon</title><style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#07050c;color:#f5ead8;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;transition:filter .5s ease}
+body.m #c,body.l #c{filter:blur(10px) brightness(.72)}
+body.g.p #c{cursor:none}
+#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:20;pointer-events:none;opacity:0;transition:opacity .4s}
+body.l #load{opacity:1;pointer-events:auto}
+#load h1{font-size:22px;letter-spacing:.38em;font-weight:300;text-transform:uppercase;color:#ffdca8}
+#bar{width:260px;height:2px;background:rgba(255,220,168,.18);overflow:hidden;border-radius:2px}
+#b{width:100%;height:100%;background:linear-gradient(90deg,#9b6dff,#ffbe6b);transform-origin:left;transform:scaleX(0)}
+#s{font-size:12px;letter-spacing:.08em;color:#cbbcd8;text-align:center;max-width:420px;line-height:1.5}
+body.e #bar{display:none}
+body.e #s{color:#ff9e9e;font-size:14px}
+#menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:15;opacity:0;pointer-events:none;transition:opacity .45s;padding:24px}
+body.m #menu{opacity:1;pointer-events:auto}
+.card{width:min(540px,100%);padding:30px 32px;background:rgba(11,8,20,.72);border:1px solid rgba(255,205,135,.18);border-radius:14px;backdrop-filter:blur(16px);box-shadow:0 24px 80px rgba(0,0,0,.65)}
+.card h1{font-size:28px;font-weight:300;letter-spacing:.34em;text-transform:uppercase;color:#ffdfb3}
+.sub{margin-top:6px;font-size:13px;color:#bdaec9;line-height:1.5}
+.cta{margin-top:20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button{font:inherit;cursor:pointer;border:1px solid rgba(255,212,150,.28);background:rgba(255,200,120,.1);color:#ffebd0;border-radius:8px;padding:9px 16px;font-size:13px;transition:background .18s,border-color .18s,transform .12s}
+button:hover{background:rgba(255,200,120,.22);border-color:rgba(255,220,170,.55)}
+button:active{transform:scale(.98)}
+#d{background:linear-gradient(135deg,rgba(255,180,90,.28),rgba(130,90,220,.24));border-color:rgba(255,210,145,.55);font-weight:600;padding:10px 24px;letter-spacing:.06em}
+#q{margin-left:auto;display:flex;gap:6px}
+#q button{padding:7px 11px;font-size:12px;opacity:.72}
+#q button.on{opacity:1;background:rgba(255,200,120,.26);border-color:#ffd08a}
+.keys{margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;font-size:12px;color:#cbbcd8;border-top:1px solid rgba(255,255,255,.08);padding-top:16px}
+.keys div{display:flex;justify-content:space-between;gap:8px}
+kbd{font:11px ui-monospace,SFMono-Regular,Menlo,monospace;padding:2px 6px;border-radius:4px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);color:#ffdfb3}
+#w{margin-top:12px;font-size:11px;color:#ffb98a;opacity:.85}
+#i{position:fixed;top:12px;left:14px;z-index:10;font:11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:rgba(255,232,196,.85);text-shadow:0 1px 3px rgba(0,0,0,.9);pointer-events:none;white-space:pre}
+#o{position:fixed;top:12px;right:14px;z-index:12;padding:6px 10px;font-size:14px;opacity:0;pointer-events:none}
+body.g #o{opacity:.75;pointer-events:auto}
+body.g #o:hover{opacity:1}
+#panel{position:fixed;top:52px;right:14px;width:270px;padding:14px 16px;background:rgba(12,9,22,.82);border:1px solid rgba(255,210,145,.2);border-radius:10px;backdrop-filter:blur(14px);z-index:14;display:none;font-size:12px}
+#panel.open{display:block}
+#panel h2{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#ffd08a;margin-bottom:10px;font-weight:600}
+.row{margin-bottom:9px}
+.row label{display:flex;justify-content:space-between;color:#d6c7e2;margin-bottom:3px}
+.row input[type=range]{width:100%;accent-color:#ffb866}
+.cap{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,224,180,.78);text-shadow:0 1px 6px rgba(0,0,0,.9);pointer-events:none;opacity:0;transition:opacity .4s;z-index:10}
+.cap.show{opacity:1}
+</style></style></head><body class="l"><canvas id="c"></canvas><div id="load"><h1>Earthly</h1><div id="bar"><div id="b"></div></div><div id="s">Waking WebGPU…</div></div><div id="menu"><div class="card"><h1>Earthly</h1><p class="sub">A procedural prairie and violet meadow beneath a colossal black hole. Zero textures, zero 3D models, zero audio files — rendered directly with WebGPU.</p><div class="cta"><button id="d">Enter World</button><div id="q"><button>Low</button><button>Med</button><button>High</button></div></div><div class="keys"><div><span>Move</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></div><div><span>Look</span><span><kbd>Mouse</kbd></span></div><div><span>Up / Down</span><span><kbd>E</kbd> / <kbd>Q</kbd></span></div><div><span>Sprint</span><span><kbd>Shift</kbd></span></div><div><span>Viewpoints</span><span><kbd>1</kbd> – <kbd>6</kbd></span></div><div><span>Walk / Fly</span><span><kbd>F</kbd></span></div><div><span>Settings / Stats</span><span><kbd>P</kbd> / <kbd>H</kbd></span></div><div><span>Sound / Menu</span><span><kbd>M</kbd> / <kbd>Esc</kbd></span></div></div><p id="w" hidden>Best experienced in desktop Chrome or Edge with WebGPU enabled.</p></div></div><div id="i"></div><button id="o" title="Menu (Esc)">☰</button><div id="panel"><h2>Horizon &amp; Lens</h2><div class="row"><label><span>Black Hole Size</span><span id="v_bh">1.00</span></label><input id="s_bh" type="range" min="0.55" max="1.65" step="0.01" value="1.00"></div><div class="row"><label><span>Disk Tilt</span><span id="v_tilt">0.12</span></label><input id="s_tilt" type="range" min="0.01" max="0.45" step="0.01" value="0.12"></div><div class="row"><label><span>Exposure</span><span id="v_exp">1.15</span></label><input id="s_exp" type="range" min="0.60" max="2.00" step="0.02" value="1.15"></div><div class="row"><label><span>Bloom</span><span id="v_blm">0.55</span></label><input id="s_blm" type="range" min="0.00" max="1.20" step="0.02" value="0.55"></div><div class="row"><label><span>Depth of Field</span><span id="v_dof">0.70</span></label><input id="s_dof" type="range" min="0.00" max="1.50" step="0.02" value="0.70"></div><div class="row"><label><span>Wind Speed</span><span id="v_wnd">1.00</span></label><input id="s_wnd" type="range" min="0.00" max="2.50" step="0.05" value="1.00"></div></div><div id="cap" class="cap"></div><script>(async()=>{// ============================================================================
+// quality presets and persistence (low / medium / high)
+// ============================================================================
+const mob = matchMedia('(pointer:coarse)').matches;
+const mem = navigator.deviceMemory || 8;
+const keep = (k, v) => { try { v === '' ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+
+let LV = load('earthly');
+let savedPix = 0, savedDet = 1;
+if (Array.isArray(LV)) { savedPix = +LV[1] || 0; savedDet = +LV[2] || 1; LV = LV[0]; }
+if (LV !== 0 && LV !== 1 && LV !== 2) LV = mob ? (mem >= 8 ? 1 : 2) : (mem <= 4 ? 2 : 0);
+if (load('earthlyLoad')) { keep('earthlyLoad', ''); if (LV < 2) { LV++; savedPix = 0; savedDet = 1; keep('earthly', LV); } }
+
+// LV 0 = High, 1 = Medium, 2 = Low
+const GRASS_MUL = [1.0, 0.55, 0.28][LV];
+const PIXMIN = [480 * 270, 384 * 216, 320 * 180][LV];
+const PIXMAX = [3840 * 2160, 2560 * 1440, 1280 * 720][LV];
+const DETMIN = [0.65, 0.5, 0.35][LV];
+const SHADOW_RES = [2048, 1024, 512][LV];
+const DOF_ENABLED = LV < 2;
+
+// ============================================================================
+// math, noise, terrain heightfield, and procedural mesh builder
+// ============================================================================
+const { sin, cos, sqrt, min, max, abs, floor, ceil, PI, pow, atan2, hypot, exp, round } = Math;
+const TAU = PI * 2;
+
+let _seed = 20261204;
+const rseed = (s) => { _seed = (20261204 + Math.imul(s, 7919)) | 0; };
+const rnd = () => {
+  _seed = (_seed + 0x6D2B79F5) | 0;
+  let t = Math.imul(_seed ^ (_seed >>> 15), 1 | _seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const rr = (a, b) => a + (b - a) * rnd();
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+const mix = (a, b, t) => a + (b - a) * t;
+const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+const ihash2 = (x, z) => {
+  let h = (Math.imul(x, 374761393) + Math.imul(z, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+
+const vnoise2 = (x, z) => {
+  const ix = floor(x), iz = floor(z);
+  let fx = x - ix, fz = z - iz;
+  fx = fx * fx * (3 - 2 * fx);
+  fz = fz * fz * (3 - 2 * fz);
+  const a = mix(ihash2(ix, iz), ihash2(ix + 1, iz), fx);
+  const b = mix(ihash2(ix, iz + 1), ihash2(ix + 1, iz + 1), fx);
+  return mix(a, b, fz);
+};
+
+const fbm2 = (x, z, oct = 4) => {
+  let a = 0.5, s = 0, norm = 0;
+  for (let i = 0; i < oct; i++) {
+    s += a * vnoise2(x, z);
+    norm += a;
+    x = x * 2.03 + 17.1;
+    z = z * 2.03 + 31.7;
+    a *= 0.5;
+  }
+  return s / norm;
+};
+
+// Zone blend: 0 = golden prairie (south), 1 = violet flower meadow (north)
+function meadowMask(x, z) {
+  const w = (fbm2(x * 0.025 + 4.1, z * 0.025 - 2.3, 3) - 0.5) * 18;
+  return sstep(10, -14, z + w);
+}
+
+// Continuous world terrain heightfield (meters)
+function terrainY(x, z) {
+  const roll = (fbm2(x * 0.011 + 3.2, z * 0.011 - 1.7, 4) - 0.5) * 3.8;
+  const micro = (fbm2(x * 0.055 - 8.4, z * 0.055 + 5.1, 3) - 0.5) * 0.55;
+  // Gentle horizon depression in the north meadow & slight ridge behind farmhouse
+  const basin = -0.8 * sstep(15, -35, z) + 0.65 * sstep(25, 65, z);
+  // Subtle dirt track flattening near farmhouse (-9, 42) and truck (5.5, 46)
+  const houseFlat = sstep(14, 4, hypot(x + 9, z - 42));
+  const truckFlat = sstep(9, 3, hypot(x - 5.5, z - 46));
+  const flat = max(houseFlat, truckFlat);
+  // Outer rim rises softly far away so the world never looks clipped
+  const r = hypot(x, z);
+  const rim = pow(sstep(135, 240, r), 1.6) * 14.0;
+  const raw = roll + micro + basin;
+  return mix(raw, 0.45, flat * 0.85) + rim;
+}
+
+function terrainN(x, z) {
+  const e = 0.4;
+  const hx = terrainY(x - e, z) - terrainY(x + e, z);
+  const hz = terrainY(x, z - e) - terrainY(x, z + e);
+  const l = hypot(hx, 2 * e, hz) || 1;
+  return [hx / l, (2 * e) / l, hz / l];
+}
+
+// ---------------------------------------------------------------- procedural mesh builder
+// Vertex layout (32 bytes / 8 floats): px, py, pz, nx, ny, nz, matId, extra (ao / emissive)
+class MeshBuilder {
+  constructor() {
+    this.v = [];
+    this.i = [];
+  }
+  get nv() { return this.v.length / 8; }
+  addVert(x, y, z, nx, ny, nz, mat, extra = 1) {
+    const idx = this.nv;
+    this.v.push(x, y, z, nx, ny, nz, mat, extra);
+    return idx;
+  }
+  tri(a, b, c) { this.i.push(a, b, c); }
+  quad(a, b, c, d) { this.i.push(a, b, c, a, c, d); }
+
+  // Axis-aligned or oriented box with crisp face normals
+  box(cx, cy, cz, sx, sy, sz, mat, extra = 1, rx = 0, ry = 0, rz = 0) {
+    const hx = sx * 0.5, hy = sy * 0.5, hz = sz * 0.5;
+    const cX = cos(rx), sX = sin(rx), cY = cos(ry), sY = sin(ry), cZ = cos(rz), sZ = sin(rz);
+    const xf = (x, y, z, isDir) => {
+      // Z -> X -> Y Euler
+      let x1 = x * cZ - y * sZ, y1 = x * sZ + y * cZ, z1 = z;
+      let y2 = y1 * cX - z1 * sX, z2 = y1 * sX + z1 * cX, x2 = x1;
+      let x3 = x2 * cY + z2 * sY, z3 = -x2 * sY + z2 * cY, y3 = y2;
+      return isDir ? [x3, y3, z3] : [x3 + cx, y3 + cy, z3 + cz];
+    };
+    const faces = [
+      [[0, 0, 1], [-hx, -hy, hz], [hx, -hy, hz], [hx, hy, hz], [-hx, hy, hz]],
+      [[0, 0, -1], [hx, -hy, -hz], [-hx, -hy, -hz], [-hx, hy, -hz], [hx, hy, -hz]],
+      [[1, 0, 0], [hx, -hy, hz], [hx, -hy, -hz], [hx, hy, -hz], [hx, hy, hz]],
+      [[-1, 0, 0], [-hx, -hy, -hz], [-hx, -hy, hz], [-hx, hy, hz], [-hx, hy, -hz]],
+      [[0, 1, 0], [-hx, hy, hz], [hx, hy, hz], [hx, hy, -hz], [-hx, hy, -hz]],
+      [[0, -1, 0], [-hx, -hy, -hz], [hx, -hy, -hz], [hx, -hy, hz], [-hx, -hy, hz]],
+    ];
+    for (const f of faces) {
+      const n = xf(f[0][0], f[0][1], f[0][2], true);
+      const base = this.nv;
+      for (let k = 1; k <= 4; k++) {
+        const p = xf(f[k][0], f[k][1], f[k][2], false);
+        this.addVert(p[0], p[1], p[2], n[0], n[1], n[2], mat, extra);
+      }
+      this.quad(base, base + 1, base + 2, base + 3);
+    }
+  }
+
+  // Smooth UV sphere or ellipsoid
+  ellipsoid(cx, cy, cz, rx, ry, rz, segU, segV, mat, extra = 1, rotX = 0, rotY = 0) {
+    const base = this.nv;
+    const cX = cos(rotX), sX = sin(rotX), cY = cos(rotY), sY = sin(rotY);
+    for (let iv = 0; iv <= segV; iv++) {
+      const v = (iv / segV) * PI;
+      const sv = sin(v), cv = cos(v);
+      for (let iu = 0; iu <= segU; iu++) {
+        const u = (iu / segU) * TAU;
+        const cu = cos(u), su = sin(u);
+        let px = sv * cu * rx, py = cv * ry, pz = sv * su * rz;
+        let nx = sv * cu / rx, ny = cv / ry, nz = sv * su / rz;
+        // rotate X then Y
+        const py1 = py * cX - pz * sX, pz1 = py * sX + pz * cX;
+        const px2 = px * cY + pz1 * sY, pz2 = -px * sY + pz1 * cY;
+        const ny1 = ny * cX - nz * sX, nz1 = ny * sX + nz * cX;
+        const nx2 = nx * cY + nz1 * sY, nz2 = -nx * sY + nz1 * cY;
+        const nl = hypot(nx2, ny1, nz2) || 1;
+        this.addVert(cx + px2, cy + py1, cz + pz2, nx2 / nl, ny1 / nl, nz2 / nl, mat, extra);
+      }
+    }
+    const row = segU + 1;
+    for (let iv = 0; iv < segV; iv++) {
+      for (let iu = 0; iu < segU; iu++) {
+        const a = base + iv * row + iu;
+        this.quad(a, a + row, a + row + 1, a + 1);
+      }
+    }
+  }
+
+  // Cylinder between two 3D endpoints
+  limb(ax, ay, az, bx, by, bz, r0, r1, seg, mat, extra = 1) {
+    let dx = bx - ax, dy = by - ay, dz = bz - az;
+    const len = hypot(dx, dy, dz) || 1;
+    dx /= len; dy /= len; dz /= len;
+    let ux = abs(dy) < 0.9 ? 0 : 1, uy = abs(dy) < 0.9 ? 1 : 0, uz = 0;
+    let rx = uy * dz - uz * dy, ry = uz * dx - ux * dz, rz = ux * dy - uy * dx;
+    const rl = hypot(rx, ry, rz) || 1; rx /= rl; ry /= rl; rz /= rl;
+    ux = dy * rz - dz * ry; uy = dz * rx - dx * rz; uz = dx * ry - dy * rx;
+    const base = this.nv;
+    for (let s = 0; s <= 1; s++) {
+      const r = s ? r1 : r0;
+      const cx = s ? bx : ax, cy = s ? by : ay, cz = s ? bz : az;
+      for (let i = 0; i <= seg; i++) {
+        const a = (i / seg) * TAU, ca = cos(a), sa = sin(a);
+        const nx = rx * ca + ux * sa, ny = ry * ca + uy * sa, nz = rz * ca + uz * sa;
+        this.addVert(cx + nx * r, cy + ny * r, cz + nz * r, nx, ny, nz, mat, extra);
+      }
+    }
+    const row = seg + 1;
+    for (let i = 0; i < seg; i++) this.quad(base + i, base + i + 1, base + row + i + 1, base + row + i);
+  }
+
+  // Triangular prism (gable roof)
+  prism(cx, cy, cz, w, h, d, mat, extra = 1, yaw = 0) {
+    const hw = w * 0.5, hd = d * 0.5;
+    const cY = cos(yaw), sY = sin(yaw);
+    const xf = (x, y, z, isDir) => {
+      const rx = x * cY + z * sY, rz = -x * sY + z * cY;
+      return isDir ? [rx, y, rz] : [cx + rx, cy + y, cz + rz];
+    };
+    const sl = hypot(hw, h) || 1;
+    const addFace = (pts, n) => {
+      const nn = xf(n[0], n[1], n[2], true);
+      const base = this.nv;
+      for (const pt of pts) {
+        const p = xf(pt[0], pt[1], pt[2], false);
+        this.addVert(p[0], p[1], p[2], nn[0], nn[1], nn[2], mat, extra);
+      }
+      if (pts.length === 3) this.tri(base, base + 1, base + 2);
+      else this.quad(base, base + 1, base + 2, base + 3);
+    };
+    // Left slope, right slope, bottom, front gable, back gable
+    addFace([[-hw, 0, hd], [0, h, hd], [0, h, -hd], [-hw, 0, -hd]], [-h / sl, hw / sl, 0]);
+    addFace([[0, h, hd], [hw, 0, hd], [hw, 0, -hd], [0, h, -hd]], [h / sl, hw / sl, 0]);
+    addFace([[-hw, 0, -hd], [hw, 0, -hd], [hw, 0, hd], [-hw, 0, hd]], [0, -1, 0]);
+    addFace([[-hw, 0, hd], [hw, 0, hd], [0, h, hd]], [0, 0, 1]);
+    addFace([[hw, 0, -hd], [-hw, 0, -hd], [0, h, -hd]], [0, 0, -1]);
+  }
+
+  build() {
+    return {
+      vb: new Float32Array(this.v),
+      ib: new Uint32Array(this.i),
+      ni: this.i.length,
+    };
+  }
+}
+
+// ============================================================================
+// WGSL shader sources
+// ============================================================================
+
+const W_COMMON = `struct U{vp:mat4x4f,shMat:mat4x4f,cam:vec4f,camFwd:vec4f,camRight:vec4f,camUp:vec4f,bhDir:vec4f,params:vec4f,params2:vec4f,housePos:vec4f,};fn h12(p:vec2f)->f32{var q=fract(p*vec2f(123.34,456.21));q +=dot(q,q + 45.32);return fract(q.x*q.y);}fn h31(p:vec3f)->f32{var q=fract(p*vec3f(0.1031,0.1030,0.0973));q +=dot(q,q.yzx + 33.33);return fract((q.x + q.y)*q.z);}fn vn2(p:vec2f)->f32{let i=floor(p);let f=fract(p);let u=f*f*(3.0 - 2.0*f);return mix(mix(h12(i),h12(i + vec2f(1.0,0.0)),u.x),mix(h12(i + vec2f(0.0,1.0)),h12(i + vec2f(1.0,1.0)),u.x),u.y);}fn fbm2(p:vec2f,n:i32)->f32{var s=0.0;var a=0.5;var q=p;var norm=0.0;for(var i=0;i<n;i++){s +=a*vn2(q);norm +=a;q=mat2x2f(1.6,1.2,-1.2,1.6)*q + vec2f(13.7,29.3);a*=0.5;}return s / norm;}fn skyHazeColor(rd:vec3f,bhDir:vec3f,diskGlow:f32)->vec3f{let mu=max(dot(rd,bhDir),0.0);let hBand=exp(-max(rd.y,0.0)*16.0);let zenith=vec3f(0.004,0.003,0.010);let midSky=vec3f(0.012,0.008,0.024);let warmHoriz=vec3f(0.45,0.20,0.06)*(0.12 + 0.88*pow(mu,2.4)+ diskGlow*0.35);var col=mix(midSky,zenith,smoothstep(0.0,0.45,max(rd.y,0.0)));col +=warmHoriz*hBand*0.65;col +=vec3f(0.95,0.48,0.14)*pow(mu,10.0)*exp(-max(rd.y,0.0)*7.5)*0.38;return col;}fn applyAerial(col:vec3f,pos:vec3f,cam:vec3f,bhDir:vec3f,fogScale:f32)->vec3f{let d=length(pos - cam);let rd=(pos - cam)/ max(d,0.001);let fogAmt=(1.0 - exp(-max(d - 8.0,0.0)*0.0052*fogScale))*0.86;let fogCol=skyHazeColor(vec3f(rd.x,max(rd.y,0.015),rd.z),bhDir,0.35);return mix(col,fogCol,fogAmt);}`;
+
+// ---------------------------------------------------------------- Sky + Geodesic Black Hole
+const W_SKY = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;struct VSOut{@builtin(position)pos:vec4f,@location(0)ndc:vec2f,};@vertex fn vs(@builtin(vertex_index)i:u32)->VSOut{let x=f32(i32(i&1u)*4 - 1);let y=f32(i32(i>>1u)*4 - 1);var o:VSOut;o.pos=vec4f(x,y,0.0,1.0);o.ndc=vec2f(x,y);return o;}fn starLayer(dir:vec3f,scale:f32,thresh:f32)->vec3f{let p=dir*scale;let id=floor(p);let f=fract(p)- 0.5;let rnd=h31(id);if(rnd<thresh){return vec3f(0.0);}let j=(vec3f(h31(id + 7.1),h31(id + 19.3),h31(id + 37.7))- 0.5)*0.48;let d=length(f - j);let b=smoothstep(0.20,0.012,d)*pow((rnd - thresh)/(1.0 - thresh),2.4);let tint=mix(vec3f(0.75,0.82,1.0),vec3f(1.0,0.82,0.58),h31(id + 53.2));return tint*b*1.45;}fn sampleDisk(p:vec3f,v:vec3f,rs:f32,time:f32)->vec4f{let rIn=rs*1.90;let rOut=rs*15.5;let rad=length(p.xz);if(rad<rIn*0.90||rad>rOut){return vec4f(0.0);}let uR=clamp((rad - rIn)/(rOut - rIn),0.0,1.0);let ang=atan2(p.z,p.x);let spin=time*(0.22 / pow(max(rad / rIn,1.0),0.72));let phi=ang - spin;let c1=cos(phi);let s1=sin(phi);let c2=cos(phi*2.0 + rad*0.45);let s2=sin(phi*2.0 + rad*0.45);let f1=fbm2(vec2f(rad*1.65,c1*2.8 + s1*2.8 + rad*0.75),4);let f2=fbm2(vec2f(rad*4.4 + 11.0,c2*4.8 - s2*4.8),3);let filaments=pow(clamp(f1*0.75 + f2*0.55,0.0,1.2),1.65);let ring1=0.55 + 0.45*sin(rad*5.2 + f1*4.0);let ring2=0.70 + 0.30*sin(rad*14.0 - f2*3.5);let innerFade=smoothstep(rIn*0.90,rIn*1.05,rad);let midDecay=exp(-max(rad - rIn*2.2,0.0)/(rs*3.6));let outerFade=1.0 - smoothstep(rOut*0.45,rOut,rad);let innerRim=exp(-pow((rad - rIn*1.06)/(rs*0.22),2.0))*2.2;var density=innerFade*outerFade*(0.22 + 1.05*filaments*ring1)*ring2*(0.25 + 0.75*midDecay);density +=innerRim*(0.55 + 0.45*f2);let tang=normalize(vec3f(-p.z,0.0,p.x));let doppler=1.0 + 0.32*dot(tang,-v);let temp=clamp(1.0 - uR*1.15 +(doppler - 1.0)*0.42 + innerRim*0.22,0.0,1.35);let cCool=vec3f(0.42,0.12,0.02);let cMid=vec3f(0.95,0.46,0.11);let cHot=vec3f(1.65,1.26,0.78);var col=mix(cCool,cMid,smoothstep(0.0,0.42,temp));col=mix(col,cHot,smoothstep(0.42,1.10,temp));col*=(3.1*density*pow(max(doppler,0.4),1.3));let alpha=clamp(density*1.05,0.0,1.0);return vec4f(col,alpha);}@fragment fn fs(in:VSOut)->@location(0)vec4f{let rd=normalize(u.camFwd.xyz + u.camRight.xyz*(in.ndc.x*u.camFwd.w*u.camRight.w)+ u.camUp.xyz*(in.ndc.y*u.camFwd.w));let bhF=normalize(u.bhDir.xyz);let bhR=normalize(cross(vec3f(0.0,1.0,0.0),bhF));let bhU=cross(bhF,bhR);let tilt=u.params.x;let roll=-tilt*0.36;let cT=cos(tilt);let sT=sin(tilt);let cL=cos(roll);let sL=sin(roll);let dU0=bhU*cT - bhF*sT;let dF0=bhU*sT + bhF*cT;let dR=bhR*cL + dU0*sL;let dU=-bhR*sL + dU0*cL;let dF=dF0;let D=26.0;let rs=1.18*u.bhDir.w;var p=vec3f(dot(-bhF*D,dR),dot(-bhF*D,dU),dot(-bhF*D,dF));var v=normalize(vec3f(dot(rd,dR),dot(rd,dU),dot(rd,dF)));var accum=vec3f(0.0);var trans=1.0;var captured=false;var minR=1e6;let hVec=cross(p,v);let h2=dot(hVec,hVec);for(var i=0;i<88;i++){let r=length(p);minR=min(minR,r);if(r<=rs*1.01){captured=true;break;}if(r>D*1.65&&dot(p,v)>0.0){break;}let dt=clamp((r - rs*0.92)*0.18,0.04,0.78);let r5=r*r*r*r*r;let acc=-1.5*rs*h2*p / max(r5,1e-4);let pNext=p + v*dt + 0.5*acc*dt*dt;let vNext=normalize(v + acc*dt);if((p.y>0.0&&pNext.y<=0.0)||(p.y<0.0&&pNext.y>=0.0)){let tHit=clamp(abs(p.y)/ max(abs(p.y - pNext.y),1e-5),0.0,1.0);let pHit=mix(p,pNext,tHit);let ds=sampleDisk(pHit,v,rs,u.cam.w);accum +=trans*ds.rgb;trans*=(1.0 - ds.a*0.85);}let rad=length(p.xz);if(abs(p.y)<rs*1.35&&rad>rs*1.45&&rad<rs*12.0){let hFall=exp(-pow(p.y /(rs*0.34),2.0));let rFall=smoothstep(rs*1.45,rs*2.3,rad)*exp(-max(rad - rs*2.3,0.0)/(rs*4.5));let ang=atan2(p.z,p.x)- u.cam.w*0.10;let dust=fbm2(vec2f(rad*0.9,cos(ang)*2.0 + sin(ang)*2.0 + rad*0.6),3);let halo=vec3f(0.75,0.36,0.09)*hFall*rFall*(0.20 + 0.85*dust)*dt*0.22;accum +=trans*halo;trans*=exp(-hFall*rFall*dt*0.10);}p=pNext;v=vNext;if(trans<0.015){break;}}let bCrit=2.598*rs;let bRay=sqrt(h2);let photonGlow=exp(-pow(abs(bRay - bCrit)/(rs*0.07),2.0))*0.95;if(!captured){accum +=trans*vec3f(1.45,0.92,0.44)*photonGlow*smoothstep(rs*1.04,rs*1.38,minR);}var bg=vec3f(0.0);if(!captured){let bentWorld=normalize(dR*v.x + dU*v.y + dF*v.z);let stars=starLayer(bentWorld,95.0,0.986)+ starLayer(bentWorld,190.0,0.992)*0.65;let neb=fbm2(bentWorld.xy*3.5 + bentWorld.yz*2.1,3);let dustBand=vec3f(0.04,0.022,0.065)*pow(neb,2.4)*smoothstep(-0.05,0.55,bentWorld.y);bg=skyHazeColor(rd,bhF,0.25)+(stars + dustBand)*smoothstep(-0.02,0.22,rd.y);}var col=accum + trans*bg;let cloudN=fbm2(vec2f(rd.x*5.0 + u.cam.w*0.004,rd.y*24.0 + 1.7),3);let horizMist=exp(-pow(max(rd.y,0.0)*26.0,2.0))*(0.35 + 0.65*cloudN);let mu=max(dot(rd,bhF),0.0);let mistScale=select(0.55,0.08,captured);col +=vec3f(0.82,0.38,0.11)*horizMist*(0.12 + 0.88*pow(mu,1.8))*mistScale;return vec4f(col,1.0);}`;
+
+// ---------------------------------------------------------------- Solid geometry + Terrain + Shadows
+const W_SOLID = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;@group(0)@binding(1)var tShadow:texture_depth_2d;@group(0)@binding(2)var sCmp:sampler_comparison;struct VIn{@location(0)pos:vec3f,@location(1)norm:vec3f,@location(2)data:vec2f,};struct VOut{@builtin(position)clip:vec4f,@location(0)wPos:vec3f,@location(1)norm:vec3f,@location(2)data:vec2f,};@vertex fn vs(v:VIn)->VOut{var o:VOut;o.clip=u.vp*vec4f(v.pos,1.0);o.wPos=v.pos;o.norm=v.norm;o.data=v.data;return o;}@vertex fn vsShadow(v:VIn)->@builtin(position)vec4f{return u.shMat*vec4f(v.pos,1.0);}fn shadowVis(wPos:vec3f,n:vec3f,lDir:vec3f)->f32{let sp=u.shMat*vec4f(wPos + n*0.06,1.0);let uv=sp.xy*vec2f(0.5,-0.5)+ 0.5;if(uv.x<0.01||uv.x>0.99||uv.y<0.01||uv.y>0.99||sp.z<0.0||sp.z>1.0){return 1.0;}let texel=1.0 / 2048.0;let bias=u.params2.w + 0.0005*(1.0 - max(dot(n,lDir),0.0));var s=0.0;s +=textureSampleCompareLevel(tShadow,sCmp,uv + vec2f(-texel,-texel),sp.z - bias);s +=textureSampleCompareLevel(tShadow,sCmp,uv + vec2f(texel,-texel),sp.z - bias);s +=textureSampleCompareLevel(tShadow,sCmp,uv + vec2f(-texel,texel),sp.z - bias);s +=textureSampleCompareLevel(tShadow,sCmp,uv + vec2f(texel,texel),sp.z - bias);return s*0.25;}@fragment fn fs(in:VOut)->@location(0)vec4f{let n=normalize(in.norm);let V=normalize(u.cam.xyz - in.wPos);let L=normalize(vec3f(u.bhDir.x,max(u.bhDir.y*0.9,0.16),u.bhDir.z));let mat=i32(round(in.data.x));let extra=in.data.y;let vis=shadowVis(in.wPos,n,L);let ndl=max(dot(n,L),0.0);let H=normalize(L + V);let ndh=max(dot(n,H),0.0);let fres=pow(1.0 - max(dot(n,V),0.0),4.2);let mNoise=(fbm2(in.wPos.xz*0.025 + vec2f(4.1,-2.3),3)- 0.5)*18.0;let mZone=smoothstep(10.0,-14.0,in.wPos.z + mNoise);var albedo=vec3f(0.05);var rough=0.85;var specAmt=0.04;var emit=vec3f(0.0);if(mat==0){let gr=fbm2(in.wPos.xz*0.45,3);let goldSoil=mix(vec3f(0.018,0.008,0.003),vec3f(0.055,0.028,0.009),gr);let violSoil=mix(vec3f(0.006,0.004,0.016),vec3f(0.022,0.012,0.044),gr);albedo=mix(goldSoil,violSoil,mZone);}else if(mat==1){let plank=0.72 + 0.28*sin(in.wPos.y*22.0 + fbm2(in.wPos.xz*2.0,2)*2.5);albedo=vec3f(0.065,0.038,0.025)*plank;rough=0.9;}else if(mat==2){let wx=abs(fract(in.wPos.x*2.2)- 0.5);let wy=abs(fract(in.wPos.y*1.9)- 0.5);let wz=abs(fract(in.wPos.z*2.2)- 0.5);let frame=smoothstep(0.045,0.09,min(wx,wz))*smoothstep(0.045,0.09,wy);albedo=vec3f(0.02,0.012,0.008);emit=vec3f(2.45,1.05,0.28)*(0.12 + 0.88*frame)*extra;}else if(mat==3){albedo=vec3f(0.024,0.020,0.022);rough=0.34;specAmt=0.32;}else if(mat==4){albedo=vec3f(0.010,0.009,0.012);rough=0.18;specAmt=0.55;}else if(mat==5){let weave=0.92 + 0.08*sin(in.wPos.y*44.0);albedo=vec3f(0.052,0.060,0.105)*weave;rough=0.72;specAmt=0.14;}else if(mat==6){albedo=vec3f(0.012,0.010,0.018);rough=0.06;specAmt=0.95;let R=reflect(-V,n);let diskRefl=pow(max(dot(R,L),0.0),20.0)*1.9 + exp(-abs(R.y - 0.10)*18.0)*max(dot(R,L),0.0)*0.75;emit +=vec3f(1.35,0.82,0.32)*diskRefl;}else if(mat==7){let pulse=0.55 + 0.45*sin(u.cam.w*2.6);emit=vec3f(4.2,0.18,0.10)*pulse;}let keyCol=vec3f(1.35,0.72,0.26);let ambUp=mix(vec3f(0.022,0.016,0.046),vec3f(0.055,0.032,0.018),1.0 - mZone);let ambDown=vec3f(0.010,0.007,0.020);let amb=mix(ambDown,ambUp,n.y*0.5 + 0.5);let diff=albedo*(amb + keyCol*ndl*vis);let specPow=mix(128.0,10.0,rough);let spec=keyCol*pow(ndh,specPow)*specAmt*vis*(0.2 + 0.8*fres);let rimMask=select(1.0,0.0,mat==0||mat==1);let rimStr=select(0.95,0.28,mat==5);let rimPow=select(1.8,3.0,mat==5);let rim=vec3f(1.05,0.58,0.20)*pow(fres,rimPow)*rimMask*rimStr*(0.25 + 0.75*max(dot(V,-L),0.0))*(0.35 + 0.65*vis);let hVec=u.housePos.xyz - in.wPos;let hDist=length(hVec);let hAtt=exp(-hDist*0.11)*u.housePos.w /(1.0 + hDist*hDist*0.035);let hLit=albedo*vec3f(2.4,1.15,0.36)*max(dot(n,hVec / max(hDist,0.01)),0.15)*hAtt;var col=(diff + spec + rim + hLit)*mix(0.65,1.0,extra)+ emit;let fogSc=select(1.0,0.45,mat==0);col=applyAerial(col,in.wPos,u.cam.xyz,u.bhDir.xyz,fogSc);return vec4f(col,1.0);}`;
+
+// ---------------------------------------------------------------- Instanced Grass & Violet Flowers
+const W_GRASS = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;@group(0)@binding(1)var tShadow:texture_depth_2d;@group(0)@binding(2)var sCmp:sampler_comparison;override ROWS:u32=5u;struct Inst{@location(0)posH:vec4f,@location(1)data:vec4f,};struct VOut{@builtin(position)clip:vec4f,@location(0)wPos:vec3f,@location(1)uv:vec2f,@location(2)info:vec4f,};@vertex fn vs(inst:Inst,@builtin(vertex_index)vid:u32)->VOut{let row=vid>>1u;let side=f32(i32(vid&1u)*2 - 1);let t=f32(row)/ f32(ROWS);let root=inst.posH.xyz;let h=inst.posH.w;let yaw=inst.data.x;let wBase=inst.data.y;let mZone=inst.data.z;let seed=inst.data.w;let distCam=length(root - u.cam.xyz);let fade=1.0 - smoothstep(u.params2.y*0.72,u.params2.y,distCam);let isFlower=step(0.48,fract(seed*17.3));let flowerFlare=mZone*isFlower*smoothstep(0.62,0.90,t)*(1.0 - smoothstep(0.90,1.0,t))*1.45;let taper=(1.0 - t*0.86)+ flowerFlare;let halfW=wBase*taper*fade;let wt=u.cam.w*u.params2.x;let g1=sin(root.x*0.14 + root.z*0.11 - wt*1.9 + seed*1.7);let g2=cos(root.x*0.33 - root.z*0.27 - wt*3.1 + seed*5.3)*0.45;let gust=g1 + g2;let bend=(0.14 + 0.22*gust)*h*(t*t);let cY=cos(yaw);let sY=sin(yaw);let right=vec3f(cY,0.0,-sY);let fwd=vec3f(sY,0.0,cY);let windDir=normalize(vec3f(0.65,0.0,0.75));var wPos=root;wPos +=vec3f(0.0,h*t*(1.0 - 0.14*t*t)*fade,0.0);wPos +=right*(side*halfW);wPos +=fwd*(h*0.25*t*t);wPos +=windDir*bend;let sp=u.shMat*vec4f(root + vec3f(0.0,0.15,0.0),1.0);let suv=sp.xy*vec2f(0.5,-0.5)+ 0.5;var vis=1.0;if(suv.x>0.01&&suv.x<0.99&&suv.y>0.01&&suv.y<0.99&&sp.z>0.0&&sp.z<1.0){vis=textureSampleCompareLevel(tShadow,sCmp,suv,sp.z - u.params2.w);}var o:VOut;o.clip=u.vp*vec4f(wPos,1.0);o.wPos=wPos;o.uv=vec2f(side,t);o.info=vec4f(mZone,seed,vis,clamp(0.5 + 0.5*gust,0.0,1.0));return o;}@fragment fn fs(in:VOut)->@location(0)vec4f{let t=in.uv.y;let mZone=in.info.x;let seed=in.info.y;let vis=in.info.z;let gust=in.info.w;let V=normalize(u.cam.xyz - in.wPos);let L=normalize(vec3f(u.bhDir.x,max(u.bhDir.y*0.9,0.16),u.bhDir.z));let back=pow(max(dot(-V,L),0.0),3.0);let goldBase=vec3f(0.022,0.010,0.003);let goldMid=mix(vec3f(0.18,0.085,0.020),vec3f(0.32,0.17,0.042),fract(seed*11.7));let goldTip=vec3f(0.58,0.34,0.10);var colGold=mix(goldBase,goldMid,smoothstep(0.05,0.65,t));colGold=mix(colGold,goldTip,smoothstep(0.65,1.0,t));let violBase=vec3f(0.008,0.005,0.022);let isBloom=step(0.48,fract(seed*17.3));let petalHue=mix(vec3f(0.075,0.038,0.16),vec3f(0.18,0.095,0.36),fract(seed*23.1));let violMid=mix(vec3f(0.028,0.018,0.068),petalHue,isBloom*smoothstep(0.50,0.85,t));var colViol=mix(violBase,violMid,smoothstep(0.06,0.88,t));var baseCol=mix(colGold,colViol,mZone);let ao=0.16 + 0.84*smoothstep(0.0,0.78,t);let amb=mix(vec3f(0.035,0.024,0.070),vec3f(0.065,0.038,0.022),1.0 - mZone);let sunLit=vec3f(0.82,0.44,0.15)*(0.20 + 0.80*vis)*(0.25 + 0.75*t);let transAmt=mix(0.55,0.24,mZone)*back*pow(t,2.4)*vis*(0.45 + 0.55*gust);let translucency=mix(vec3f(1.15,0.65,0.22),vec3f(0.85,0.48,0.28),mZone)*transAmt;let sparkMask=step(0.91,fract(seed*73.1));let tipSpark=vec3f(2.2,1.35,0.52)*mZone*isBloom*sparkMask*smoothstep(0.76,0.96,t)*vis;let hVec=u.housePos.xyz - in.wPos;let hDist=length(hVec);let hLit=baseCol*vec3f(2.2,1.05,0.35)*exp(-hDist*0.11)*u.housePos.w /(1.0 + hDist*hDist*0.035);var col=baseCol*(amb + sunLit)*ao + translucency + tipSpark + hLit;col=applyAerial(col,in.wPos,u.cam.xyz,u.bhDir.xyz,1.0);return vec4f(col,1.0);}`;
+
+// ---------------------------------------------------------------- Floating Golden Dust Motes / Bokeh Sparks
+const W_SPARK = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;struct SIn{@location(0)pos:vec4f,@location(1)info:vec4f,};struct VOut{@builtin(position)clip:vec4f,@location(0)uv:vec2f,@location(1)glow:vec4f,};@vertex fn vs(s:SIn,@builtin(vertex_index)vid:u32)->VOut{let sx=f32(i32(vid&1u)*2 - 1);let sy=f32(i32(vid>>1u)*2 - 1);let t=u.cam.w*s.info.y + s.info.x;let pos=s.pos.xyz + vec3f(sin(t*0.7)*0.9 + cos(t*0.31)*0.5,sin(t*0.53)*0.45,cos(t*0.61)*0.9);let right=u.camRight.xyz;let up=u.camUp.xyz;let sz=s.pos.w*(0.7 + 0.3*sin(t*1.9));let wPos=pos + right*(sx*sz)+ up*(sy*sz);let twinkle=0.55 + 0.45*sin(t*2.3 + s.info.x*5.0);let col=mix(vec3f(1.4,0.85,0.35),vec3f(1.8,1.15,0.52),s.info.w)*s.info.z*twinkle;var o:VOut;o.clip=u.vp*vec4f(wPos,1.0);o.uv=vec2f(sx,sy);o.glow=vec4f(col,1.0);return o;}@fragment fn fs(in:VOut)->@location(0)vec4f{let r2=dot(in.uv,in.uv);if(r2>1.0){discard;}let a=pow(1.0 - r2,2.4);return vec4f(in.glow.rgb*a,a);}`;
+
+// ---------------------------------------------------------------- Post: DoF, Bloom, AgX Composite
+const W_POST = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;@group(0)@binding(1)var tSrc:texture_2d<f32>;@group(0)@binding(2)var tAux:texture_2d<f32>;@group(0)@binding(3)var sLin:sampler;@group(0)@binding(4)var tDepth:texture_depth_2d;struct VSOut{@builtin(position)pos:vec4f,@location(0)uv:vec2f,};@vertex fn vs(@builtin(vertex_index)i:u32)->VSOut{let x=f32(i32(i&1u)*4 - 1);let y=f32(i32(i>>1u)*4 - 1);var o:VSOut;o.pos=vec4f(x,y,0.0,1.0);o.uv=vec2f(x*0.5 + 0.5,0.5 - y*0.5);return o;}@fragment fn fsDof(in:VSOut)->@location(0)vec4f{let base=textureSampleLevel(tSrc,sLin,in.uv,0.0).rgb;let dofAmt=u.params.w;if(dofAmt<0.01){return vec4f(base,1.0);}let dim=vec2f(textureDimensions(tSrc));let dDim=vec2f(textureDimensions(tDepth));let dRaw=textureLoad(tDepth,vec2i(clamp(in.uv*dDim,vec2f(0.0),dDim - 1.0)),0);let linZ=select(0.15 / max(dRaw,1e-5),500.0,dRaw<1e-5);let focus=u.camUp.w;var coc=0.0;if(linZ<focus){coc=clamp((focus - linZ)/ max(focus,1.0),0.0,1.0);coc=pow(coc,1.35)*dofAmt;}else{coc=clamp((linZ - focus)/ max(linZ*3.8,1.0),0.0,0.18)*dofAmt;}if(coc<0.02){return vec4f(base,1.0);}let rad=coc*10.5 / dim;var acc=base;var wSum=1.0;let ga=2.39996323;for(var i=1;i<=12;i++){let r=sqrt((f32(i)+ 0.5)/ 12.5);let a=f32(i)*ga;let suv=clamp(in.uv + vec2f(cos(a),sin(a))*r*rad,vec2f(0.001),vec2f(0.999));let sCol=textureSampleLevel(tSrc,sLin,suv,0.0).rgb;let sD=textureLoad(tDepth,vec2i(clamp(suv*dDim,vec2f(0.0),dDim - 1.0)),0);let sZ=select(0.15 / max(sD,1e-5),500.0,sD<1e-5);let w=select(0.25,1.0,sZ<focus||linZ<focus);acc +=sCol*w;wSum +=w;}return vec4f(acc / wSum,1.0);}fn karis(c:vec3f)->f32{let l=dot(c,vec3f(0.2126,0.7152,0.0722));return 1.0 /(1.0 + l);}@fragment fn fsDown0(in:VSOut)->@location(0)vec4f{let t=1.0 / vec2f(textureDimensions(tSrc));let a=max(textureSampleLevel(tSrc,sLin,in.uv + vec2f(-t.x,-t.y),0.0).rgb,vec3f(0.0));let b=max(textureSampleLevel(tSrc,sLin,in.uv + vec2f(t.x,-t.y),0.0).rgb,vec3f(0.0));let c=max(textureSampleLevel(tSrc,sLin,in.uv + vec2f(-t.x,t.y),0.0).rgb,vec3f(0.0));let d=max(textureSampleLevel(tSrc,sLin,in.uv + vec2f(t.x,t.y),0.0).rgb,vec3f(0.0));let wa=karis(a);let wb=karis(b);let wc=karis(c);let wd=karis(d);var col=(a*wa + b*wb + c*wc + d*wd)/(wa + wb + wc + wd);let lum=dot(col,vec3f(0.2126,0.7152,0.0722));let soft=smoothstep(1.25,2.85,lum);col*=soft;return vec4f(col,1.0);}@fragment fn fsDown(in:VSOut)->@location(0)vec4f{let t=1.0 / vec2f(textureDimensions(tSrc));var col=textureSampleLevel(tSrc,sLin,in.uv,0.0).rgb*0.25;col +=textureSampleLevel(tSrc,sLin,in.uv + vec2f(-t.x,-t.y),0.0).rgb*0.1875;col +=textureSampleLevel(tSrc,sLin,in.uv + vec2f(t.x,-t.y),0.0).rgb*0.1875;col +=textureSampleLevel(tSrc,sLin,in.uv + vec2f(-t.x,t.y),0.0).rgb*0.1875;col +=textureSampleLevel(tSrc,sLin,in.uv + vec2f(t.x,t.y),0.0).rgb*0.1875;return vec4f(col,1.0);}@fragment fn fsUp(in:VSOut)->@location(0)vec4f{let t=1.0 / vec2f(textureDimensions(tSrc));var col=textureSampleLevel(tSrc,sLin,in.uv,0.0).rgb*0.25;col +=(textureSampleLevel(tSrc,sLin,in.uv + vec2f(-t.x,0.0),0.0).rgb + textureSampleLevel(tSrc,sLin,in.uv + vec2f(t.x,0.0),0.0).rgb + textureSampleLevel(tSrc,sLin,in.uv + vec2f(0.0,-t.y),0.0).rgb + textureSampleLevel(tSrc,sLin,in.uv + vec2f(0.0,t.y),0.0).rgb)*0.125;col +=(textureSampleLevel(tSrc,sLin,in.uv + vec2f(-t.x,-t.y),0.0).rgb + textureSampleLevel(tSrc,sLin,in.uv + vec2f(t.x,-t.y),0.0).rgb + textureSampleLevel(tSrc,sLin,in.uv + vec2f(-t.x,t.y),0.0).rgb + textureSampleLevel(tSrc,sLin,in.uv + vec2f(t.x,t.y),0.0).rgb)*0.0625;return vec4f(col,1.0);}fn agxDefaultContrastApprox(x:vec3f)->vec3f{let x2=x*x;let x4=x2*x2;return 15.5*x4*x2 - 40.14*x4*x + 31.96*x4 - 6.868*x2*x + 0.4298*x2 + 0.1191*x - 0.00232;}fn agxTone(colIn:vec3f)->vec3f{let mIn=mat3x3f(0.84247906,0.04232824,0.04237565,0.07843360,0.87846864,0.07843360,0.07922375,0.07916613,0.87914297);let mOut=mat3x3f(1.19687900,-0.05289685,-0.05297163,-0.09802088,1.15190313,-0.09804345,-0.09902974,-0.09896118,1.15107367);var v=mIn*max(colIn,vec3f(0.0));v=clamp((log2(max(v,vec3f(1e-6)))+ 12.47393)/ 16.5,vec3f(0.0),vec3f(1.0));v=agxDefaultContrastApprox(v);v=mOut*v;return clamp(v,vec3f(0.0),vec3f(1.0));}@fragment fn fsPost(in:VSOut)->@location(0)vec4f{let dC=in.uv - 0.5;let r2=dot(dC,dC);let ca=dC*r2*0.004;let hdrR=textureSampleLevel(tSrc,sLin,clamp(in.uv + ca,vec2f(0.0),vec2f(1.0)),0.0).r;let hdrG=textureSampleLevel(tSrc,sLin,in.uv,0.0).g;let hdrB=textureSampleLevel(tSrc,sLin,clamp(in.uv - ca,vec2f(0.0),vec2f(1.0)),0.0).b;let bloom=textureSampleLevel(tAux,sLin,in.uv,0.0).rgb;var col=max(vec3f(hdrR,hdrG,hdrB),vec3f(0.0))+ bloom*u.params.z;col*=u.params.y;col*=1.0 - r2*0.45;col=agxTone(col);let n1=h12(in.pos.xy + fract(u.cam.w)*137.0)- 0.5;let n2=h12(in.pos.xy + 31.7 + fract(u.cam.w)*97.0)- 0.5;col +=(n1 + n2)*(1.0 / 255.0);return vec4f(clamp(col,vec3f(0.0),vec3f(1.0)),1.0);}`;
+
+// ============================================================================
+// procedural world: terrain, farmhouse, pickup truck, astronaut, grass & sparks
+// ============================================================================
+const CELLS = 16;
+const WORLD_R = 136;
+const CELL_W = (WORLD_R * 2) / CELLS;
+
+const HOUSE_POS = [-9, 42];
+const TRUCK_POS = [5.5, 46];
+const ASTRO_POS = [-1.6, -29];
+
+function buildTerrainMesh() {
+  const N = 136;
+  const span = 220;
+  const step = (span * 2) / N;
+  const nv = (N + 1) * (N + 1);
+  const vb = new Float32Array(nv * 8);
+  const ib = new Uint32Array(N * N * 6);
+
+  let vi = 0;
+  for (let iz = 0; iz <= N; iz++) {
+    const z = -span + iz * step;
+    for (let ix = 0; ix <= N; ix++) {
+      const x = -span + ix * step;
+      const y = terrainY(x, z);
+      const n = terrainN(x, z);
+      vb[vi++] = x; vb[vi++] = y; vb[vi++] = z;
+      vb[vi++] = n[0]; vb[vi++] = n[1]; vb[vi++] = n[2];
+      vb[vi++] = 0; vb[vi++] = 1;
+    }
+  }
+  let ii = 0;
+  const row = N + 1;
+  for (let iz = 0; iz < N; iz++) {
+    for (let ix = 0; ix < N; ix++) {
+      const a = iz * row + ix;
+      ib[ii++] = a; ib[ii++] = a + row; ib[ii++] = a + row + 1;
+      ib[ii++] = a; ib[ii++] = a + row + 1; ib[ii++] = a + 1;
+    }
+  }
+  return { vb, ib, ni: ib.length };
+}
+
+// Builds farmhouse, pickup truck, and astronaut into one merged static solid mesh
+function buildSetPieces() {
+  const m = new MeshBuilder();
+
+  // Helper to place parts in local space of an oriented anchor (ax, ay, az, yaw)
+  const makeLocal = (ax, ay, az, yaw) => {
+    const cY = cos(yaw), sY = sin(yaw);
+    const pt = (lx, ly, lz) => [ax + lx * cY + lz * sY, ay + ly, az - lx * sY + lz * cY];
+    return {
+      box: (lx, ly, lz, sx, sy, sz, mat, extra = 1, rx = 0, ry = 0, rz = 0) => {
+        const p = pt(lx, ly, lz);
+        m.box(p[0], p[1], p[2], sx, sy, sz, mat, extra, rx, ry + yaw, rz);
+      },
+      prism: (lx, ly, lz, w, h, d, mat, extra = 1, ry = 0) => {
+        const p = pt(lx, ly, lz);
+        m.prism(p[0], p[1], p[2], w, h, d, mat, extra, ry + yaw);
+      },
+      ellipsoid: (lx, ly, lz, rx, ry, rz, su, sv, mat, extra = 1, rotX = 0, rotY = 0) => {
+        const p = pt(lx, ly, lz);
+        m.ellipsoid(p[0], p[1], p[2], rx, ry, rz, su, sv, mat, extra, rotX, rotY + yaw);
+      },
+      limb: (x0, y0, z0, x1, y1, z1, r0, r1, seg, mat, extra = 1) => {
+        const a = pt(x0, y0, z0), b = pt(x1, y1, z1);
+        m.limb(a[0], a[1], a[2], b[0], b[1], b[2], r0, r1, seg, mat, extra);
+      },
+    };
+  };
+
+  // ---- 1. Farmhouse (Image 1 silhouette: 2-story gable + porch + glowing windows)
+  {
+    const hy = terrainY(HOUSE_POS[0], HOUSE_POS[1]) - 0.15;
+    const h = makeLocal(HOUSE_POS[0], hy, HOUSE_POS[1], 0.34);
+    // Main two-story timber volume & foundation
+    h.box(0, 2.5, 0, 7.2, 5.0, 6.0, 1, 0.92);
+    h.prism(0, 5.0, 0, 7.9, 2.9, 6.6, 1, 0.88);
+    // Side wing
+    h.box(-4.8, 1.75, 0.4, 3.2, 3.5, 4.6, 1, 0.9);
+    h.prism(-4.8, 3.5, 0.4, 3.7, 1.7, 5.1, 1, 0.88);
+    // Chimney
+    h.box(1.9, 6.8, -1.2, 0.8, 2.8, 0.8, 1, 0.85);
+    // Dormer on front roof slope
+    h.box(1.1, 5.5, 1.6, 1.9, 1.6, 2.0, 1, 0.92);
+    h.prism(1.1, 6.3, 1.6, 2.2, 0.9, 2.3, 1, 0.88);
+    // Front wrap porch floor, overhang roof & posts
+    h.box(0, 0.25, 3.9, 7.6, 0.45, 2.2, 1, 0.82);
+    h.box(0, 2.65, 3.9, 7.8, 0.22, 2.4, 1, 0.85, 0.16, 0, 0);
+    for (const px of [-3.4, -1.2, 1.2, 3.4]) {
+      h.box(px, 1.45, 4.85, 0.16, 2.4, 0.16, 1, 0.85);
+    }
+    // Glowing warm windows (front, sides, upper gable, dormer)
+    h.box(-2.0, 1.65, 3.03, 1.05, 1.25, 0.12, 2, 1.05);
+    h.box( 0.0, 1.45, 3.03, 0.95, 1.85, 0.12, 2, 1.15); // porch door glass
+    h.box( 2.0, 1.65, 3.03, 1.05, 1.25, 0.12, 2, 1.0);
+    h.box(-1.6, 3.85, 3.03, 0.95, 1.15, 0.12, 2, 0.95);
+    h.box( 1.1, 5.55, 2.63, 0.95, 0.90, 0.12, 2, 1.05); // dormer window
+    // Side & back windows so it glows from every angle
+    h.box( 3.63, 1.65, -0.8, 0.12, 1.25, 1.05, 2, 0.95);
+    h.box( 3.63, 1.65,  1.2, 0.12, 1.25, 1.05, 2, 0.9);
+    h.box( 3.63, 3.85,  0.0, 0.12, 1.15, 1.00, 2, 0.9);
+    h.box(-6.43, 1.70,  0.4, 0.12, 1.15, 1.05, 2, 0.95);
+    h.box( 0.0,  1.65, -3.03, 1.15, 1.25, 0.12, 2, 0.95);
+    h.box(-1.6,  3.85, -3.03, 0.95, 1.15, 0.12, 2, 0.9);
+  }
+
+  // ---- 2. Pickup Truck (Image 1 silhouette on the prairie track)
+  {
+    const ty = terrainY(TRUCK_POS[0], TRUCK_POS[1]) + 0.04;
+    const t = makeLocal(TRUCK_POS[0], ty, TRUCK_POS[1], 1.54);
+    // Lower chassis & fenders
+    t.box(0, 0.62, 0.25, 1.92, 0.36, 4.95, 3, 0.96);
+    // Hood (sloped slightly forward) & front grille
+    t.box(0, 0.94, -1.40, 1.88, 0.36, 1.58, 3, 0.98, -0.05, 0, 0);
+    // Truck bed walls (hollow bed silhouette)
+    t.box(-0.84, 0.98, 1.55, 0.16, 0.46, 2.25, 3, 0.95);
+    t.box( 0.84, 0.98, 1.55, 0.16, 0.46, 2.25, 3, 0.95);
+    t.box(0, 0.98, 2.60, 1.84, 0.46, 0.16, 3, 0.95);
+    // Cab base, sloped windshield & cab roof
+    t.box(0, 1.24, -0.08, 1.80, 0.42, 1.48, 3, 1.0);
+    t.box(0, 1.54, -0.08, 1.66, 0.52, 1.05, 3, 1.0);
+    t.box(0, 1.48, -0.55, 1.66, 0.55, 0.24, 4, 1.0, -0.42, 0, 0); // slanted windshield
+    t.box(0, 1.50,  0.02, 1.69, 0.44, 0.85, 4, 1.0); // side windows
+    // Bumpers & taillights
+    t.box(0, 0.44, -2.26, 1.98, 0.16, 0.18, 3, 0.9);
+    t.box(0, 0.44,  2.76, 1.98, 0.16, 0.18, 3, 0.9);
+    t.box(-0.78, 0.90, 2.70, 0.16, 0.14, 0.06, 7, 0.8);
+    t.box( 0.78, 0.90, 2.70, 0.16, 0.14, 0.06, 7, 0.8);
+    // 4 chunky tires
+    for (const wz of [-1.42, 1.52]) {
+      for (const wx of [-0.90, 0.90]) {
+        t.limb(wx - 0.14, 0.44, wz, wx + 0.14, 0.44, wz, 0.44, 0.44, 16, 4, 0.9);
+      }
+    }
+  }
+
+  // ---- 3. Lone Astronaut in the Violet Meadow (Image 2 hero silhouette)
+  {
+    const ay = terrainY(ASTRO_POS[0], ASTRO_POS[1]) - 0.05;
+    const a = makeLocal(ASTRO_POS[0], ay, ASTRO_POS[1], 0.34);
+    // Legs planted in the deep flowers
+    a.limb(-0.14, 0.0, 0.0, -0.13, 0.84, 0.02, 0.12, 0.135, 12, 5, 0.9);
+    a.limb( 0.14, 0.0, 0.0,  0.13, 0.84, 0.02, 0.12, 0.135, 12, 5, 0.9);
+    // Torso & shoulder caps
+    a.ellipsoid(0, 1.12, 0.02, 0.24, 0.34, 0.17, 16, 12, 5, 1.0);
+    a.ellipsoid(-0.23, 1.33, 0.01, 0.10, 0.10, 0.10, 12, 10, 5, 1.0);
+    a.ellipsoid( 0.23, 1.33, 0.01, 0.10, 0.10, 0.10, 12, 10, 5, 1.0);
+    // Life-support backpack (PLSS)
+    a.box(0, 1.16, 0.20, 0.34, 0.44, 0.19, 5, 0.95);
+    // Pulsing red status beacon on upper-left backpack
+    a.ellipsoid(-0.11, 1.31, 0.305, 0.020, 0.020, 0.016, 10, 8, 7, 1.0);
+    // Neck collar ring
+    a.limb(0, 1.41, 0.0, 0, 1.47, -0.01, 0.14, 0.135, 16, 5, 0.95);
+    // Helmet shell & dark gold-tinted visor turned gently toward the black hole
+    a.ellipsoid(0, 1.60, -0.02, 0.175, 0.185, 0.185, 20, 16, 5, 1.0, -0.10, -0.18);
+    a.ellipsoid(0.02, 1.61, -0.075, 0.145, 0.135, 0.145, 18, 14, 6, 1.0, -0.12, -0.18);
+    // Arms hanging naturally into the blossoms
+    a.limb(-0.24, 1.33, 0.01, -0.32, 1.02, -0.04, 0.088, 0.076, 10, 5, 0.96);
+    a.limb(-0.32, 1.02, -0.04, -0.29, 0.76, -0.12, 0.076, 0.062, 10, 5, 0.94);
+    a.limb( 0.24, 1.33, 0.01,  0.31, 1.03, -0.03, 0.088, 0.076, 10, 5, 0.96);
+    a.limb( 0.31, 1.03, -0.03,  0.27, 0.77, -0.11, 0.076, 0.062, 10, 5, 0.94);
+  }
+
+  return m.build();
+}
+
+// ---------------------------------------------------------------- Instanced Grass, Wheat & Violet Flowers
+function makeField() {
+  rseed(101);
+  const nCells = CELLS * CELLS;
+  const cells = Array.from({ length: nCells }, () => []);
+  const cellOf = (x, z) =>
+    clamp(floor((x + WORLD_R) / CELL_W), 0, CELLS - 1) +
+    CELLS * clamp(floor((z + WORLD_R) / CELL_W), 0, CELLS - 1);
+
+  const pushBlade = (x, z, h, w, yaw, mZone, seed) => {
+    const y = terrainY(x, z) - 0.04;
+    cells[cellOf(x, z)].push(x, y, z, h, yaw, w, mZone, seed);
+  };
+
+  // Clearings inside farmhouse footprint and directly under truck wheels
+  const inHouseOrTruck = (x, z) => {
+    const dx = x - HOUSE_POS[0], dz = z - HOUSE_POS[1];
+    const cY = cos(-0.34), sY = sin(-0.34);
+    const lx = dx * cY + dz * sY, lz = -dx * sY + dz * cY;
+    if (abs(lx) < 4.3 && abs(lz - 0.8) < 4.5) return true;
+    if (lx < -3.0 && lx > -6.8 && abs(lz - 0.4) < 2.8) return true;
+    if (hypot(x - TRUCK_POS[0], z - TRUCK_POS[1]) < 2.1) return true;
+    return false;
+  };
+
+  // 1. Broad world carpet (~130k blades on High, scaled by GRASS_MUL)
+  const totalBroad = round(130000 * GRASS_MUL);
+  for (let i = 0; i < totalBroad; i++) {
+    const r = pow(rnd(), 0.72) * (WORLD_R - 2);
+    const a = rnd() * TAU;
+    const x = cos(a) * r;
+    const z = sin(a) * r;
+    if (inHouseOrTruck(x, z)) continue;
+
+    const mZone = meadowMask(x, z);
+    const cl = fbm2(x * 0.18 + 9.2, z * 0.18 - 4.7, 2);
+    const h = mix(0.60, 1.15, cl) * mix(0.95, 1.08, mZone) * rr(0.78, 1.22);
+    const w = mix(0.015, 0.028, rnd()) * (1.0 + (1.0 - GRASS_MUL) * 0.45);
+    pushBlade(x, z, h, w, rr(0, TAU), mZone, rnd());
+  }
+
+  // 2. Smooth Gaussian-tapered hero foreground density around Violet Meadow & Prairie (zero sharp edge!)
+  const heroZones = [
+    [ASTRO_POS[0] + 0.8, ASTRO_POS[1] + 2.0, 34, 56000, 1.12], // Image 2 violet meadow & bokeh foreground
+    [1.5, 58, 38, 44000, 1.0],                                 // Image 1 farmhouse & truck wheat foreground
+  ];
+  for (const [cx, cz, rad, count, hBoost] of heroZones) {
+    const n = round(count * GRASS_MUL);
+    for (let i = 0; i < n; i++) {
+      // Exponential radial distribution: dense at center, seamlessly tapering to zero by rad
+      const r = pow(rnd(), 1.45) * rad;
+      const a = rnd() * TAU;
+      const x = cx + cos(a) * r;
+      const z = cz + sin(a) * r;
+      if (abs(x) >= WORLD_R || abs(z) >= WORLD_R || inHouseOrTruck(x, z)) continue;
+      if (hypot(x - ASTRO_POS[0], z - ASTRO_POS[1]) < 0.26) continue;
+      const mZone = meadowMask(x, z);
+      const h = mix(0.66, 1.08, rnd()) * mix(0.92, 1.06, mZone) * hBoost;
+      const w = rr(0.013, 0.023) * (1.0 + (1.0 - GRASS_MUL) * 0.35);
+      pushBlade(x, z, h, w, rr(0, TAU), mZone, rnd());
+    }
+  }
+
+  // Pack contiguous instance buffer + cell ranges & vertical bounds for frustum culling
+  let totalFloats = 0;
+  for (const c of cells) totalFloats += c.length;
+  const data = new Float32Array(totalFloats);
+  const start = new Uint32Array(nCells);
+  const count = new Uint32Array(nCells);
+  const lo = new Float32Array(nCells).fill(1e9);
+  const hi = new Float32Array(nCells).fill(-1e9);
+
+  let off = 0;
+  for (let c = 0; c < nCells; c++) {
+    const arr = cells[c];
+    const nInst = arr.length / 8;
+    start[c] = off / 8;
+    count[c] = nInst;
+    for (let k = 0; k < arr.length; k += 8) {
+      const y = arr[k + 1], h = arr[k + 3];
+      if (y < lo[c]) lo[c] = y;
+      if (y + h + 0.3 > hi[c]) hi[c] = y + h + 0.3;
+    }
+    data.set(arr, off);
+    off += arr.length;
+  }
+
+  // 3. Drifting golden dust motes / bokeh sparks
+  const nSparks = round(3800 * GRASS_MUL);
+  const sparks = new Float32Array(nSparks * 8);
+  for (let i = 0; i < nSparks; i++) {
+    const nearAstro = i < nSparks * 0.45;
+    const x = nearAstro ? ASTRO_POS[0] + rr(-24, 24) : rr(-95, 95);
+    const z = nearAstro ? ASTRO_POS[1] + rr(-20, 20) : rr(-75, 75);
+    const y = terrainY(x, z) + rr(0.25, nearAstro ? 2.4 : 4.2);
+    const sz = nearAstro ? rr(0.022, 0.055) : rr(0.03, 0.075);
+    const o = i * 8;
+    sparks[o] = x; sparks[o + 1] = y; sparks[o + 2] = z; sparks[o + 3] = sz;
+    sparks[o + 4] = rr(0, TAU);
+    sparks[o + 5] = rr(0.35, 1.1);
+    sparks[o + 6] = rr(0.45, 1.35);
+    sparks[o + 7] = meadowMask(x, z);
+  }
+
+  return { data, start, count, lo, hi, sparks, nSparks };
+}
+
+// ============================================================================
+// procedural audio: cosmic sub-bass, prairie wind, and soft organ/pad fifths
+// ============================================================================
+let AC, OUT, muted = false;
+const VOL = 0.72;
+
+function mkSound(ac) {
+  const sr = ac.sampleRate;
+  const N = (C, o, ...to) => {
+    const n = new C(ac, o);
+    for (const d of to) n.connect(d);
+    if (n.start) n.start();
+    return n;
+  };
+  const G = (gain, ...to) => N(GainNode, { gain }, ...to);
+  const BQ = (type, frequency, Q, ...to) => N(BiquadFilterNode, { type, frequency, Q }, ...to);
+  const lfo = (frequency, depth, to) => N(OscillatorNode, { frequency }, G(depth, to));
+  const noise = (secs, f) => {
+    const n = (sr * secs) | 0;
+    const b = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: sr });
+    f(b.getChannelData(0), n);
+    f(b.getChannelData(1), n);
+    return b;
+  };
+
+  // Seamless brown/pink wind bed loop
+  const nb = noise(12, (d, n) => {
+    for (let i = 0, b = 0; i < n + 4096; i++) {
+      b = (b + 0.024 * (rnd() * 2 - 1)) / 1.024;
+      if (i < n) d[i] = b * 3.4;
+      else {
+        const k = (i - n) / 4096;
+        d[i - n] = d[i - n] * k + b * 3.4 * (1 - k);
+      }
+    }
+  });
+
+  // Vast cosmic hall reverb impulse (6 s)
+  const ir = noise(6, (d, n) => {
+    for (let i = 0, b = 0; i < n; i++) {
+      const t = i / sr;
+      b += (rnd() * 2 - 1 - b) * (0.03 + 0.35 * exp(-t * 1.4));
+      d[i] = b * (1 - exp(-t * 20)) * exp(-t * 1.15) * (1 - i / n);
+    }
+  });
+
+  const lim = N(DynamicsCompressorNode, { threshold: -6, knee: 6, ratio: 18, attack: 0.004, release: 0.35 }, ac.destination);
+  const out = OUT = G(0, lim);
+  const wet = N(ConvolverNode, { buffer: ir }, out);
+
+  // Deep gravitational horizon sub-rumble
+  const sub = G(0.28, out);
+  N(AudioBufferSourceNode, { buffer: nb, loop: true, playbackRate: 0.72 }, BQ('lowpass', 110, 0.8, sub));
+  lfo(0.05, 0.09, sub.gain);
+
+  // Prairie grass wind sweep
+  const windG = G(0.18, out, G(0.45, wet));
+  const windF = BQ('bandpass', 360, 0.65, windG);
+  N(AudioBufferSourceNode, { buffer: nb, loop: true, playbackRate: 1.0 }, windF);
+  lfo(0.08, 120, windF.frequency);
+  lfo(0.11, 0.07, windG.gain);
+
+  // Warm Interstellar-inspired organ/pad fifths in A minor / C (A1, E2, A2, E3, B3, C#4 subtle)
+  const pad = G(0.75, out, G(1.6, wet));
+  const freqs = [55.0, 82.41, 110.0, 164.81, 220.0, 246.94];
+  freqs.forEach((f, i) => {
+    const g = G(0.019 - i * 0.0022, pad);
+    const l = lfo(0.04 + i * 0.011, 0.005, g.gain);
+    void l;
+    N(OscillatorNode, { type: i < 2 ? 'triangle' : 'sine', frequency: f }, g);
+    N(OscillatorNode, { type: 'sine', frequency: f + rr(0.04, 0.14) }, g);
+  });
+
+  // Occasional soft high harmonic bell shimmer
+  const pool = Array.from({ length: 3 }, () => {
+    const p = N(StereoPannerNode, {}, out, G(1.5, wet));
+    const g = G(0, p);
+    return { p, g, o: N(OscillatorNode, { type: 'sine' }, g) };
+  });
+  const SCALE = [0, 2, 4, 7, 9, 12, 14, 16]; // A major pentatonic shimmer
+  let tNext = ac.currentTime + 2.5;
+  out.gain.setTargetAtTime(VOL, ac.currentTime, 1.4);
+
+  return (speed01, windMul) => {
+    const now = ac.currentTime, t = now + 0.05;
+    windG.gain.setTargetAtTime((0.12 + 0.16 * speed01) * clamp(windMul, 0.2, 2.0), t, 0.4);
+    if (t > tNext) {
+      const v = pool.shift(); pool.push(v);
+      const f = 440 * pow(2, SCALE[(rnd() * SCALE.length) | 0] / 12);
+      v.p.pan.setValueAtTime(rr(-0.7, 0.7), t);
+      v.o.frequency.setValueAtTime(f, t);
+      v.g.gain.setValueAtTime(0, t);
+      v.g.gain.linearRampToValueAtTime(rr(0.015, 0.03), t + 0.35);
+      v.g.gain.setTargetAtTime(0, t + 0.4, 1.2);
+      tNext = t + rr(3.5, 9.5);
+    }
+  };
+}
+
+let tickAudio = null;
+function sound() {
+  if (!AC) {
+    AC = new AudioContext({ latencyHint: 'playback' });
+    tickAudio = mkSound(AC);
+  }
+  if (AC.state === 'suspended' && !document.hidden) AC.resume();
+}
+const mute = () => {
+  muted = !muted;
+  if (OUT) OUT.gain.setTargetAtTime(muted ? 0 : VOL, AC.currentTime, 0.08);
+};
+document.addEventListener('visibilitychange', () => {
+  if (AC) document.hidden ? AC.suspend() : AC.resume();
+});
+
+// ============================================================================
+// renderer, camera, post-processing, controls, and UI
+// ============================================================================
+const $ = (id) => document.getElementById(id);
+const canvas = $('c'), info = $('i'), body = document.body, capEl = $('cap');
+const qs = new URLSearchParams(location.search);
+
+let loaded = 0, dead = false;
+const say = (m, to, ms) => {
+  if (!dead) $('s').textContent = m;
+  const a = $('b').animate({ transform: [`scaleX(${loaded})`, `scaleX(${to})`] }, { duration: ms, fill: 'forwards', easing: 'cubic-bezier(.3,.5,.5,1)' });
+  loaded = to;
+  return new Promise((r) => { a.ready.then(() => setTimeout(r)); setTimeout(r, document.hidden ? 0 : 800); });
+};
+const fail = (m) => { throw new Error(m, { cause: 1 }); };
+
+if (!navigator.gpu) fail('This world needs WebGPU. Try Chrome or Edge on desktop.');
+const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+if (!adapter) fail('No WebGPU adapter found.');
+$('w').hidden = !!navigator.userAgentData;
+
+const hasTS = adapter.features.has('timestamp-query');
+const device = await adapter.requestDevice({ requiredFeatures: hasTS ? ['timestamp-query'] : [] });
+device.addEventListener('uncapturederror', (e) => {
+  console.error('GPU error:', e.error.message);
+  try { fetch('/__log', { method: 'POST', body: 'GPU: ' + e.error.message }).catch(() => {}); } catch {}
+});
+device.lost.then((l) => {
+  if (l.reason === 'destroyed') return;
+  if (LV < 2) { keep('earthly', LV + 1); location.reload(); }
+  dead = true; body.className = 'l e';
+  $('s').textContent = 'The graphics device was lost. Reload the page to try again.';
+});
+
+const ctx = canvas.getContext('webgpu');
+const FMT = navigator.gpu.getPreferredCanvasFormat();
+const Q = device.queue, HDR = 'rgba16float', DEPTH = 'depth32float';
+const TU = GPUTextureUsage, BU = GPUBufferUsage, SS = GPUShaderStage;
+
+async function mod(code, label) {
+  const m = device.createShaderModule({ code, label });
+  const ci = await m.getCompilationInfo();
+  for (const msg of ci.messages) {
+    if (msg.type === 'error') {
+      const line = code.split('\n')[msg.lineNum - 1] || '';
+      console.error(`[${label}] ${msg.lineNum}:${msg.linePos} ${msg.message}\n${line}`);
+    }
+  }
+  return m;
+}
+const buf = (data, usage) => {
+  const b = device.createBuffer({ size: (data.byteLength + 3) & ~3, usage: usage | BU.COPY_DST });
+  Q.writeBuffer(b, 0, data.buffer || data, data.byteOffset || 0, data.byteLength);
+  return b;
+};
+const tex = (w, h, format, usage) => device.createTexture({ size: [max(1, w), max(1, h), 1], format, usage });
+
+// ---------------------------------------------------------------- static resources & layouts
+const sLin = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
+const sCmp = device.createSampler({ compare: 'less-equal', magFilter: 'linear', minFilter: 'linear' });
+const tShadow = tex(SHADOW_RES, SHADOW_RES, DEPTH, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING);
+const tShadowView = tShadow.createView();
+
+const U_FLOATS = 64;
+const UB = new Float32Array(U_FLOATS);
+const ubo = device.createBuffer({ size: U_FLOATS * 4, usage: BU.UNIFORM | BU.COPY_DST });
+
+const VF = SS.VERTEX | SS.FRAGMENT;
+const bglScene = device.createBindGroupLayout({
+  entries: [
+    { binding: 0, visibility: VF, buffer: {} },
+    { binding: 1, visibility: VF, texture: { sampleType: 'depth' } },
+    { binding: 2, visibility: VF, sampler: { type: 'comparison' } },
+  ],
+});
+const bgScene = device.createBindGroup({
+  layout: bglScene,
+  entries: [
+    { binding: 0, resource: { buffer: ubo } },
+    { binding: 1, resource: tShadowView },
+    { binding: 2, resource: sCmp },
+  ],
+});
+const plScene = device.createPipelineLayout({ bindGroupLayouts: [bglScene] });
+
+const bglSky = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: VF, buffer: {} }] });
+const bgSky = device.createBindGroup({ layout: bglSky, entries: [{ binding: 0, resource: { buffer: ubo } }] });
+const plSky = device.createPipelineLayout({ bindGroupLayouts: [bglSky] });
+
+const bglPost = device.createBindGroupLayout({
+  entries: [
+    { binding: 0, visibility: SS.FRAGMENT, buffer: {} },
+    { binding: 1, visibility: SS.FRAGMENT, texture: {} },
+    { binding: 2, visibility: SS.FRAGMENT, texture: {} },
+    { binding: 3, visibility: SS.FRAGMENT, sampler: {} },
+    { binding: 4, visibility: SS.FRAGMENT, texture: { sampleType: 'depth' } },
+  ],
+});
+const plPost = device.createPipelineLayout({ bindGroupLayouts: [bglPost] });
+
+await say('Compiling black-hole shaders…', 0.16, 300);
+const [mSky, mSolid, mGrass, mSpark, mPost] = await Promise.all([
+  mod(W_SKY, 'sky'),
+  mod(W_SOLID, 'solid'),
+  mod(W_GRASS, 'grass'),
+  mod(W_SPARK, 'spark'),
+  mod(W_POST, 'post'),
+]);
+
+const pSky = device.createRenderPipeline({
+  layout: plSky,
+  vertex: { module: mSky, entryPoint: 'vs' },
+  fragment: { module: mSky, entryPoint: 'fs', targets: [{ format: HDR }] },
+  depthStencil: { format: DEPTH, depthWriteEnabled: false, depthCompare: 'greater-equal' },
+});
+
+const vbSolidLayout = {
+  arrayStride: 32,
+  attributes: [
+    { shaderLocation: 0, offset: 0, format: 'float32x3' },
+    { shaderLocation: 1, offset: 12, format: 'float32x3' },
+    { shaderLocation: 2, offset: 24, format: 'float32x2' },
+  ],
+};
+const pSolid = device.createRenderPipeline({
+  layout: plScene,
+  vertex: { module: mSolid, entryPoint: 'vs', buffers: [vbSolidLayout] },
+  fragment: { module: mSolid, entryPoint: 'fs', targets: [{ format: HDR }] },
+  primitive: { topology: 'triangle-list', cullMode: 'back' },
+  depthStencil: { format: DEPTH, depthWriteEnabled: true, depthCompare: 'greater' },
+});
+const pShadow = device.createRenderPipeline({
+  layout: plSky,
+  vertex: { module: mSolid, entryPoint: 'vsShadow', buffers: [vbSolidLayout] },
+  primitive: { topology: 'triangle-list', cullMode: 'back' },
+  depthStencil: { format: DEPTH, depthWriteEnabled: true, depthCompare: 'less', depthBias: 2, depthBiasSlopeScale: 1.5 },
+});
+
+const ibGrassLayout = {
+  arrayStride: 32,
+  stepMode: 'instance',
+  attributes: [
+    { shaderLocation: 0, offset: 0, format: 'float32x4' },
+    { shaderLocation: 1, offset: 16, format: 'float32x4' },
+  ],
+};
+const grassPipe = (rows) => device.createRenderPipeline({
+  layout: plScene,
+  vertex: { module: mGrass, entryPoint: 'vs', buffers: [ibGrassLayout], constants: { ROWS: rows } },
+  fragment: { module: mGrass, entryPoint: 'fs', targets: [{ format: HDR }] },
+  primitive: { topology: 'triangle-strip', cullMode: 'none' },
+  depthStencil: { format: DEPTH, depthWriteEnabled: true, depthCompare: 'greater' },
+});
+const pGrassHi = grassPipe(5);
+const pGrassLo = grassPipe(2);
+
+const ADD = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'one', dstFactor: 'one' } };
+const pSpark = device.createRenderPipeline({
+  layout: plSky,
+  vertex: { module: mSpark, entryPoint: 'vs', buffers: [ibGrassLayout] },
+  fragment: { module: mSpark, entryPoint: 'fs', targets: [{ format: HDR, blend: ADD }] },
+  primitive: { topology: 'triangle-strip', cullMode: 'none' },
+  depthStencil: { format: DEPTH, depthWriteEnabled: false, depthCompare: 'greater' },
+});
+
+const postPipe = (entry, format, add = false) => device.createRenderPipeline({
+  layout: plPost,
+  vertex: { module: mPost, entryPoint: 'vs' },
+  fragment: { module: mPost, entryPoint: entry, targets: [{ format, blend: add ? ADD : undefined }] },
+});
+const pDof = postPipe('fsDof', HDR);
+const pDown0 = postPipe('fsDown0', HDR);
+const pDown = postPipe('fsDown', HDR);
+const pUp = postPipe('fsUp', HDR, true);
+const pPost = postPipe('fsPost', FMT);
+
+// ---------------------------------------------------------------- build procedural world
+await say('Sculpting prairie & violet meadow…', 0.48, 500);
+const terr = buildTerrainMesh();
+const props = buildSetPieces();
+const vbTerr = buf(terr.vb, BU.VERTEX), ibTerr = buf(terr.ib, BU.INDEX);
+const vbProps = buf(props.vb, BU.VERTEX), ibProps = buf(props.ib, BU.INDEX);
+
+await say('Growing grass & blossoms…', 0.78, 700);
+const field = makeField();
+const ibGrass = buf(field.data, BU.VERTEX);
+const ibSpark = buf(field.sparks, BU.VERTEX);
+
+// ---------------------------------------------------------------- black hole light & baked shadow map
+const BH_DIR = (() => { const v = [0.0, 0.088, -0.996]; const l = hypot(...v); return v.map((c) => c / l); })();
+const L_DIR = (() => { const v = [BH_DIR[0], 0.19, BH_DIR[2]]; const l = hypot(...v); return v.map((c) => c / l); })();
+
+{
+  // Orthographic shadow matrix covering [-85, 85] around (0, 0, 12)
+  const cx = 0, cy = 0, cz = 12, R = 88, d0 = -110, d1 = 110;
+  let rx = L_DIR[2], ry = 0, rz = -L_DIR[0];
+  const rl = hypot(rx, ry, rz) || 1; rx /= rl; rz /= rl;
+  const ux = L_DIR[1] * rz - L_DIR[2] * ry;
+  const uy = L_DIR[2] * rx - L_DIR[0] * rz;
+  const uz = L_DIR[0] * ry - L_DIR[1] * rx;
+  const m = UB;
+  m[16] = rx / R; m[20] = ry / R; m[24] = rz / R; m[28] = -(rx * cx + ry * cy + rz * cz) / R;
+  m[17] = ux / R; m[21] = uy / R; m[25] = uz / R; m[29] = -(ux * cx + uy * cy + uz * cz) / R;
+  m[18] = -L_DIR[0] / (d1 - d0); m[22] = -L_DIR[1] / (d1 - d0); m[26] = -L_DIR[2] / (d1 - d0);
+  m[30] = (d1 + (L_DIR[0] * cx + L_DIR[1] * cy + L_DIR[2] * cz)) / (d1 - d0);
+  m[19] = 0; m[23] = 0; m[27] = 0; m[31] = 1;
+  Q.writeBuffer(ubo, 64, UB.subarray(16, 32));
+
+  const enc = device.createCommandEncoder();
+  const rp = enc.beginRenderPass({
+    colorAttachments: [],
+    depthStencilAttachment: { view: tShadowView, depthClearValue: 1.0, depthLoadOp: 'clear', depthStoreOp: 'store' },
+  });
+  rp.setPipeline(pShadow);
+  rp.setBindGroup(0, bgSky);
+  rp.setVertexBuffer(0, vbTerr); rp.setIndexBuffer(ibTerr, 'uint32');
+  rp.drawIndexed(terr.ni);
+  rp.setVertexBuffer(0, vbProps); rp.setIndexBuffer(ibProps, 'uint32');
+  rp.drawIndexed(props.ni);
+  rp.end();
+  Q.submit([enc.finish()]);
+}
+
+// ---------------------------------------------------------------- viewports, camera, settings
+const S = {
+  bhScale: 1.08,
+  diskTilt: 0.05,
+  exposure: 0.94,
+  bloom: 0.34,
+  dof: DOF_ENABLED ? 0.70 : 0.0,
+  wind: 1.00,
+};
+
+const POSES = [
+  {
+    name: '1 · Violet Meadow — Event Horizon',
+    pos: [-0.30, terrainY(-0.30, -24.7) + 1.18, -24.7],
+    look: [-0.70, terrainY(-0.70, -45) + 2.45, -45.0],
+    focus: 4.3, bhScale: 1.06, diskTilt: 0.018, dof: DOF_ENABLED ? 0.85 : 0.0, free: false,
+  },
+  {
+    name: '2 · Golden Prairie — Farmhouse & Truck',
+    pos: [2.8, terrainY(2.8, 66.5) + 1.55, 66.5],
+    look: [-1.2, terrainY(-1.2, 10) + 4.8, 10.0],
+    focus: 19.0, bhScale: 1.24, diskTilt: 0.22, dof: DOF_ENABLED ? 0.28 : 0.0, free: false,
+  },
+  {
+    name: '3 · Farmhouse Porch Glow',
+    pos: [1.5, terrainY(1.5, 51.0) + 1.50, 51.0],
+    look: [-7.5, terrainY(-7.5, 42.0) + 2.4, 41.5],
+    focus: 9.0, bhScale: 1.15, diskTilt: 0.16, dof: DOF_ENABLED ? 0.45 : 0.0, free: false,
+  },
+  {
+    name: '4 · Twilight Crossing',
+    pos: [8.0, terrainY(8.0, 5.5) + 1.35, 5.5],
+    look: [-1.0, terrainY(-1.0, -30) + 3.2, -30.0],
+    focus: 14.0, bhScale: 1.10, diskTilt: 0.09, dof: DOF_ENABLED ? 0.45 : 0.0, free: false,
+  },
+  {
+    name: '5 · Horizon Overlook',
+    pos: [24.0, terrainY(24.0, 56.0) + 15.0, 56.0],
+    look: [-2.0, terrainY(-2.0, -18) + 2.0, -18.0],
+    focus: 35.0, bhScale: 1.15, diskTilt: 0.13, dof: 0.0, free: true,
+  },
+  {
+    name: '6 · Visor Reflection',
+    pos: [-0.95, terrainY(-1.6, -29) + 1.56, -27.9],
+    look: [-1.6, terrainY(-1.6, -29) + 1.52, -29.0],
+    focus: 1.35, bhScale: 1.05, diskTilt: 0.05, dof: DOF_ENABLED ? 0.65 : 0.0, free: false,
+  },
+];
+
+// Camera state in flat Float64Array (zero per-frame heap allocations)
+const F = new Float64Array(24);
+const CX = 0, CY = 1, CZ = 2, YAW = 3, PIT = 4, VX = 5, VY = 6, VZ = 7, TIME = 8, LAST = 9, GPU = 10, FOCUS = 11;
+let freeFly = false;
+let capTimer = 0;
+
+function showCap(txt) {
+  capEl.textContent = txt;
+  capEl.classList.add('show');
+  clearTimeout(capTimer);
+  capTimer = setTimeout(() => capEl.classList.remove('show'), 2800);
+}
+
+function syncSliders() {
+  for (const [k, id] of [['bhScale', 'bh'], ['diskTilt', 'tilt'], ['exposure', 'exp'], ['bloom', 'blm'], ['dof', 'dof'], ['wind', 'wnd']]) {
+    const inp = $('s_' + id), val = $('v_' + id);
+    if (inp && val) { inp.value = String(S[k]); val.textContent = S[k].toFixed(2); }
+  }
+}
+
+function applyPose(idx, quiet = false) {
+  const p = POSES[clamp(idx, 0, POSES.length - 1)];
+  F[CX] = p.pos[0]; F[CY] = p.pos[1]; F[CZ] = p.pos[2];
+  const dx = p.look[0] - p.pos[0], dy = p.look[1] - p.pos[1], dz = p.look[2] - p.pos[2];
+  F[YAW] = atan2(dx, -dz);
+  F[PIT] = atan2(dy, hypot(dx, dz));
+  F[VX] = F[VY] = F[VZ] = 0;
+  F[FOCUS] = p.focus;
+  S.bhScale = p.bhScale;
+  S.diskTilt = p.diskTilt;
+  S.dof = p.dof;
+  freeFly = p.free;
+  syncSliders();
+  if (!quiet) showCap(p.name);
+}
+
+// ---------------------------------------------------------------- resize & dynamic targets
+let W = 0, H = 0, DW = 0, DH = 0;
+let pix = savedPix || 1920 * 1080, det = savedDet || 1.0;
+let tHdr, tDepth, tDof, vHdr, vDepth, vDof;
+let tBlm = [], vBlm = [];
+let bgDof, bgDown = [], bgUp = [], bgPost;
+let passScene, passDof, bloomPass = [], passPost;
+const colorAtt = (view, clear) => ({ view, loadOp: clear ? 'clear' : 'load', storeOp: 'store', clearValue: [0, 0, 0, 0] });
+
+function makePostBG(srcV, auxV) {
+  return device.createBindGroup({
+    layout: bglPost,
+    entries: [
+      { binding: 0, resource: { buffer: ubo } },
+      { binding: 1, resource: srcV },
+      { binding: 2, resource: auxV },
+      { binding: 3, resource: sLin },
+      { binding: 4, resource: vDepth },
+    ],
+  });
+}
+
+function rebuildTargets() {
+  if (tHdr) { tHdr.destroy(); tDepth.destroy(); tDof.destroy(); tBlm.forEach((t) => t.destroy()); }
+  tHdr = tex(W, H, HDR, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING);
+  tDepth = tex(W, H, DEPTH, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING);
+  tDof = tex(W, H, HDR, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING);
+  vHdr = tHdr.createView();
+  vDepth = tDepth.createView();
+  vDof = tDof.createView();
+
+  tBlm = []; vBlm = [];
+  let bw = max(2, W >> 1), bh = max(2, H >> 1);
+  for (let i = 0; i < 5; i++) {
+    const bt = tex(bw, bh, HDR, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING);
+    tBlm.push(bt);
+    vBlm.push(bt.createView());
+    bw = max(2, bw >> 1);
+    bh = max(2, bh >> 1);
+  }
+
+  bgDof = makePostBG(vHdr, vHdr);
+  bgDown = [makePostBG(vDof, vDof)];
+  for (let i = 1; i < 5; i++) bgDown.push(makePostBG(vBlm[i - 1], vBlm[i - 1]));
+  bgUp = [];
+  for (let i = 3; i >= 0; i--) bgUp.push(makePostBG(vBlm[i + 1], vBlm[i + 1]));
+  bgPost = makePostBG(vDof, vBlm[0]);
+
+  passScene = {
+    colorAttachments: [colorAtt(vHdr, true)],
+    depthStencilAttachment: { view: vDepth, depthClearValue: 0.0, depthLoadOp: 'clear', depthStoreOp: 'store' },
+  };
+  passDof = { colorAttachments: [colorAtt(vDof, true)] };
+  bloomPass = [];
+  for (let i = 0; i < 5; i++) bloomPass.push({ colorAttachments: [colorAtt(vBlm[i], true)] });
+  for (let i = 3; i >= 0; i--) bloomPass.push({ colorAttachments: [colorAtt(vBlm[i], false)] });
+  passPost = { colorAttachments: [colorAtt(vHdr, true)] };
+}
+
+function resize() {
+  const fw = Number(qs.get('w')) || 0;
+  const fh = Number(qs.get('h')) || 0;
+  const dpr = min(devicePixelRatio || 1, 2);
+  DW = fw || max(320, round(innerWidth * dpr));
+  DH = fh || max(180, round(innerHeight * dpr));
+  const area = DW * DH;
+  const tgt = fw ? area : clamp(pix, PIXMIN, min(PIXMAX, area));
+  const sc = sqrt(tgt / area);
+  const nw = max(320, round(DW * sc)), nh = max(180, round(DH * sc));
+  if (nw === W && nh === H) return;
+  W = nw; H = nh;
+  canvas.width = W; canvas.height = H;
+  ctx.configure({ device, format: FMT, alphaMode: 'opaque', usage: TU.RENDER_ATTACHMENT | TU.COPY_SRC });
+  rebuildTargets();
+}
+
+// ---------------------------------------------------------------- GPU timestamp queries
+const qSet = hasTS ? device.createQuerySet({ type: 'timestamp', count: 2 }) : null;
+const qResolve = hasTS ? device.createBuffer({ size: 16, usage: BU.QUERY_RESOLVE | BU.COPY_SRC }) : null;
+const qRead = hasTS ? device.createBuffer({ size: 16, usage: BU.MAP_READ | BU.COPY_DST }) : null;
+let qPending = false, dynT = 0, dynN = 0, dynG = 0, dynGN = 0;
+
+// ---------------------------------------------------------------- frustum culling + draw
+const planes = new Float32Array(24);
+function extractPlanes(vp) {
+  for (let i = 0; i < 4; i++) {
+    planes[i] = vp[i * 4 + 3] + vp[i * 4];          // left
+    planes[4 + i] = vp[i * 4 + 3] - vp[i * 4];      // right
+    planes[8 + i] = vp[i * 4 + 3] + vp[i * 4 + 1];  // bottom
+    planes[12 + i] = vp[i * 4 + 3] - vp[i * 4 + 1]; // top
+    planes[16 + i] = vp[i * 4 + 2];                 // far (reverse-Z >= 0)
+    planes[20 + i] = vp[i * 4 + 3] - vp[i * 4 + 2]; // near
+  }
+}
+
+function cellVisible(cx, cz, loY, hiY, rPad) {
+  const cy = (loY + hiY) * 0.5;
+  const ry = (hiY - loY) * 0.5 + 1.0;
+  for (let p = 0; p < 6; p++) {
+    const a = planes[p * 4], b = planes[p * 4 + 1], c = planes[p * 4 + 2], d = planes[p * 4 + 3];
+    const dist = a * cx + b * cy + c * cz + d;
+    const rad = abs(a) * rPad + abs(b) * ry + abs(c) * rPad;
+    if (dist < -rad) return false;
+  }
+  return true;
+}
+
+const submitList = [null];
+const houseGlowY = terrainY(HOUSE_POS[0], HOUSE_POS[1]) + 2.2;
+let frameIdx = 0;
+let shotName = qs.get('shot') || '';
+let shotTaken = false;
+
+function render() {
+  const yaw = F[YAW], pit = F[PIT];
+  const cp = cos(pit), sp = sin(pit), sy = sin(yaw), cy = cos(yaw);
+  const fx = sy * cp, fy = sp, fz = -cy * cp;
+  const rx = cy, ry = 0, rz = sy;
+  const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
+
+  const aspect = W / H;
+  const fovY = 50 * (PI / 180);
+  const tanHalf = Math.tan(fovY * 0.5);
+  const f = 1.0 / tanHalf;
+  const near = 0.15;
+
+  // View matrix rows -> column-major VP (reverse-Z infinite far)
+  const cx = F[CX], cyPos = F[CY], cz = F[CZ];
+  const tx = -(rx * cx + ry * cyPos + rz * cz);
+  const ty = -(ux * cx + uy * cyPos + uz * cz);
+  const tz = (fx * cx + fy * cyPos + fz * cz);
+
+  const sx = f / aspect;
+  UB[0] = rx * sx; UB[4] = ry * sx; UB[8]  = rz * sx; UB[12] = tx * sx;
+  UB[1] = ux * f;  UB[5] = uy * f;  UB[9]  = uz * f;  UB[13] = ty * f;
+  UB[2] = 0;       UB[6] = 0;       UB[10] = 0;       UB[14] = near;
+  UB[3] = fx;      UB[7] = fy;      UB[11] = fz;      UB[15] = -tz;
+
+  UB[32] = cx; UB[33] = cyPos; UB[34] = cz; UB[35] = F[TIME];
+  UB[36] = fx; UB[37] = fy;    UB[38] = fz; UB[39] = tanHalf;
+  UB[40] = rx; UB[41] = ry;    UB[42] = rz; UB[43] = aspect;
+  UB[44] = ux; UB[45] = uy;    UB[46] = uz; UB[47] = F[FOCUS];
+
+  UB[48] = BH_DIR[0]; UB[49] = BH_DIR[1]; UB[50] = BH_DIR[2]; UB[51] = S.bhScale;
+  UB[52] = S.diskTilt; UB[53] = S.exposure; UB[54] = S.bloom; UB[55] = S.dof;
+  const drawDist = 115.0 * det;
+  UB[56] = S.wind; UB[57] = drawDist; UB[58] = 0.5; UB[59] = 0.0012;
+  UB[60] = HOUSE_POS[0]; UB[61] = houseGlowY; UB[62] = HOUSE_POS[1] + 2.2; UB[63] = 2.4;
+
+  Q.writeBuffer(ubo, 0, UB);
+  extractPlanes(UB);
+
+  const enc = device.createCommandEncoder();
+  const doTS = hasTS && !qPending && (frameIdx & 7) === 0;
+  if (doTS) {
+    passScene.timestampWrites = { querySet: qSet, beginningOfPassWriteIndex: 0 };
+    passPost.timestampWrites = { querySet: qSet, endOfPassWriteIndex: 1 };
+  } else {
+    passScene.timestampWrites = undefined;
+    passPost.timestampWrites = undefined;
+  }
+
+  // 1. Opaque scene + Sky (reverse-Z sky last so foreground occludes heavy raymarch)
+  let rp = enc.beginRenderPass(passScene);
+  rp.setBindGroup(0, bgScene);
+  rp.setPipeline(pSolid);
+  rp.setVertexBuffer(0, vbTerr); rp.setIndexBuffer(ibTerr, 'uint32');
+  rp.drawIndexed(terr.ni);
+  rp.setVertexBuffer(0, vbProps); rp.setIndexBuffer(ibProps, 'uint32');
+  rp.drawIndexed(props.ni);
+
+  // Cell-culled instanced grass & flowers (near 5-row vs mid 2-row)
+  rp.setVertexBuffer(0, ibGrass);
+  const halfCell = CELL_W * 0.5 + 1.5;
+  rp.setPipeline(pGrassHi);
+  for (let czI = 0; czI < CELLS; czI++) {
+    const zc = -WORLD_R + (czI + 0.5) * CELL_W;
+    for (let cxI = 0; cxI < CELLS; cxI++) {
+      const c = cxI + czI * CELLS;
+      const cnt = field.count[c];
+      if (!cnt) continue;
+      const xc = -WORLD_R + (cxI + 0.5) * CELL_W;
+      const dist = hypot(xc - cx, zc - cz);
+      if (dist > 34 + halfCell || dist > drawDist + halfCell) continue;
+      if (cellVisible(xc, zc, field.lo[c], field.hi[c], halfCell)) rp.draw(12, cnt, 0, field.start[c]);
+    }
+  }
+  rp.setPipeline(pGrassLo);
+  for (let czI = 0; czI < CELLS; czI++) {
+    const zc = -WORLD_R + (czI + 0.5) * CELL_W;
+    for (let cxI = 0; cxI < CELLS; cxI++) {
+      const c = cxI + czI * CELLS;
+      const cnt = field.count[c];
+      if (!cnt) continue;
+      const xc = -WORLD_R + (cxI + 0.5) * CELL_W;
+      const dist = hypot(xc - cx, zc - cz);
+      if (dist <= 34 + halfCell || dist > drawDist + halfCell) continue;
+      if (cellVisible(xc, zc, field.lo[c], field.hi[c], halfCell)) rp.draw(6, cnt, 0, field.start[c]);
+    }
+  }
+
+  // Sky + Black Hole (drawn at z = 0.0 with greater-equal depth compare)
+  rp.setPipeline(pSky);
+  rp.setBindGroup(0, bgSky);
+  rp.draw(3);
+
+  // Floating golden dust sparks
+  if (field.nSparks) {
+    rp.setPipeline(pSpark);
+    rp.setVertexBuffer(0, ibSpark);
+    rp.draw(4, field.nSparks);
+  }
+  rp.end();
+
+  // 2. Shallow Depth of Field
+  rp = enc.beginRenderPass(passDof);
+  rp.setPipeline(pDof);
+  rp.setBindGroup(0, bgDof);
+  rp.draw(3);
+  rp.end();
+
+  // 3. Bloom Downsample + Additive Upsample
+  for (let i = 0; i < 5; i++) {
+    rp = enc.beginRenderPass(bloomPass[i]);
+    rp.setPipeline(i === 0 ? pDown0 : pDown);
+    rp.setBindGroup(0, bgDown[i]);
+    rp.draw(3);
+    rp.end();
+  }
+  for (let i = 0; i < 4; i++) {
+    rp = enc.beginRenderPass(bloomPass[5 + i]);
+    rp.setPipeline(pUp);
+    rp.setBindGroup(0, bgUp[i]);
+    rp.draw(3);
+    rp.end();
+  }
+
+  // 4. Composite (AgX + Vignette + Dither)
+  const swapTex = ctx.getCurrentTexture();
+  passPost.colorAttachments[0].view = swapTex.createView();
+  rp = enc.beginRenderPass(passPost);
+  rp.setPipeline(pPost);
+  rp.setBindGroup(0, bgPost);
+  rp.draw(3);
+  rp.end();
+
+  if (doTS) {
+    enc.resolveQuerySet(qSet, 0, 2, qResolve, 0);
+    enc.copyBufferToBuffer(qResolve, 0, qRead, 0, 16);
+  }
+
+  let shotBuf = null, shotBpr = 0;
+  if (shotName && !shotTaken && frameIdx >= 8) {
+    shotTaken = true;
+    shotBpr = Math.ceil((W * 4) / 256) * 256;
+    shotBuf = device.createBuffer({ size: shotBpr * H, usage: BU.MAP_READ | BU.COPY_DST });
+    enc.copyTextureToBuffer({ texture: swapTex }, { buffer: shotBuf, bytesPerRow: shotBpr }, [W, H]);
+  }
+
+  submitList[0] = enc.finish();
+  Q.submit(submitList);
+
+  if (doTS) {
+    qPending = true;
+    qRead.mapAsync(GPUMapMode.READ).then(() => {
+      const t = new BigInt64Array(qRead.getMappedRange());
+      const ms = Number(t[1] - t[0]) * 1e-6;
+      qRead.unmap();
+      qPending = false;
+      if (ms > 0 && ms < 200) { F[GPU] = ms; dynG += ms; dynGN++; }
+    }, () => { qPending = false; });
+  }
+  if (shotBuf) saveShot(shotBuf, shotBpr);
+  frameIdx++;
+}
+
+async function saveShot(buf, bpr) {
+  await buf.mapAsync(GPUMapMode.READ);
+  const src = new Uint8Array(buf.getMappedRange());
+  const img = new ImageData(W, H);
+  const bgra = FMT === 'bgra8unorm';
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const s = y * bpr + x * 4, d = (y * W + x) * 4;
+      img.data[d] = src[s + (bgra ? 2 : 0)];
+      img.data[d + 1] = src[s + 1];
+      img.data[d + 2] = src[s + (bgra ? 0 : 2)];
+      img.data[d + 3] = 255;
+    }
+  }
+  buf.unmap();
+  buf.destroy();
+  const oc = new OffscreenCanvas(W, H);
+  oc.getContext('2d').putImageData(img, 0, 0);
+  const blob = await oc.convertToBlob({ type: 'image/png' });
+  await fetch('/__shot?name=' + encodeURIComponent(shotName), { method: 'POST', body: blob });
+  document.title = 'SHOT DONE';
+}
+
+// ---------------------------------------------------------------- controls & frame loop
+let kf = 0, kb = 0, kl = 0, kr = 0, ku = 0, kd = 0, ks = 0;
+let mdx = 0, mdy = 0, lkx = 0, lky = 0, l2x = 0, l2y = 0;
+let hud = false, hN = 0, hT = 0;
+let menu = qs.get('ui') !== '0';
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dtr = now - F[LAST];
+  F[LAST] = now;
+  const dt = min(dtr / 1000, 0.1);
+  F[TIME] += dt;
+
+  // Dynamic resolution targeting smooth 60 fps (disabled if explicit ?w= set)
+  if (!qs.get('w') && dtr < 1000) {
+    dynT += dtr; dynN++;
+    if (dynT > (menu ? 450 : 1100)) {
+      const avg = dynT / dynN;
+      const g = dynGN ? dynG / dynGN : 0;
+      let k = 1;
+      if (g) { if (g > 13.8 || g < 9.0) k = 11.5 / g; }
+      else if (avg > 17.8) k = 15.0 / avg;
+      else if (avg < 12.2) k = 14.5 / avg;
+      k = clamp(k, 0.55, 1.45);
+      const area = DW * DH, top = min(PIXMAX, area), mid = max(top * 0.5, PIXMIN);
+      const prev = pix + det;
+      if (k < 1 ? pix > mid || det <= DETMIN : pix < mid || det >= 1) {
+        const end = k < 1 ? (det > DETMIN ? mid : PIXMIN) : det < 1 ? mid : top;
+        pix = k < 1 ? max(end, pix * k) : min(end, pix * k);
+      } else {
+        det = clamp(det * sqrt(k), DETMIN, 1.0);
+      }
+      if (abs(prev - (pix + det)) > 1e-3) keep('earthly', [LV, pix < top ? pix | 0 : 0, det]);
+      dynT = dynN = dynG = dynGN = 0;
+      resize();
+    }
+  }
+
+  // Smooth two-stage low-pass mouse look
+  const kq = 1 - exp(-dt * 28);
+  lkx += mdx * 0.0021; lky += mdy * 0.0021; mdx = 0; mdy = 0;
+  const ax = lkx * kq, ay = lky * kq; lkx -= ax; lky -= ay; l2x += ax; l2y += ay;
+  const dyw = l2x * kq, dpt = l2y * kq; l2x -= dyw; l2y -= dpt;
+  F[YAW] += dyw;
+  F[PIT] = clamp(F[PIT] - dpt, -1.52, 1.52);
+
+  // Grounded walk or Free-fly velocity
+  const sp = ks ? 18 : 6.2;
+  const k = 1 - exp(-dt * 5.5);
+  const mf = kf - kb, mr = kr - kl, mu = ku - kd;
+  const sy = sin(F[YAW]), cy = cos(F[YAW]), cp = cos(F[PIT]), spt = sin(F[PIT]);
+  const dirY = freeFly ? spt * mf + mu : 0;
+  const dirX = sy * (freeFly ? cp : 1) * mf + cy * mr;
+  const dirZ = -cy * (freeFly ? cp : 1) * mf + sy * mr;
+
+  F[VX] += (dirX * sp - F[VX]) * k;
+  F[VY] += (dirY * sp - F[VY]) * k;
+  F[VZ] += (dirZ * sp - F[VZ]) * k;
+
+  let nx = F[CX] + F[VX] * dt;
+  let ny = F[CY] + F[VY] * dt;
+  let nz = F[CZ] + F[VZ] * dt;
+  const rad = hypot(nx, nz);
+  if (rad > 132) { nx *= 132 / rad; nz *= 132 / rad; }
+
+  const ground = terrainY(nx, nz) + 1.42;
+  if (freeFly) {
+    ny = clamp(ny, ground - 0.35, 85);
+  } else {
+    // Gentle spring follow over undulating field + E/Q subtle crouch/stand offset
+    ny = mix(ny, ground + mu * 0.6, 1 - exp(-dt * 9));
+  }
+  F[CX] = nx; F[CY] = ny; F[CZ] = nz;
+
+  if (tickAudio) tickAudio(clamp(hypot(F[VX], F[VZ]) / 12, 0, 1), S.wind);
+
+  render();
+
+  if (hud) {
+    hN++; hT += dtr / 1000;
+    if (hT > 0.45) {
+      const mode = freeFly ? 'Fly' : 'Walk';
+      info.textContent = `${(hN / hT).toFixed(0)} fps · GPU ${F[GPU].toFixed(2)} ms · ${W}x${H} · ${mode}`;
+      hN = 0; hT = 0;
+    }
+  }
+}
+
+// ---------------------------------------------------------------- input & UI wiring
+const release = () => { kf = kb = kl = kr = ku = kd = ks = 0; };
+const capture = () => {
+  sound();
+  const p = canvas.requestPointerLock?.({ unadjustedMovement: true });
+  if (p && p.catch) p.catch(() => canvas.requestPointerLock?.()).catch(() => {});
+};
+const ui = (m) => {
+  if (dead) return;
+  menu = m;
+  body.className = m ? 'm' : document.pointerLockElement === canvas ? 'g p' : 'g';
+  if (m) { release(); setTimeout(() => menu && $('d').focus(), 80); }
+  else document.activeElement?.blur?.();
+};
+
+const panel = $('panel');
+for (const [k, id] of [['bhScale', 'bh'], ['diskTilt', 'tilt'], ['exposure', 'exp'], ['bloom', 'blm'], ['dof', 'dof'], ['wind', 'wnd']]) {
+  const inp = $('s_' + id), val = $('v_' + id);
+  inp.addEventListener('input', () => {
+    S[k] = parseFloat(inp.value);
+    val.textContent = S[k].toFixed(2);
+  });
+}
+
+addEventListener('keydown', (e) => {
+  if (e.code === 'KeyM' && !e.repeat) { sound(); mute(); return; }
+  if (e.code === 'KeyH' && !e.repeat) { hud = !hud; if (!hud) info.textContent = ''; return; }
+  if (menu) return;
+  sound();
+  switch (e.code) {
+    case 'KeyW': kf = 1; break; case 'KeyS': kb = 1; break;
+    case 'KeyA': kl = 1; break; case 'KeyD': kr = 1; break;
+    case 'KeyE': case 'Space': ku = 1; break;
+    case 'KeyQ': case 'KeyC': kd = 1; break;
+    case 'ShiftLeft': case 'ShiftRight': ks = 1; break;
+    default:
+      if (!e.repeat) {
+        if (e.code === 'Escape') {
+          if (panel.classList.contains('open')) panel.classList.remove('open');
+          else ui(true);
+        } else if (e.code === 'KeyF') {
+          freeFly = !freeFly;
+          showCap(freeFly ? 'Free-Fly Mode' : 'Grounded Walk Mode');
+        } else if (e.code === 'KeyP') {
+          panel.classList.toggle('open');
+          if (panel.classList.contains('open') && document.pointerLockElement) document.exitPointerLock?.();
+        } else if (e.code >= 'Digit1' && e.code <= 'Digit6') {
+          applyPose(e.code.charCodeAt(5) - 49);
+        }
+      }
+  }
+});
+addEventListener('keyup', (e) => {
+  switch (e.code) {
+    case 'KeyW': kf = 0; break; case 'KeyS': kb = 0; break;
+    case 'KeyA': kl = 0; break; case 'KeyD': kr = 0; break;
+    case 'KeyE': case 'Space': ku = 0; break;
+    case 'KeyQ': case 'KeyC': kd = 0; break;
+    case 'ShiftLeft': case 'ShiftRight': ks = 0; break;
+  }
+});
+
+canvas.addEventListener('click', () => {
+  if (menu) return;
+  panel.classList.remove('open');
+  capture();
+});
+addEventListener('mousemove', (e) => {
+  if (document.pointerLockElement === canvas || (!menu && (e.buttons & 1))) {
+    mdx += e.movementX;
+    mdy += e.movementY;
+  }
+});
+addEventListener('blur', release);
+addEventListener('resize', resize);
+
+$('d').onclick = () => {
+  sound();
+  ui(false);
+  $('d').textContent = 'Resume';
+  capture();
+};
+$('o').onclick = () => ui(true);
+$('q').querySelectorAll('button').forEach((b, i) => {
+  const tier = 2 - i;
+  if (tier === LV) b.className = 'on';
+  else b.onclick = () => { keep('earthly', tier); location.reload(); };
+});
+document.addEventListener('pointerlockchange', () => {
+  if (!menu && !panel.classList.contains('open')) body.className = document.pointerLockElement === canvas ? 'g p' : 'g';
+});
+
+// ---------------------------------------------------------------- boot & warm-up
+const startPose = (Number(qs.get('pose')) || 1) - 1;
+applyPose(startPose, true);
+resize();
+
+await say('Igniting event horizon…', 0.96, 300);
+keep('earthlyLoad', 1);
+addEventListener('pagehide', () => keep('earthlyLoad', ''));
+
+render();
+await Q.onSubmittedWorkDone();
+setTimeout(keep, 10000, 'earthlyLoad', '');
+
+ui(menu);
+requestAnimationFrame((t) => { F[LAST] = t; requestAnimationFrame(frame); });
+
+})().catch(e=>{console.error(e);document.body.className='l e';document.getElementById('s').textContent=(e.cause?'':'Failed to start: ')+e.message;});</script></body></html>
