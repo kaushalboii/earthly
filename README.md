@@ -22,8 +22,8 @@ Everything is made by code: no images, no 3D models, no sound files. The whole w
 
 - **Colossal Striated Crimson Sun:** Procedural sunset disc with limb darkening and horizontal atmospheric cloud striations behind a mist-veiled volcanic mountain ridge.
 - **205,000 Curved Grass Blades:** Multi-segment tapered blades (`6` rows near, `3` rows far) swaying in sweeping rightward wind gusts, rendered with `4x` MSAA and crimson backlit edge translucency.
-- **Ronin Silhouette:** Smooth lathe Kasa straw hat, wind-fluttering haori cloak, and diagonal katana scabbard & tsuba.
-- **Living Details:** A flock of 44 animated birds circling across the sun disc, a gnarled silhouette pine tree on the ridge, drifting embers, and a sample-free Web Audio soundscape (wind, low drone, and Hirajoshi pentatonic shimmers).
+- **Live Walking Ronin:** Smooth lathe Kasa straw hat, wind-fluttering haori cloak, diagonal katana scabbard & tsuba, and striding hakama legs patrolling calmly across the ridge.
+- **Living Details:** A gnarled horizontal Japanese bonsai pine swaying in the wind, a flock of 44 animated birds circling across the sun disc, drifting embers, and a sample-free Web Audio soundscape (wind, low drone, and Hirajoshi pentatonic shimmers).
 
 ## Controls
 

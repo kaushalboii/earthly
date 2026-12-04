@@ -117,18 +117,18 @@ const ridge2 = (x, z, oct = 4) => {
 // - Mist valley dip around z in [-35, -135]
 // - Asymmetric volcanic mountain ridge in the distance (z ~ -240, peak right-of-center matching reference)
 function terrainY(x, z) {
-  const fgRoll = (fbm2(x * 0.024 + 2.1, z * 0.024 - 1.4, 3) - 0.5) * 2.0;
-  const micro = (vnoise2(x * 0.14, z * 0.14) - 0.5) * 0.22;
-  const roninMound = exp(-pow(hypot(x + 2.2, z + 11.5) / 16.0, 2.0)) * 0.85;
-  const valleyDip = -7.0 * sstep(-22, -65, z) * (1.0 - sstep(-145, -210, z));
+  const fgRoll = (fbm2(x * 0.026 + 2.1, z * 0.026 - 1.4, 3) - 0.5) * 1.6;
+  const micro = (vnoise2(x * 0.14, z * 0.14) - 0.5) * 0.18;
+  const roninMound = exp(-pow(hypot(x + 2.4, z + 11.5) / 15.0, 2.0)) * 0.9;
+  const valleyDip = -7.5 * sstep(-22, -65, z) * (1.0 - sstep(-145, -210, z));
 
-  // Distant asymmetric ridge rising on the left/center and sloping down toward the right (matching ref)
-  const mz = (z + 255.0) / 76.0;
+  // Mountain ridge matching reference: high on the left behind tree & Ronin, sloping steadily down to the right
+  const mz = (z + 245.0) / 74.0;
   const zMask = exp(-mz * mz);
-  const mx = (x + 55.0) / 145.0;
-  const xShape = x < -55.0 ? exp(-pow(mx * 1.2, 2.0)) : exp(-pow(mx * 0.82, 2.0));
-  const mtnDetail = 0.72 + 0.34 * ridge2(x * 0.013 + 4.3, z * 0.013 - 2.1, 4);
-  const mountain = 68.0 * zMask * xShape * mtnDetail;
+  const mx = (x + 115.0) / 195.0;
+  const xShape = x < -115.0 ? exp(-pow(mx * 1.4, 2.0)) : exp(-pow(mx * 0.88, 2.0));
+  const mtnDetail = 0.78 + 0.28 * ridge2(x * 0.012 + 4.3, z * 0.012 - 2.1, 4);
+  const mountain = 94.0 * zMask * xShape * mtnDetail;
 
   const fgMask = 1.0 - sstep(-25, -90, z);
   return (fgRoll + micro) * fgMask + roninMound + valleyDip + mountain;
@@ -229,22 +229,22 @@ class MeshBuilder {
 // WGSL shader sources: Crimson Sun, Mountain Mist, Ronin, Grass, Birds, Post
 // ============================================================================
 
-const W_COMMON = `struct U{vp:mat4x4f,cam:vec4f,camFwd:vec4f,camRight:vec4f,camUp:vec4f,sunDir:vec4f,params:vec4f,};fn h12(p:vec2f)->f32{var q=fract(p*vec2f(123.34,456.21));q+=dot(q,q+45.32);return fract(q.x*q.y);}fn vn2(p:vec2f)->f32{let i=floor(p);let f=fract(p);let u=f*f*(3.0-2.0*f);return mix(mix(h12(i),h12(i+vec2f(1.0,0.0)),u.x),mix(h12(i+vec2f(0.0,1.0)),h12(i+vec2f(1.0,1.0)),u.x),u.y);}fn fbm2(p:vec2f,n:i32)->f32{var s=0.0;var a=0.5;var q=p;var norm=0.0;for(var i=0;i<n;i++){s+=a*vn2(q);norm+=a;q=mat2x2f(1.6,1.2,-1.2,1.6)*q+vec2f(13.7,29.3);a*=0.5;}return s/norm;}fn skyColorAt(rd:vec3f,sunDir:vec3f,sunRad:f32,time:f32)->vec3f{let mu=max(dot(rd,sunDir),0.0);let ang=acos(clamp(dot(rd,sunDir),-1.0,1.0));let skyDark=vec3f(0.24,0.008,0.004);let skyMid=vec3f(0.46,0.016,0.006);let skyBright=vec3f(0.78,0.032,0.009);var col=mix(skyMid,skyDark,smoothstep(0.05,0.55,max(rd.y,0.0)));col=mix(col,skyBright,pow(mu,4.0)*0.65);let skyBands=fbm2(vec2f(rd.x*3.5+time*0.004,rd.y*42.0),3);col*=0.88+0.20*skyBands;let halo=exp(-max(ang-sunRad*0.94,0.0)*14.0);col+=vec3f(0.88,0.05,0.01)*halo*0.52;let edge=1.0-smoothstep(sunRad*0.985,sunRad*1.012,ang);if(edge>0.001){let rNorm=clamp(ang/sunRad,0.0,1.0);let limb=pow(max(1.0-rNorm*rNorm,0.0),0.25);let streak1=fbm2(vec2f(rd.x*4.5+time*0.007,rd.y*130.0+3.1),3);let streak2=fbm2(vec2f(rd.x*11.0-time*0.005,rd.y*290.0+9.4),2);let striation=0.72+0.36*streak1*(0.7+0.4*streak2);let edgeNoise=(streak1-0.5)*0.08*smoothstep(0.78,1.0,rNorm);let crispEdge=1.0-smoothstep(sunRad*(0.97+edgeNoise),sunRad*(1.006+edgeNoise),ang);let sunCore=vec3f(2.25,0.095,0.010);let sunRim=vec3f(1.05,0.022,0.004);let sunCol=mix(sunRim,sunCore,limb)*striation;col=mix(col,sunCol,crispEdge);}return col;}`;
+const W_COMMON = `struct U{vp:mat4x4f,cam:vec4f,camFwd:vec4f,camRight:vec4f,camUp:vec4f,sunDir:vec4f,params:vec4f,ronin:vec4f,};fn h12(p:vec2f)->f32{var q=fract(p*vec2f(123.34,456.21));q+=dot(q,q+45.32);return fract(q.x*q.y);}fn vn2(p:vec2f)->f32{let i=floor(p);let f=fract(p);let u=f*f*(3.0-2.0*f);return mix(mix(h12(i),h12(i+vec2f(1.0,0.0)),u.x),mix(h12(i+vec2f(0.0,1.0)),h12(i+vec2f(1.0,1.0)),u.x),u.y);}fn fbm2(p:vec2f,n:i32)->f32{var s=0.0;var a=0.5;var q=p;var norm=0.0;for(var i=0;i<n;i++){s+=a*vn2(q);norm+=a;q=mat2x2f(1.6,1.2,-1.2,1.6)*q+vec2f(13.7,29.3);a*=0.5;}return s/norm;}fn skyColorAt(rd:vec3f,sunDir:vec3f,sunRad:f32,time:f32)->vec3f{let mu=max(dot(rd,sunDir),0.0);let ang=acos(clamp(dot(rd,sunDir),-1.0,1.0));let skyDark=vec3f(0.16,0.004,0.004);let skyMid=vec3f(0.32,0.007,0.005);let skyBright=vec3f(0.56,0.014,0.007);var col=mix(skyMid,skyDark,smoothstep(0.05,0.55,max(rd.y,0.0)));col=mix(col,skyBright,pow(mu,4.0)*0.65);let skyBands=fbm2(vec2f(rd.x*3.5+time*0.004,rd.y*42.0),3);col*=0.88+0.20*skyBands;let halo=exp(-max(ang-sunRad*0.94,0.0)*14.0);col+=vec3f(0.65,0.018,0.006)*halo*0.45;let edge=1.0-smoothstep(sunRad*0.985,sunRad*1.012,ang);if(edge>0.001){let rNorm=clamp(ang/sunRad,0.0,1.0);let limb=pow(max(1.0-rNorm*rNorm,0.0),0.26);let streak1=fbm2(vec2f(rd.x*4.5+time*0.010,rd.y*140.0+3.1),3);let streak2=fbm2(vec2f(rd.x*11.0-time*0.007,rd.y*310.0+9.4),2);let striation=0.70+0.38*streak1*(0.7+0.4*streak2);let edgeNoise=(streak1-0.5)*0.08*smoothstep(0.78,1.0,rNorm);let crispEdge=1.0-smoothstep(sunRad*(0.97+edgeNoise),sunRad*(1.006+edgeNoise),ang);let sunCore=vec3f(1.85,0.036,0.007);let sunRim=vec3f(0.92,0.009,0.004);let sunCol=mix(sunRim,sunCore,limb)*striation;col=mix(col,sunCol,crispEdge);}return col;}`;
 
 // ---------------------------------------------------------------- Sky Pass (reverse-Z background)
 const W_SKY = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;struct VSOut{@builtin(position)pos:vec4f,@location(0)ndc:vec2f,};@vertex fn vs(@builtin(vertex_index)i:u32)->VSOut{let x=f32(i32(i&1u)*4-1);let y=f32(i32(i>>1u)*4-1);var o:VSOut;o.pos=vec4f(x,y,0.0,1.0);o.ndc=vec2f(x,y);return o;}@fragment fn fs(in:VSOut)->@location(0)vec4f{let rd=normalize(u.camFwd.xyz+u.camRight.xyz*(in.ndc.x*u.camFwd.w*u.camRight.w)+u.camUp.xyz*(in.ndc.y*u.camFwd.w));return vec4f(skyColorAt(rd,normalize(u.sunDir.xyz),u.sunDir.w,u.cam.w),1.0);}`;
 
 // ---------------------------------------------------------------- Terrain, Mountain, Ronin & Pine Tree
-const W_SOLID = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;struct VIn{@location(0)pos:vec3f,@location(1)norm:vec3f,@location(2)data:vec2f,};struct VOut{@builtin(position)clip:vec4f,@location(0)wPos:vec3f,@location(1)norm:vec3f,@location(2)data:vec2f,};@vertex fn vs(v:VIn)->VOut{var p=v.pos;let mat=i32(round(v.data.x));let mask=v.data.y;let wt=u.cam.w*u.params.z;if(mat==2&&mask>0.01){let w1=sin(p.y*4.2+p.z*3.5-wt*3.6);let w2=cos(p.y*8.5-p.x*4.0-wt*5.2)*0.45;p.x+=(0.14+0.11*(w1+w2))*mask;p.z+=(0.04*w1)*mask;}else if(mat==3&&mask>0.01){let sway=sin(p.x*0.6+p.y*0.8-wt*1.9);p.x+=sway*0.14*mask;}var o:VOut;o.clip=u.vp*vec4f(p,1.0);o.wPos=p;o.norm=v.norm;o.data=v.data;return o;}@fragment fn fs(in:VOut)->@location(0)vec4f{let n=normalize(in.norm);let V=normalize(u.cam.xyz-in.wPos);let L=normalize(u.sunDir.xyz);let mat=i32(round(in.data.x));let dist=length(in.wPos-u.cam.xyz);let rd=(in.wPos-u.cam.xyz)/max(dist,0.001);if(mat==0){let mDetail=fbm2(in.wPos.xz*0.08,3);let fgCol=vec3f(0.004,0.006,0.005);let hazeFactor=1.0-exp(-max(dist-16.0,0.0)*0.0065);let mu=max(dot(rd,L),0.0);let valleyTint=mix(vec3f(0.065,0.048,0.036),vec3f(0.22,0.032,0.012),pow(mu,2.4));let mtnShade=mix(fgCol,valleyTint*(0.85+0.25*mDetail),hazeFactor);return vec4f(mtnShade,1.0);}let ndv=abs(dot(n,V));let fres=pow(1.0-ndv,5.2);let back=pow(max(dot(-V,L),0.0),2.5);let rim=vec3f(0.95,0.055,0.012)*fres*(0.20+0.80*back)*select(0.7,0.15,mat==3);let base=vec3f(0.003,0.004,0.004);return vec4f(base+rim,1.0);}`;
+const W_SOLID = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;struct VIn{@location(0)pos:vec3f,@location(1)norm:vec3f,@location(2)data:vec2f,};struct VOut{@builtin(position)clip:vec4f,@location(0)wPos:vec3f,@location(1)norm:vec3f,@location(2)data:vec2f,};@vertex fn vs(v:VIn)->VOut{var p=v.pos;var n=v.norm;let mat=i32(round(v.data.x));let mask=v.data.y;let wt=u.cam.w*u.params.z;if(mat==1||mat==2||mat==4){let gait=u.cam.w*2.5;let bob=abs(sin(gait))*0.055;let sway=sin(gait)*0.04;if(mat==4){let legPhase=select(sin(gait),-sin(gait),mask<0.0);let footMask=clamp(1.0-p.y/0.85,0.0,1.0);p.z+=legPhase*0.24*footMask;p.y+=max(legPhase,0.0)*0.06*footMask;}else if(mat==2&&mask>0.01){let w1=sin(p.y*4.2+p.z*3.5-wt*3.8);let w2=cos(p.y*8.5-p.x*4.0-wt*5.6)*0.45;p.x+=(0.14+0.12*(w1+w2))*mask+sway*(1.0-mask*0.5);p.z+=(0.06*w1-sin(gait)*0.06)*mask;}else{p.x+=sway*smoothstep(0.6,1.7,p.y);if(p.y>1.54){let lookA=sin(u.cam.w*0.55)*0.12;let cl=cos(lookA);let sl=sin(lookA);let rx=p.x*cl+p.z*sl;let rz=-p.x*sl+p.z*cl;p.x=rx;p.z=rz;}}p.y+=bob;let cy=cos(u.ronin.w);let sy=sin(u.ronin.w);let wx=p.x*cy+p.z*sy;let wz=-p.x*sy+p.z*cy;p=vec3f(u.ronin.x+wx,u.ronin.y+p.y,u.ronin.z+wz);n=vec3f(n.x*cy+n.z*sy,n.y,-n.x*sy+n.z*cy);}else if(mat==3&&mask>0.01){let sway=sin(p.x*0.55+p.y*0.75-wt*2.1);p.x+=sway*0.16*mask;}var o:VOut;o.clip=u.vp*vec4f(p,1.0);o.wPos=p;o.norm=n;o.data=v.data;return o;}@fragment fn fs(in:VOut)->@location(0)vec4f{let n=normalize(in.norm);let V=normalize(u.cam.xyz-in.wPos);let L=normalize(u.sunDir.xyz);let mat=i32(round(in.data.x));let dist=length(in.wPos-u.cam.xyz);let rd=(in.wPos-u.cam.xyz)/max(dist,0.001);if(mat==0){let mDetail=fbm2(in.wPos.xz*0.08,3);let fgCol=vec3f(0.0015,0.0025,0.002);let hazeFactor=1.0-exp(-max(dist-16.0,0.0)*0.0065);let mu=max(dot(rd,L),0.0);let valleyTint=mix(vec3f(0.032,0.030,0.022),vec3f(0.14,0.016,0.008),pow(mu,2.2));let mtnShade=mix(fgCol,valleyTint*(0.86+0.24*mDetail),hazeFactor);return vec4f(mtnShade,1.0);}let ndv=abs(dot(n,V));let fres=pow(1.0-ndv,7.0);let back=pow(max(dot(-V,L),0.0),3.0);let rim=vec3f(0.32,0.012,0.005)*fres*back*select(0.55,0.12,mat==3);let base=vec3f(0.001,0.0015,0.0015);return vec4f(base+rim,1.0);}`;
 
 // ---------------------------------------------------------------- Curved Needle-Thin Grass & Pine Needles
-const W_GRASS = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;override ROWS:u32=6u;struct Inst{@location(0)posH:vec4f,@location(1)data:vec4f,};struct VOut{@builtin(position)clip:vec4f,@location(0)wPos:vec3f,@location(1)uv:vec2f,@location(2)info:vec2f,};@vertex fn vs(inst:Inst,@builtin(vertex_index)vid:u32)->VOut{let row=vid>>1u;let side=f32(i32(vid&1u)*2-1);let t=f32(row)/f32(ROWS);let root=inst.posH.xyz;let h=inst.posH.w;let yaw=inst.data.x;let wBase=inst.data.y;let curve=inst.data.z;let seed=inst.data.w;let distCam=length(root-u.cam.xyz);let fade=1.0-smoothstep(u.camUp.w*0.70,u.camUp.w,distCam);let taper=pow(max(1.0-t*0.96,0.02),0.72);let halfW=wBase*taper*fade;let wt=u.cam.w*u.params.z;let g1=sin(root.x*0.18+root.z*0.14-wt*2.4+seed*2.1);let g2=cos(root.x*0.42-root.z*0.35-wt*4.1+seed*6.3)*0.42;let gust=g1+g2;let cY=cos(yaw);let sY=sin(yaw);let right=vec3f(cY,0.0,-sY);let fwd=vec3f(sY,0.0,cY);let windDir=normalize(vec3f(0.92,0.0,0.38));let bend=(0.28+0.24*gust)*h*(t*t);var wPos=root;wPos+=vec3f(0.0,h*t*(1.0-0.18*t*t)*fade,0.0);wPos+=right*(side*halfW);wPos+=fwd*(h*curve*t*t);wPos+=windDir*bend;var o:VOut;o.clip=u.vp*vec4f(wPos,1.0);o.wPos=wPos;o.uv=vec2f(side,t);o.info=vec2f(seed,clamp(0.5+0.5*gust,0.0,1.0));return o;}@fragment fn fs(in:VOut)->@location(0)vec4f{let t=in.uv.y;let seed=in.info.x;let gust=in.info.y;let V=normalize(u.cam.xyz-in.wPos);let L=normalize(u.sunDir.xyz);let back=pow(max(dot(-V,L),0.0),2.4);let baseCol=vec3f(0.004,0.007,0.006);let rimGate=smoothstep(0.48,0.96,t)*(0.20+0.80*gust)*step(0.46,fract(seed*19.7));let crimsonRim=vec3f(0.95,0.028,0.006)*pow(t,2.3)*back*rimGate;let edgeSpec=vec3f(0.45,0.015,0.004)*pow(abs(in.uv.x),3.2)*smoothstep(0.50,0.94,t)*back*0.25;var col=baseCol+crimsonRim+edgeSpec;let dist=length(in.wPos-u.cam.xyz);let fog=(1.0-exp(-max(dist-18.0,0.0)*0.0052))*0.78;col=mix(col,vec3f(0.10,0.022,0.012),fog);return vec4f(col,1.0);}`;
+const W_GRASS = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;override ROWS:u32=6u;struct Inst{@location(0)posH:vec4f,@location(1)data:vec4f,};struct VOut{@builtin(position)clip:vec4f,@location(0)wPos:vec3f,@location(1)uv:vec2f,@location(2)info:vec2f,};@vertex fn vs(inst:Inst,@builtin(vertex_index)vid:u32)->VOut{let row=vid>>1u;let side=f32(i32(vid&1u)*2-1);let t=f32(row)/f32(ROWS);let root=inst.posH.xyz;let h=inst.posH.w;let yaw=inst.data.x;let wBase=inst.data.y;let curve=inst.data.z;let seed=inst.data.w;let distCam=length(root-u.cam.xyz);let fade=1.0-smoothstep(u.camUp.w*0.70,u.camUp.w,distCam);let taper=pow(max(1.0-t*0.96,0.02),0.72);let halfW=wBase*taper*fade;let wt=u.cam.w*u.params.z;let g1=sin(root.x*0.18+root.z*0.14-wt*2.6+seed*2.1);let g2=cos(root.x*0.42-root.z*0.35-wt*4.4+seed*6.3)*0.42;let gust=g1+g2;let cY=cos(yaw);let sY=sin(yaw);let right=vec3f(cY,0.0,-sY);let fwd=vec3f(sY,0.0,cY);let windDir=normalize(vec3f(0.92,0.0,0.38));let isNeedle=select(0.0,1.0,curve<0.0);let bend=select((0.32+0.26*gust)*h*(t*t),(0.08+0.12*gust)*h*t,isNeedle>0.5);let yGrow=select(h*t*(1.0-0.18*t*t),h*t*0.35,isNeedle>0.5);var wPos=root;wPos+=vec3f(0.0,yGrow*fade,0.0);wPos+=right*(side*halfW);wPos+=fwd*(h*abs(curve)*t*t);wPos+=windDir*bend;var o:VOut;o.clip=u.vp*vec4f(wPos,1.0);o.wPos=wPos;o.uv=vec2f(side,t);o.info=vec2f(select(seed,-1.0,isNeedle>0.5),clamp(0.5+0.5*gust,0.0,1.0));return o;}@fragment fn fs(in:VOut)->@location(0)vec4f{let t=in.uv.y;let seed=in.info.x;let gust=in.info.y;if(seed<0.0){return vec4f(0.0015,0.002,0.002,1.0);}let V=normalize(u.cam.xyz-in.wPos);let L=normalize(u.sunDir.xyz);let back=pow(max(dot(-V,L),0.0),2.8);let baseCol=vec3f(0.0018,0.0038,0.0026);let rimGate=smoothstep(0.70,0.99,t)*(0.20+0.80*gust)*step(0.44,fract(seed*19.7));let crimsonRim=vec3f(1.05,0.015,0.005)*pow(t,3.2)*back*rimGate;var col=baseCol+crimsonRim;let dist=length(in.wPos-u.cam.xyz);let fog=(1.0-exp(-max(dist-18.0,0.0)*0.0052))*0.65;col=mix(col,vec3f(0.045,0.010,0.006),fog);return vec4f(col,1.0);}`;
 
 // ---------------------------------------------------------------- Circling Silhouette Birds
 const W_BIRD = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;struct BIn{@location(0)centerR:vec4f,@location(1)info:vec4f,};@vertex fn vs(b:BIn,@builtin(vertex_index)vid:u32)->@builtin(position)vec4f{let ang=b.info.x+u.cam.w*b.info.y;let pos=b.centerR.xyz+vec3f(cos(ang)*b.centerR.w,sin(ang*1.7+b.info.x)*3.5,sin(ang)*b.centerR.w*0.35);let flap=sin(u.cam.w*b.info.w+b.info.x*7.0)*0.48;let sc=b.info.z;var lx=0.0;var ly=0.0;var lz=0.0;if(vid==0u||vid==3u){lx=0.0;ly=0.0;lz=0.35*sc;}else if(vid==1u||vid==4u){lx=0.0;ly=0.0;lz=-0.35*sc;}else if(vid==2u){lx=-1.0*sc;ly=flap*sc;lz=-0.15*sc;}else{lx=1.0*sc;ly=flap*sc;lz=-0.15*sc;}let tang=normalize(vec3f(-sin(ang),0.0,cos(ang)*0.35));let side=normalize(cross(tang,vec3f(0.0,1.0,0.0)));let wPos=pos+side*lx+vec3f(0.0,ly,0.0)+tang*lz;return u.vp*vec4f(wPos,1.0);}@fragment fn fs()->@location(0)vec4f{return vec4f(0.018,0.006,0.005,1.0);}`;
 
 // ---------------------------------------------------------------- Drifting Crimson Embers
-const W_EMBER = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;struct EIn{@location(0)posSz:vec4f,@location(1)info:vec4f,};struct VOut{@builtin(position)clip:vec4f,@location(0)uv:vec2f,@location(1)col:vec3f,};@vertex fn vs(e:EIn,@builtin(vertex_index)vid:u32)->VOut{let sx=f32(i32(vid&1u)*2-1);let sy=f32(i32(vid>>1u)*2-1);let t=u.cam.w*e.info.y*u.params.z+e.info.x;let driftX=fract((e.posSz.x+t*2.2+45.0)/90.0)*90.0-45.0;let pos=vec3f(driftX,e.posSz.y+sin(t*1.4+e.info.x)*0.45,e.posSz.z+cos(t*1.1)*0.6);let wPos=pos+u.camRight.xyz*(sx*e.posSz.w)+u.camUp.xyz*(sy*e.posSz.w);let twk=0.55+0.45*sin(t*3.1+e.info.x*5.0);var o:VOut;o.clip=u.vp*vec4f(wPos,1.0);o.uv=vec2f(sx,sy);o.col=vec3f(2.6,0.45,0.06)*e.info.z*twk;return o;}@fragment fn fs(in:VOut)->@location(0)vec4f{let r2=dot(in.uv,in.uv);if(r2>1.0){discard;}let a=pow(1.0-r2,2.2);return vec4f(in.col*a,a);}`;
+const W_EMBER = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;struct EIn{@location(0)posSz:vec4f,@location(1)info:vec4f,};struct VOut{@builtin(position)clip:vec4f,@location(0)uv:vec2f,@location(1)col:vec3f,};@vertex fn vs(e:EIn,@builtin(vertex_index)vid:u32)->VOut{let sx=f32(i32(vid&1u)*2-1);let sy=f32(i32(vid>>1u)*2-1);let t=u.cam.w*e.info.y*u.params.z+e.info.x;let driftX=fract((e.posSz.x+t*2.2+45.0)/90.0)*90.0-45.0;let pos=vec3f(driftX,e.posSz.y+sin(t*1.4+e.info.x)*0.45,e.posSz.z+cos(t*1.1)*0.6);let wPos=pos+u.camRight.xyz*(sx*e.posSz.w)+u.camUp.xyz*(sy*e.posSz.w);let twk=0.55+0.45*sin(t*3.1+e.info.x*5.0);var o:VOut;o.clip=u.vp*vec4f(wPos,1.0);o.uv=vec2f(sx,sy);o.col=vec3f(0.85,0.04,0.008)*e.info.z*twk;return o;}@fragment fn fs(in:VOut)->@location(0)vec4f{let r2=dot(in.uv,in.uv);if(r2>1.0){discard;}let a=pow(1.0-r2,2.2);return vec4f(in.col*a,a);}`;
 
 // ---------------------------------------------------------------- HDR Post: Karis Bloom + AgX + Dither
 const W_POST = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;@group(0)@binding(1)var tSrc:texture_2d<f32>;@group(0)@binding(2)var tAux:texture_2d<f32>;@group(0)@binding(3)var sLin:sampler;struct VSOut{@builtin(position)pos:vec4f,@location(0)uv:vec2f,};@vertex fn vs(@builtin(vertex_index)i:u32)->VSOut{let x=f32(i32(i&1u)*4-1);let y=f32(i32(i>>1u)*4-1);var o:VSOut;o.pos=vec4f(x,y,0.0,1.0);o.uv=vec2f(x*0.5+0.5,0.5-y*0.5);return o;}fn karis(c:vec3f)->f32{return 1.0/(1.0+dot(c,vec3f(0.2126,0.7152,0.0722)));}@fragment fn fsDown0(in:VSOut)->@location(0)vec4f{let t=1.0/vec2f(textureDimensions(tSrc));let a=max(textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,-t.y),0.0).rgb,vec3f(0.0));let b=max(textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,-t.y),0.0).rgb,vec3f(0.0));let c=max(textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,t.y),0.0).rgb,vec3f(0.0));let d=max(textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,t.y),0.0).rgb,vec3f(0.0));let wa=karis(a);let wb=karis(b);let wc=karis(c);let wd=karis(d);var col=(a*wa+b*wb+c*wc+d*wd)/(wa+wb+wc+wd);let lum=dot(col,vec3f(0.2126,0.7152,0.0722));col*=smoothstep(1.65,3.35,lum);return vec4f(col,1.0);}@fragment fn fsDown(in:VSOut)->@location(0)vec4f{let t=1.0/vec2f(textureDimensions(tSrc));var col=textureSampleLevel(tSrc,sLin,in.uv,0.0).rgb*0.25;col+=textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,-t.y),0.0).rgb*0.1875;col+=textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,-t.y),0.0).rgb*0.1875;col+=textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,t.y),0.0).rgb*0.1875;col+=textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,t.y),0.0).rgb*0.1875;return vec4f(col,1.0);}@fragment fn fsUp(in:VSOut)->@location(0)vec4f{let t=1.0/vec2f(textureDimensions(tSrc));var col=textureSampleLevel(tSrc,sLin,in.uv,0.0).rgb*0.25;col+=(textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,0.0),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,0.0),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(0.0,-t.y),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(0.0,t.y),0.0).rgb)*0.125;col+=(textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,-t.y),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,-t.y),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,t.y),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,t.y),0.0).rgb)*0.0625;return vec4f(col,1.0);}fn crimsonFilmic(x:vec3f)->vec3f{let a=x*1.15;let mapped=(a*(2.51*a+0.03))/(a*(2.43*a+0.59)+0.14);return pow(clamp(mapped,vec3f(0.0),vec3f(1.0)),vec3f(1.0/2.2));}@fragment fn fsPost(in:VSOut)->@location(0)vec4f{let hdr=max(textureSampleLevel(tSrc,sLin,in.uv,0.0).rgb,vec3f(0.0));let bloom=textureSampleLevel(tAux,sLin,in.uv,0.0).rgb;var col=(hdr+bloom*u.params.y)*u.params.x;let dC=in.uv-0.5;col*=1.0-dot(dC,dC)*0.42;col=crimsonFilmic(col);let n1=h12(in.pos.xy+fract(u.cam.w)*137.0)-0.5;let n2=h12(in.pos.xy+31.7+fract(u.cam.w)*97.0)-0.5;col+=(n1+n2)*(1.0/255.0);return vec4f(clamp(col,vec3f(0.0),vec3f(1.0)),1.0);}`;
@@ -255,7 +255,7 @@ const W_POST = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;@group(0)@binding
 const CELLS = 16;
 const GX0 = -72, GX1 = 72, GZ0 = -48, GZ1 = 38;
 const CWX = (GX1 - GX0) / CELLS, CWZ = (GZ1 - GZ0) / CELLS;
-const RONIN_POS = [-2.2, -11.5];
+const RONIN_POS = [-2.4, -11.5];
 
 function buildTerrainMesh() {
   const NX = 220, NZ = 220;
@@ -288,90 +288,83 @@ function buildTerrainMesh() {
   return { vb, ib, ni: ib.length };
 }
 
+// Builds the Ronin in local space (0, 0, 0) so the GPU animates his walk smoothly
+function buildRonin() {
+  const m = new MeshBuilder();
+
+  // Conical Kasa straw hat (crisp sharp silhouette angled into wind)
+  m.lathe(0, 0, 0, [
+    [0.001, 1.94, 0],
+    [0.05, 1.92, 0],
+    [0.24, 1.80, 0],
+    [0.48, 1.66, 0],
+    [0.50, 1.64, 0],
+    [0.46, 1.635, 0],
+    [0.14, 1.73, 0],
+    [0.001, 1.74, 0],
+  ], 48, 1, -0.22, 0.14, 1.0, 1.0);
+
+  // Head & neck collar tucked under hat
+  m.lathe(0, 0, 0, [
+    [0.001, 1.74, 0],
+    [0.095, 1.64, 0],
+    [0.080, 1.54, 0],
+    [0.130, 1.48, 0],
+    [0.001, 1.46, 0],
+  ], 24, 1);
+
+  // Striding hakama legs (mat = 4, mask = -1 left / +1 right)
+  m.limb(-0.11, 0.86, 0.0, -0.13, 0.02, 0.0, 0.115, 0.085, 12, 4, -1.0);
+  m.limb( 0.11, 0.86, 0.0,  0.13, 0.02, 0.0, 0.115, 0.085, 12, 4,  1.0);
+
+  // Lean flowing Haori cloak (clothMask 0 -> 1 from shoulder to waist/hem)
+  m.lathe(0, 0, 0, [
+    [0.09, 1.50, 0.0],
+    [0.21, 1.44, 0.05],
+    [0.24, 1.28, 0.16],
+    [0.25, 1.04, 0.36],
+    [0.28, 0.78, 0.64],
+    [0.32, 0.54, 0.86],
+    [0.35, 0.34, 1.00],
+    [0.001, 0.30, 0.6],
+  ], 36, 2, 0.04, 0.04, 1.05, 0.72);
+
+  // Long katana scabbard & hilt slicing cleanly across both sides (~40 deg)
+  m.limb(-0.92, 1.56, 0.05, 0.68, 0.68, -0.10, 0.019, 0.025, 12, 1, 0);
+  m.limb(-0.56, 1.36, 0.01, -0.52, 1.34, 0.00, 0.060, 0.060, 16, 1, 0);
+
+  return m.build();
+}
+
 function buildProps() {
   const m = new MeshBuilder();
 
-  // ---- 1. Ronin / Samurai Silhouette (Kasa hat, flowing haori cloak, katana)
+  // ---- Gnarled Japanese Bonsai / Pine Tree (twisted S-trunk + horizontal layered boughs)
   {
-    const rx = RONIN_POS[0], rz = RONIN_POS[1];
-    const ry = terrainY(rx, rz) - 0.08;
-    const yaw = -0.10; // facing toward the crimson sun
-    const cY = cos(yaw), sY = sin(yaw);
-    const pt = (lx, ly, lz) => [rx + lx * cY + lz * sY, ry + ly, rz - lx * sY + lz * cY];
-
-    // Conical Kasa straw hat (smooth 48-seg lathe with slight forward tilt)
-    const hp = pt(0, 0, 0);
-    m.lathe(hp[0], hp[1], hp[2], [
-      [0.001, 1.92, 0],
-      [0.05, 1.90, 0],
-      [0.24, 1.79, 0],
-      [0.49, 1.66, 0],
-      [0.51, 1.64, 0],
-      [0.47, 1.635, 0],
-      [0.16, 1.72, 0],
-      [0.001, 1.73, 0],
-    ], 48, 1, -0.15, 0.04, 1.0, 1.0);
-
-    // Head & neck collar
-    m.lathe(hp[0], hp[1], hp[2], [
-      [0.001, 1.75, 0],
-      [0.105, 1.65, 0],
-      [0.085, 1.54, 0],
-      [0.145, 1.48, 0],
-      [0.001, 1.46, 0],
-    ], 24, 1);
-
-    // Flowing Haori cloak & hakama silhouette (sleeker, tall samurai proportions)
-    m.lathe(hp[0], hp[1], hp[2], [
-      [0.10, 1.50, 0.0],
-      [0.24, 1.44, 0.05],
-      [0.28, 1.28, 0.16],
-      [0.29, 1.05, 0.35],
-      [0.32, 0.78, 0.62],
-      [0.36, 0.52, 0.85],
-      [0.40, 0.22, 1.00],
-      [0.001, 0.18, 0.6],
-    ], 36, 2, 0, 0, 1.12, 0.74);
-
-    // Trailing wind-swept shoulder cape fold on right side
-    const cp = pt(0.18, 0, 0.06);
-    m.lathe(cp[0], cp[1], cp[2], [
-      [0.05, 1.44, 0.08],
-      [0.11, 1.22, 0.35],
-      [0.16, 0.94, 0.72],
-      [0.19, 0.62, 1.0],
-      [0.01, 0.55, 0.9],
-    ], 20, 2, 0.06, -0.20, 1.0, 0.50);
-
-    // Katana scabbard (Saya) & hilt (Tsuka) protruding cleanly on both sides
-    const k0 = pt(-0.88, 0.72, 0.12);
-    const k1 = pt( 0.72, 1.56, -0.14);
-    m.limb(k0[0], k0[1], k0[2], k1[0], k1[1], k1[2], 0.018, 0.025, 12, 1, 0);
-    const tg0 = pt(0.42, 1.37, -0.09), tg1 = pt(0.46, 1.40, -0.10);
-    m.limb(tg0[0], tg0[1], tg0[2], tg1[0], tg1[1], tg1[2], 0.062, 0.062, 16, 1, 0);
-  }
-
-  // ---- 2. Gnarled Pine Tree framing the upper-left ridge (matching reference)
-  {
-    rseed(77);
-    const tx = -12.5, tz = -21.0;
-    const ty = terrainY(tx, tz) - 0.3;
-    const branch = (ax, ay, az, dx, dy, dz, len, r, depth) => {
-      const bx = ax + dx * len, by = ay + dy * len, bz = az + dz * len;
-      const mask = clamp((3 - depth) * 0.33, 0, 1);
-      m.limb(ax, ay, az, bx, by, bz, r, r * 0.66, max(6, depth * 3), 3, mask);
-      if (depth <= 0) return;
-      const nSub = depth === 3 ? 3 : 2;
-      for (let i = 0; i < nSub; i++) {
-        const sp = 0.45 + (3 - depth) * 0.15;
-        let nx = dx + rr(-sp, sp) + 0.16; // windswept rightward lean
-        let ny = dy + rr(-0.25, 0.35);
-        let nz = dz + rr(-sp, sp);
-        const l = hypot(nx, ny, nz) || 1;
-        branch(bx, by, bz, nx / l, ny / l, nz / l, len * rr(0.62, 0.78), r * 0.64, depth - 1);
+    const tx = -9.6, tz = -15.5;
+    const ty = terrainY(tx, tz) - 0.35;
+    const trunkPts = [
+      [tx, ty, tz, 0.28],
+      [tx - 0.5, ty + 1.1, tz - 0.1, 0.23],
+      [tx - 0.2, ty + 2.2, tz + 0.1, 0.19],
+      [tx + 0.7, ty + 3.1, tz - 0.2, 0.15],
+      [tx + 1.8, ty + 3.6, tz - 0.1, 0.11],
+      [tx + 3.1, ty + 3.85, tz, 0.06],
+    ];
+    for (let i = 0; i < trunkPts.length - 1; i++) {
+      const a = trunkPts[i], b = trunkPts[i + 1];
+      m.limb(a[0], a[1], a[2], b[0], b[1], b[2], a[3], b[3], 12, 3, i / 5);
+    }
+    const boughs = [
+      [[tx - 0.2, ty + 2.2, tz + 0.1, 0.11], [tx - 1.5, ty + 2.6, tz + 0.2, 0.07], [tx - 2.6, ty + 2.75, tz + 0.1, 0.03]],
+      [[tx + 0.7, ty + 3.1, tz - 0.2, 0.10], [tx + 2.1, ty + 2.95, tz + 0.2, 0.06], [tx + 3.4, ty + 3.05, tz + 0.3, 0.025]],
+      [[tx + 0.2, ty + 2.8, tz - 0.1, 0.09], [tx - 0.9, ty + 3.45, tz - 0.2, 0.055], [tx - 2.1, ty + 3.65, tz - 0.2, 0.022]],
+    ];
+    for (const bg of boughs) {
+      for (let i = 0; i < bg.length - 1; i++) {
+        m.limb(bg[i][0], bg[i][1], bg[i][2], bg[i + 1][0], bg[i + 1][1], bg[i + 1][2], bg[i][3], bg[i + 1][3], 8, 3, 0.4 + i * 0.3);
       }
-    };
-    branch(tx, ty, tz, 0.18, 0.96, -0.08, 3.6, 0.36, 3);
+    }
   }
 
   return m.build();
@@ -414,31 +407,30 @@ function makeWorld() {
     pushBlade(x, z, h, w, rr(-0.9, 0.9), rr(0.18, 0.46), rnd());
   }
 
-  // 3. Pine needle tufts clinging to the left gnarled tree branches
+  // 3. Horizontal Bonsai Pine Foliage Pads (dense dark silhouette needle sprays)
   rseed(77);
-  const addNeedles = (ax, ay, az, dx, dy, dz, len, depth) => {
-    const bx = ax + dx * len, by = ay + dy * len, bz = az + dz * len;
-    if (depth <= 1) {
-      const nNeedles = round(240 * GRASS_MUL);
-      for (let i = 0; i < nNeedles; i++) {
-        const px = mix(ax, bx, rnd()) + rr(-1.1, 1.1);
-        const py = mix(ay, by, rnd()) + rr(-0.6, 0.7);
-        const pz = mix(az, bz, rnd()) + rr(-1.1, 1.1);
+  {
+    const tx = -9.6, tz = -15.5, ty = terrainY(tx, tz) - 0.35;
+    const pads = [
+      [tx + 2.8, ty + 3.9, tz, 1.7, 0.45, 750],
+      [tx - 2.3, ty + 2.8, tz + 0.1, 1.35, 0.38, 550],
+      [tx + 3.1, ty + 3.1, tz + 0.3, 1.45, 0.40, 600],
+      [tx - 1.9, ty + 3.7, tz - 0.2, 1.30, 0.36, 520],
+    ];
+    for (const [cx, cy, cz, radX, radY, cnt] of pads) {
+      const n = round(cnt * GRASS_MUL);
+      for (let i = 0; i < n; i++) {
+        const r = sqrt(rnd()) * radX, a = rnd() * TAU;
+        const px = cx + cos(a) * r;
+        const pz = cz + sin(a) * r * 0.65;
+        const py = cy + rr(-radY, radY) * (1 - 0.5 * (r / radX));
         if (px >= GX0 && px <= GX1 && pz >= GZ0 && pz <= GZ1) {
-          cells[cellOf(px, pz)].push(px, py, pz, rr(0.32, 0.68), rr(0, TAU), rr(0.006, 0.010), rr(0.3, 0.7), 0.01);
+          // Negative curve marks horizontal pine needle spray in W_GRASS
+          cells[cellOf(px, pz)].push(px, py, pz, rr(0.45, 0.95), rr(0, TAU), rr(0.008, 0.015), -rr(0.2, 0.6), 0.01);
         }
       }
     }
-    if (depth <= 0) return;
-    const nSub = depth === 3 ? 3 : 2;
-    for (let i = 0; i < nSub; i++) {
-      const sp = 0.45 + (3 - depth) * 0.15;
-      let nx = dx + rr(-sp, sp) + 0.16, ny = dy + rr(-0.25, 0.35), nz = dz + rr(-sp, sp);
-      const l = hypot(nx, ny, nz) || 1;
-      addNeedles(bx, by, bz, nx / l, ny / l, nz / l, len * rr(0.62, 0.78), depth - 1);
-    }
-  };
-  addNeedles(-12.5, terrainY(-12.5, -21.0) - 0.3, -21.0, 0.18, 0.96, -0.08, 3.6, 3);
+  }
 
   let totalFloats = 0;
   for (const c of cells) totalFloats += c.length;
@@ -477,15 +469,15 @@ function makeWorld() {
     birds[o + 7] = rr(5.5, 9.5);  // wing flap freq
   }
 
-  // 5. Drifting crimson embers
-  const nEmbers = round(1800 * GRASS_MUL);
+  // 5. Sparse tiny drifting crimson embers (no big yellow blobs)
+  const nEmbers = round(450 * GRASS_MUL);
   const embers = new Float32Array(nEmbers * 8);
   for (let i = 0; i < nEmbers; i++) {
     const x = rr(-45, 45), z = rr(-35, 16);
-    const y = terrainY(x, z) + rr(0.25, 4.8);
+    const y = terrainY(x, z) + rr(0.25, 4.2);
     const o = i * 8;
-    embers[o] = x; embers[o + 1] = y; embers[o + 2] = z; embers[o + 3] = rr(0.016, 0.042);
-    embers[o + 4] = rr(0, TAU); embers[o + 5] = rr(0.6, 1.5); embers[o + 6] = rr(0.5, 1.4); embers[o + 7] = 0;
+    embers[o] = x; embers[o + 1] = y; embers[o + 2] = z; embers[o + 3] = rr(0.008, 0.018);
+    embers[o + 4] = rr(0, TAU); embers[o + 5] = rr(0.7, 1.5); embers[o + 6] = rr(0.4, 0.9); embers[o + 7] = 0;
   }
 
   return { grass, start, count, lo, hi, birds, nBirds, embers, nEmbers };
@@ -647,7 +639,7 @@ const tex = (w, h, format, usage, samples = 1) =>
 
 // ---------------------------------------------------------------- static layouts & pipelines
 const sLin = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
-const U_FLOATS = 40; // 160 bytes
+const U_FLOATS = 44; // 176 bytes
 const UB = new Float32Array(U_FLOATS);
 const ubo = device.createBuffer({ size: U_FLOATS * 4, usage: BU.UNIFORM | BU.COPY_DST });
 
@@ -761,8 +753,10 @@ const pPost = postPipe('fsPost', FMT);
 await say('Sculpting mountain & Ronin…', 0.48, 450);
 const terr = buildTerrainMesh();
 const props = buildProps();
+const ronin = buildRonin();
 const vbTerr = buf(terr.vb, BU.VERTEX), ibTerr = buf(terr.ib, BU.INDEX);
 const vbProps = buf(props.vb, BU.VERTEX), ibProps = buf(props.ib, BU.INDEX);
+const vbRonin = buf(ronin.vb, BU.VERTEX), ibRonin = buf(ronin.ib, BU.INDEX);
 
 await say('Growing wind-swept grass…', 0.78, 650);
 const world = makeWorld();
@@ -771,12 +765,12 @@ const ibBirds = buf(world.birds, BU.VERTEX);
 const ibEmbers = buf(world.embers, BU.VERTEX);
 
 // ---------------------------------------------------------------- sun & viewpoints
-const SUN = (() => { const v = [-0.02, 0.195, -0.980]; const l = hypot(...v); return v.map((c) => c / l); })();
+const SUN = (() => { const v = [0.06, 0.165, -0.984]; const l = hypot(...v); return v.map((c) => c / l); })();
 const SUN_RAD = 0.285;
 
 const POSES = [
-  // 1. Exact reference composition: low in tall grass behind Ronin looking at giant crimson sun & mountain
-  [0.2, terrainY(0.2, -3.5) + 1.15, -3.5, -0.4, terrainY(-0.4, -35) + 5.2, -35.0],
+  // 1. Exact reference composition: low in tall dark grass behind Ronin, bonsai left, giant crimson sun & sloped ridge
+  [0.2, terrainY(0.2, -3.8) + 1.02, -3.8, -0.6, terrainY(-0.6, -35) + 4.8, -35.0],
   // 2. Closer side-profile of Ronin hat & katana against sun limb
   [-4.2, terrainY(-4.2, -9.8) + 1.35, -9.8, 1.6, terrainY(1.6, -24) + 3.2, -24.0],
   // 3. Under the gnarled pine tree looking across the ridge
@@ -939,7 +933,18 @@ function render() {
   UB[24] = rx; UB[25] = ry;    UB[26] = rz; UB[27] = aspect;
   UB[28] = ux; UB[29] = uy;    UB[30] = uz; UB[31] = drawDist;
   UB[32] = SUN[0]; UB[33] = SUN[1]; UB[34] = SUN[2]; UB[35] = SUN_RAD;
-  UB[36] = 1.05; UB[37] = 0.16; UB[38] = 1.0; UB[39] = 0;
+  UB[36] = 1.02; UB[37] = 0.12; UB[38] = 1.0; UB[39] = 0;
+
+  // Live walking Ronin patrolling calmly along a scenic elliptical path across the ridge
+  const walkT = F[TIME] * 0.14;
+  const rxR = RONIN_POS[0] + sin(walkT) * 4.8;
+  const rzR = RONIN_POS[1] + (cos(walkT) - 1.0) * 2.2;
+  const dxR = cos(walkT) * 4.8;
+  const dzR = -sin(walkT) * 2.2;
+  UB[40] = rxR;
+  UB[41] = terrainY(rxR, rzR) - 0.08;
+  UB[42] = rzR;
+  UB[43] = atan2(-dxR, -dzR);
 
   Q.writeBuffer(ubo, 0, UB);
   extractPlanes(UB);
@@ -963,6 +968,8 @@ function render() {
   rp.setPipeline(pProps);
   rp.setVertexBuffer(0, vbProps); rp.setIndexBuffer(ibProps, 'uint32');
   rp.drawIndexed(props.ni);
+  rp.setVertexBuffer(0, vbRonin); rp.setIndexBuffer(ibRonin, 'uint32');
+  rp.drawIndexed(ronin.ni);
 
   // Cell-culled grass & pine needles
   rp.setVertexBuffer(0, ibGrass);

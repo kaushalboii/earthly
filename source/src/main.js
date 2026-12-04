@@ -58,7 +58,7 @@ const tex = (w, h, format, usage, samples = 1) =>
 
 // ---------------------------------------------------------------- static layouts & pipelines
 const sLin = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
-const U_FLOATS = 40; // 160 bytes
+const U_FLOATS = 44; // 176 bytes
 const UB = new Float32Array(U_FLOATS);
 const ubo = device.createBuffer({ size: U_FLOATS * 4, usage: BU.UNIFORM | BU.COPY_DST });
 
@@ -172,8 +172,10 @@ const pPost = postPipe('fsPost', FMT);
 await say('Sculpting mountain & Ronin…', 0.48, 450);
 const terr = buildTerrainMesh();
 const props = buildProps();
+const ronin = buildRonin();
 const vbTerr = buf(terr.vb, BU.VERTEX), ibTerr = buf(terr.ib, BU.INDEX);
 const vbProps = buf(props.vb, BU.VERTEX), ibProps = buf(props.ib, BU.INDEX);
+const vbRonin = buf(ronin.vb, BU.VERTEX), ibRonin = buf(ronin.ib, BU.INDEX);
 
 await say('Growing wind-swept grass…', 0.78, 650);
 const world = makeWorld();
@@ -182,12 +184,12 @@ const ibBirds = buf(world.birds, BU.VERTEX);
 const ibEmbers = buf(world.embers, BU.VERTEX);
 
 // ---------------------------------------------------------------- sun & viewpoints
-const SUN = (() => { const v = [-0.02, 0.195, -0.980]; const l = hypot(...v); return v.map((c) => c / l); })();
+const SUN = (() => { const v = [0.06, 0.165, -0.984]; const l = hypot(...v); return v.map((c) => c / l); })();
 const SUN_RAD = 0.285;
 
 const POSES = [
-  // 1. Exact reference composition: low in tall grass behind Ronin looking at giant crimson sun & mountain
-  [0.2, terrainY(0.2, -3.5) + 1.15, -3.5, -0.4, terrainY(-0.4, -35) + 5.2, -35.0],
+  // 1. Exact reference composition: low in tall dark grass behind Ronin, bonsai left, giant crimson sun & sloped ridge
+  [0.2, terrainY(0.2, -3.8) + 1.02, -3.8, -0.6, terrainY(-0.6, -35) + 4.8, -35.0],
   // 2. Closer side-profile of Ronin hat & katana against sun limb
   [-4.2, terrainY(-4.2, -9.8) + 1.35, -9.8, 1.6, terrainY(1.6, -24) + 3.2, -24.0],
   // 3. Under the gnarled pine tree looking across the ridge
@@ -350,7 +352,18 @@ function render() {
   UB[24] = rx; UB[25] = ry;    UB[26] = rz; UB[27] = aspect;
   UB[28] = ux; UB[29] = uy;    UB[30] = uz; UB[31] = drawDist;
   UB[32] = SUN[0]; UB[33] = SUN[1]; UB[34] = SUN[2]; UB[35] = SUN_RAD;
-  UB[36] = 1.05; UB[37] = 0.16; UB[38] = 1.0; UB[39] = 0;
+  UB[36] = 1.02; UB[37] = 0.12; UB[38] = 1.0; UB[39] = 0;
+
+  // Live walking Ronin patrolling calmly along a scenic elliptical path across the ridge
+  const walkT = F[TIME] * 0.14;
+  const rxR = RONIN_POS[0] + sin(walkT) * 4.8;
+  const rzR = RONIN_POS[1] + (cos(walkT) - 1.0) * 2.2;
+  const dxR = cos(walkT) * 4.8;
+  const dzR = -sin(walkT) * 2.2;
+  UB[40] = rxR;
+  UB[41] = terrainY(rxR, rzR) - 0.08;
+  UB[42] = rzR;
+  UB[43] = atan2(-dxR, -dzR);
 
   Q.writeBuffer(ubo, 0, UB);
   extractPlanes(UB);
@@ -374,6 +387,8 @@ function render() {
   rp.setPipeline(pProps);
   rp.setVertexBuffer(0, vbProps); rp.setIndexBuffer(ibProps, 'uint32');
   rp.drawIndexed(props.ni);
+  rp.setVertexBuffer(0, vbRonin); rp.setIndexBuffer(ibRonin, 'uint32');
+  rp.drawIndexed(ronin.ni);
 
   // Cell-culled grass & pine needles
   rp.setVertexBuffer(0, ibGrass);

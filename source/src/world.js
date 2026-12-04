@@ -4,7 +4,7 @@
 const CELLS = 16;
 const GX0 = -72, GX1 = 72, GZ0 = -48, GZ1 = 38;
 const CWX = (GX1 - GX0) / CELLS, CWZ = (GZ1 - GZ0) / CELLS;
-const RONIN_POS = [-2.2, -11.5];
+const RONIN_POS = [-2.4, -11.5];
 
 function buildTerrainMesh() {
   const NX = 220, NZ = 220;
@@ -37,90 +37,83 @@ function buildTerrainMesh() {
   return { vb, ib, ni: ib.length };
 }
 
+// Builds the Ronin in local space (0, 0, 0) so the GPU animates his walk smoothly
+function buildRonin() {
+  const m = new MeshBuilder();
+
+  // Conical Kasa straw hat (crisp sharp silhouette angled into wind)
+  m.lathe(0, 0, 0, [
+    [0.001, 1.94, 0],
+    [0.05, 1.92, 0],
+    [0.24, 1.80, 0],
+    [0.48, 1.66, 0],
+    [0.50, 1.64, 0],
+    [0.46, 1.635, 0],
+    [0.14, 1.73, 0],
+    [0.001, 1.74, 0],
+  ], 48, 1, -0.22, 0.14, 1.0, 1.0);
+
+  // Head & neck collar tucked under hat
+  m.lathe(0, 0, 0, [
+    [0.001, 1.74, 0],
+    [0.095, 1.64, 0],
+    [0.080, 1.54, 0],
+    [0.130, 1.48, 0],
+    [0.001, 1.46, 0],
+  ], 24, 1);
+
+  // Striding hakama legs (mat = 4, mask = -1 left / +1 right)
+  m.limb(-0.11, 0.86, 0.0, -0.13, 0.02, 0.0, 0.115, 0.085, 12, 4, -1.0);
+  m.limb( 0.11, 0.86, 0.0,  0.13, 0.02, 0.0, 0.115, 0.085, 12, 4,  1.0);
+
+  // Lean flowing Haori cloak (clothMask 0 -> 1 from shoulder to waist/hem)
+  m.lathe(0, 0, 0, [
+    [0.09, 1.50, 0.0],
+    [0.21, 1.44, 0.05],
+    [0.24, 1.28, 0.16],
+    [0.25, 1.04, 0.36],
+    [0.28, 0.78, 0.64],
+    [0.32, 0.54, 0.86],
+    [0.35, 0.34, 1.00],
+    [0.001, 0.30, 0.6],
+  ], 36, 2, 0.04, 0.04, 1.05, 0.72);
+
+  // Long katana scabbard & hilt slicing cleanly across both sides (~40 deg)
+  m.limb(-0.92, 1.56, 0.05, 0.68, 0.68, -0.10, 0.019, 0.025, 12, 1, 0);
+  m.limb(-0.56, 1.36, 0.01, -0.52, 1.34, 0.00, 0.060, 0.060, 16, 1, 0);
+
+  return m.build();
+}
+
 function buildProps() {
   const m = new MeshBuilder();
 
-  // ---- 1. Ronin / Samurai Silhouette (Kasa hat, flowing haori cloak, katana)
+  // ---- Gnarled Japanese Bonsai / Pine Tree (twisted S-trunk + horizontal layered boughs)
   {
-    const rx = RONIN_POS[0], rz = RONIN_POS[1];
-    const ry = terrainY(rx, rz) - 0.08;
-    const yaw = -0.10; // facing toward the crimson sun
-    const cY = cos(yaw), sY = sin(yaw);
-    const pt = (lx, ly, lz) => [rx + lx * cY + lz * sY, ry + ly, rz - lx * sY + lz * cY];
-
-    // Conical Kasa straw hat (smooth 48-seg lathe with slight forward tilt)
-    const hp = pt(0, 0, 0);
-    m.lathe(hp[0], hp[1], hp[2], [
-      [0.001, 1.92, 0],
-      [0.05, 1.90, 0],
-      [0.24, 1.79, 0],
-      [0.49, 1.66, 0],
-      [0.51, 1.64, 0],
-      [0.47, 1.635, 0],
-      [0.16, 1.72, 0],
-      [0.001, 1.73, 0],
-    ], 48, 1, -0.15, 0.04, 1.0, 1.0);
-
-    // Head & neck collar
-    m.lathe(hp[0], hp[1], hp[2], [
-      [0.001, 1.75, 0],
-      [0.105, 1.65, 0],
-      [0.085, 1.54, 0],
-      [0.145, 1.48, 0],
-      [0.001, 1.46, 0],
-    ], 24, 1);
-
-    // Flowing Haori cloak & hakama silhouette (sleeker, tall samurai proportions)
-    m.lathe(hp[0], hp[1], hp[2], [
-      [0.10, 1.50, 0.0],
-      [0.24, 1.44, 0.05],
-      [0.28, 1.28, 0.16],
-      [0.29, 1.05, 0.35],
-      [0.32, 0.78, 0.62],
-      [0.36, 0.52, 0.85],
-      [0.40, 0.22, 1.00],
-      [0.001, 0.18, 0.6],
-    ], 36, 2, 0, 0, 1.12, 0.74);
-
-    // Trailing wind-swept shoulder cape fold on right side
-    const cp = pt(0.18, 0, 0.06);
-    m.lathe(cp[0], cp[1], cp[2], [
-      [0.05, 1.44, 0.08],
-      [0.11, 1.22, 0.35],
-      [0.16, 0.94, 0.72],
-      [0.19, 0.62, 1.0],
-      [0.01, 0.55, 0.9],
-    ], 20, 2, 0.06, -0.20, 1.0, 0.50);
-
-    // Katana scabbard (Saya) & hilt (Tsuka) protruding cleanly on both sides
-    const k0 = pt(-0.88, 0.72, 0.12);
-    const k1 = pt( 0.72, 1.56, -0.14);
-    m.limb(k0[0], k0[1], k0[2], k1[0], k1[1], k1[2], 0.018, 0.025, 12, 1, 0);
-    const tg0 = pt(0.42, 1.37, -0.09), tg1 = pt(0.46, 1.40, -0.10);
-    m.limb(tg0[0], tg0[1], tg0[2], tg1[0], tg1[1], tg1[2], 0.062, 0.062, 16, 1, 0);
-  }
-
-  // ---- 2. Gnarled Pine Tree framing the upper-left ridge (matching reference)
-  {
-    rseed(77);
-    const tx = -12.5, tz = -21.0;
-    const ty = terrainY(tx, tz) - 0.3;
-    const branch = (ax, ay, az, dx, dy, dz, len, r, depth) => {
-      const bx = ax + dx * len, by = ay + dy * len, bz = az + dz * len;
-      const mask = clamp((3 - depth) * 0.33, 0, 1);
-      m.limb(ax, ay, az, bx, by, bz, r, r * 0.66, max(6, depth * 3), 3, mask);
-      if (depth <= 0) return;
-      const nSub = depth === 3 ? 3 : 2;
-      for (let i = 0; i < nSub; i++) {
-        const sp = 0.45 + (3 - depth) * 0.15;
-        let nx = dx + rr(-sp, sp) + 0.16; // windswept rightward lean
-        let ny = dy + rr(-0.25, 0.35);
-        let nz = dz + rr(-sp, sp);
-        const l = hypot(nx, ny, nz) || 1;
-        branch(bx, by, bz, nx / l, ny / l, nz / l, len * rr(0.62, 0.78), r * 0.64, depth - 1);
+    const tx = -9.6, tz = -15.5;
+    const ty = terrainY(tx, tz) - 0.35;
+    const trunkPts = [
+      [tx, ty, tz, 0.28],
+      [tx - 0.5, ty + 1.1, tz - 0.1, 0.23],
+      [tx - 0.2, ty + 2.2, tz + 0.1, 0.19],
+      [tx + 0.7, ty + 3.1, tz - 0.2, 0.15],
+      [tx + 1.8, ty + 3.6, tz - 0.1, 0.11],
+      [tx + 3.1, ty + 3.85, tz, 0.06],
+    ];
+    for (let i = 0; i < trunkPts.length - 1; i++) {
+      const a = trunkPts[i], b = trunkPts[i + 1];
+      m.limb(a[0], a[1], a[2], b[0], b[1], b[2], a[3], b[3], 12, 3, i / 5);
+    }
+    const boughs = [
+      [[tx - 0.2, ty + 2.2, tz + 0.1, 0.11], [tx - 1.5, ty + 2.6, tz + 0.2, 0.07], [tx - 2.6, ty + 2.75, tz + 0.1, 0.03]],
+      [[tx + 0.7, ty + 3.1, tz - 0.2, 0.10], [tx + 2.1, ty + 2.95, tz + 0.2, 0.06], [tx + 3.4, ty + 3.05, tz + 0.3, 0.025]],
+      [[tx + 0.2, ty + 2.8, tz - 0.1, 0.09], [tx - 0.9, ty + 3.45, tz - 0.2, 0.055], [tx - 2.1, ty + 3.65, tz - 0.2, 0.022]],
+    ];
+    for (const bg of boughs) {
+      for (let i = 0; i < bg.length - 1; i++) {
+        m.limb(bg[i][0], bg[i][1], bg[i][2], bg[i + 1][0], bg[i + 1][1], bg[i + 1][2], bg[i][3], bg[i + 1][3], 8, 3, 0.4 + i * 0.3);
       }
-    };
-    branch(tx, ty, tz, 0.18, 0.96, -0.08, 3.6, 0.36, 3);
+    }
   }
 
   return m.build();
@@ -163,31 +156,30 @@ function makeWorld() {
     pushBlade(x, z, h, w, rr(-0.9, 0.9), rr(0.18, 0.46), rnd());
   }
 
-  // 3. Pine needle tufts clinging to the left gnarled tree branches
+  // 3. Horizontal Bonsai Pine Foliage Pads (dense dark silhouette needle sprays)
   rseed(77);
-  const addNeedles = (ax, ay, az, dx, dy, dz, len, depth) => {
-    const bx = ax + dx * len, by = ay + dy * len, bz = az + dz * len;
-    if (depth <= 1) {
-      const nNeedles = round(240 * GRASS_MUL);
-      for (let i = 0; i < nNeedles; i++) {
-        const px = mix(ax, bx, rnd()) + rr(-1.1, 1.1);
-        const py = mix(ay, by, rnd()) + rr(-0.6, 0.7);
-        const pz = mix(az, bz, rnd()) + rr(-1.1, 1.1);
+  {
+    const tx = -9.6, tz = -15.5, ty = terrainY(tx, tz) - 0.35;
+    const pads = [
+      [tx + 2.8, ty + 3.9, tz, 1.7, 0.45, 750],
+      [tx - 2.3, ty + 2.8, tz + 0.1, 1.35, 0.38, 550],
+      [tx + 3.1, ty + 3.1, tz + 0.3, 1.45, 0.40, 600],
+      [tx - 1.9, ty + 3.7, tz - 0.2, 1.30, 0.36, 520],
+    ];
+    for (const [cx, cy, cz, radX, radY, cnt] of pads) {
+      const n = round(cnt * GRASS_MUL);
+      for (let i = 0; i < n; i++) {
+        const r = sqrt(rnd()) * radX, a = rnd() * TAU;
+        const px = cx + cos(a) * r;
+        const pz = cz + sin(a) * r * 0.65;
+        const py = cy + rr(-radY, radY) * (1 - 0.5 * (r / radX));
         if (px >= GX0 && px <= GX1 && pz >= GZ0 && pz <= GZ1) {
-          cells[cellOf(px, pz)].push(px, py, pz, rr(0.32, 0.68), rr(0, TAU), rr(0.006, 0.010), rr(0.3, 0.7), 0.01);
+          // Negative curve marks horizontal pine needle spray in W_GRASS
+          cells[cellOf(px, pz)].push(px, py, pz, rr(0.45, 0.95), rr(0, TAU), rr(0.008, 0.015), -rr(0.2, 0.6), 0.01);
         }
       }
     }
-    if (depth <= 0) return;
-    const nSub = depth === 3 ? 3 : 2;
-    for (let i = 0; i < nSub; i++) {
-      const sp = 0.45 + (3 - depth) * 0.15;
-      let nx = dx + rr(-sp, sp) + 0.16, ny = dy + rr(-0.25, 0.35), nz = dz + rr(-sp, sp);
-      const l = hypot(nx, ny, nz) || 1;
-      addNeedles(bx, by, bz, nx / l, ny / l, nz / l, len * rr(0.62, 0.78), depth - 1);
-    }
-  };
-  addNeedles(-12.5, terrainY(-12.5, -21.0) - 0.3, -21.0, 0.18, 0.96, -0.08, 3.6, 3);
+  }
 
   let totalFloats = 0;
   for (const c of cells) totalFloats += c.length;
@@ -226,15 +218,15 @@ function makeWorld() {
     birds[o + 7] = rr(5.5, 9.5);  // wing flap freq
   }
 
-  // 5. Drifting crimson embers
-  const nEmbers = round(1800 * GRASS_MUL);
+  // 5. Sparse tiny drifting crimson embers (no big yellow blobs)
+  const nEmbers = round(450 * GRASS_MUL);
   const embers = new Float32Array(nEmbers * 8);
   for (let i = 0; i < nEmbers; i++) {
     const x = rr(-45, 45), z = rr(-35, 16);
-    const y = terrainY(x, z) + rr(0.25, 4.8);
+    const y = terrainY(x, z) + rr(0.25, 4.2);
     const o = i * 8;
-    embers[o] = x; embers[o + 1] = y; embers[o + 2] = z; embers[o + 3] = rr(0.016, 0.042);
-    embers[o + 4] = rr(0, TAU); embers[o + 5] = rr(0.6, 1.5); embers[o + 6] = rr(0.5, 1.4); embers[o + 7] = 0;
+    embers[o] = x; embers[o + 1] = y; embers[o + 2] = z; embers[o + 3] = rr(0.008, 0.018);
+    embers[o + 4] = rr(0, TAU); embers[o + 5] = rr(0.7, 1.5); embers[o + 6] = rr(0.4, 0.9); embers[o + 7] = 0;
   }
 
   return { grass, start, count, lo, hi, birds, nBirds, embers, nEmbers };

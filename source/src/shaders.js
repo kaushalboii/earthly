@@ -11,6 +11,7 @@ struct U {
   camUp: vec4f,     // xyz = up, w = drawDist
   sunDir: vec4f,    // xyz = dir to crimson sun, w = sunRad
   params: vec4f,    // x = exposure, y = bloom, z = wind, w = unused
+  ronin: vec4f,     // xyz = world pos, w = yaw
 };
 
 fn h12(p: vec2f) -> f32 {
@@ -42,10 +43,10 @@ fn skyColorAt(rd: vec3f, sunDir: vec3f, sunRad: f32, time: f32) -> vec3f {
   let mu = max(dot(rd, sunDir), 0.0);
   let ang = acos(clamp(dot(rd, sunDir), -1.0, 1.0));
 
-  // Deep blood-crimson sky matching reference (low G/B so hues stay rich scarlet)
-  let skyDark = vec3f(0.24, 0.008, 0.004);
-  let skyMid = vec3f(0.46, 0.016, 0.006);
-  let skyBright = vec3f(0.78, 0.032, 0.009);
+  // Deep blood-crimson sky matching reference (saturated scarlet, zero yellow cast)
+  let skyDark = vec3f(0.16, 0.004, 0.004);
+  let skyMid = vec3f(0.32, 0.007, 0.005);
+  let skyBright = vec3f(0.56, 0.014, 0.007);
   var col = mix(skyMid, skyDark, smoothstep(0.05, 0.55, max(rd.y, 0.0)));
   col = mix(col, skyBright, pow(mu, 4.0) * 0.65);
 
@@ -54,21 +55,22 @@ fn skyColorAt(rd: vec3f, sunDir: vec3f, sunRad: f32, time: f32) -> vec3f {
 
   // Tight crimson atmospheric glow halo around the sun
   let halo = exp(-max(ang - sunRad * 0.94, 0.0) * 14.0);
-  col += vec3f(0.88, 0.05, 0.01) * halo * 0.52;
+  col += vec3f(0.65, 0.018, 0.006) * halo * 0.45;
 
   // Colossal Crimson Sun disc with horizontal atmospheric striations
   let edge = 1.0 - smoothstep(sunRad * 0.985, sunRad * 1.012, ang);
   if (edge > 0.001) {
     let rNorm = clamp(ang / sunRad, 0.0, 1.0);
-    let limb = pow(max(1.0 - rNorm * rNorm, 0.0), 0.25);
-    let streak1 = fbm2(vec2f(rd.x * 4.5 + time * 0.007, rd.y * 130.0 + 3.1), 3);
-    let streak2 = fbm2(vec2f(rd.x * 11.0 - time * 0.005, rd.y * 290.0 + 9.4), 2);
-    let striation = 0.72 + 0.36 * streak1 * (0.7 + 0.4 * streak2);
+    let limb = pow(max(1.0 - rNorm * rNorm, 0.0), 0.26);
+    let streak1 = fbm2(vec2f(rd.x * 4.5 + time * 0.010, rd.y * 140.0 + 3.1), 3);
+    let streak2 = fbm2(vec2f(rd.x * 11.0 - time * 0.007, rd.y * 310.0 + 9.4), 2);
+    let striation = 0.70 + 0.38 * streak1 * (0.7 + 0.4 * streak2);
     let edgeNoise = (streak1 - 0.5) * 0.08 * smoothstep(0.78, 1.0, rNorm);
     let crispEdge = 1.0 - smoothstep(sunRad * (0.97 + edgeNoise), sunRad * (1.006 + edgeNoise), ang);
 
-    let sunCore = vec3f(2.25, 0.095, 0.010);
-    let sunRim = vec3f(1.05, 0.022, 0.004);
+    // Pure scarlet-vermilion sun (ultra-low green/blue so it never shifts orange/yellow)
+    let sunCore = vec3f(1.85, 0.036, 0.007);
+    let sunRim = vec3f(0.92, 0.009, 0.004);
     let sunCol = mix(sunRim, sunCore, limb) * striation;
     col = mix(col, sunCol, crispEdge);
   }
@@ -123,26 +125,59 @@ struct VOut {
 
 @vertex fn vs(v: VIn) -> VOut {
   var p = v.pos;
+  var n = v.norm;
   let mat = i32(round(v.data.x));
   let mask = v.data.y;
   let wt = u.cam.w * u.params.z;
 
-  // Gentle cloth flutter on the Ronin's haori cloak & sleeve hems
-  if (mat == 2 && mask > 0.01) {
-    let w1 = sin(p.y * 4.2 + p.z * 3.5 - wt * 3.6);
-    let w2 = cos(p.y * 8.5 - p.x * 4.0 - wt * 5.2) * 0.45;
-    p.x += (0.14 + 0.11 * (w1 + w2)) * mask;
-    p.z += (0.04 * w1) * mask;
+  // Live walking Ronin animation (mat == 1 body/hat/katana, mat == 2 cloak, mat == 4 left/right stride legs)
+  if (mat == 1 || mat == 2 || mat == 4) {
+    let gait = u.cam.w * 2.5;
+    let bob = abs(sin(gait)) * 0.055;
+    let sway = sin(gait) * 0.04;
+
+    if (mat == 4) {
+      // Hakama stride legs (mask < 0 = left leg, mask > 0 = right leg)
+      let legPhase = select(sin(gait), -sin(gait), mask < 0.0);
+      let footMask = clamp(1.0 - p.y / 0.85, 0.0, 1.0);
+      p.z += legPhase * 0.24 * footMask;
+      p.y += max(legPhase, 0.0) * 0.06 * footMask;
+    } else if (mat == 2 && mask > 0.01) {
+      // Flowing wind-blown cloak & trailing hem
+      let w1 = sin(p.y * 4.2 + p.z * 3.5 - wt * 3.8);
+      let w2 = cos(p.y * 8.5 - p.x * 4.0 - wt * 5.6) * 0.45;
+      p.x += (0.14 + 0.12 * (w1 + w2)) * mask + sway * (1.0 - mask * 0.5);
+      p.z += (0.06 * w1 - sin(gait) * 0.06) * mask;
+    } else {
+      // Upper body / Kasa hat / katana subtle stride bob & hip sway
+      p.x += sway * smoothstep(0.6, 1.7, p.y);
+      // Gentle head/hat glance along the horizon
+      if (p.y > 1.54) {
+        let lookA = sin(u.cam.w * 0.55) * 0.12;
+        let cl = cos(lookA); let sl = sin(lookA);
+        let rx = p.x * cl + p.z * sl;
+        let rz = -p.x * sl + p.z * cl;
+        p.x = rx; p.z = rz;
+      }
+    }
+    p.y += bob;
+
+    // Transform Ronin local space -> world pos & yaw
+    let cy = cos(u.ronin.w); let sy = sin(u.ronin.w);
+    let wx = p.x * cy + p.z * sy;
+    let wz = -p.x * sy + p.z * cy;
+    p = vec3f(u.ronin.x + wx, u.ronin.y + p.y, u.ronin.z + wz);
+    n = vec3f(n.x * cy + n.z * sy, n.y, -n.x * sy + n.z * cy);
   } else if (mat == 3 && mask > 0.01) {
-    // Gentle pine bough sway
-    let sway = sin(p.x * 0.6 + p.y * 0.8 - wt * 1.9);
-    p.x += sway * 0.14 * mask;
+    // Gnarled bonsai bough sway in wind
+    let sway = sin(p.x * 0.55 + p.y * 0.75 - wt * 2.1);
+    p.x += sway * 0.16 * mask;
   }
 
   var o: VOut;
   o.clip = u.vp * vec4f(p, 1.0);
   o.wPos = p;
-  o.norm = v.norm;
+  o.norm = n;
   o.data = v.data;
   return o;
 }
@@ -156,23 +191,22 @@ struct VOut {
   let rd = (in.wPos - u.cam.xyz) / max(dist, 0.001);
 
   if (mat == 0) {
-    // Foreground dark ink ground -> misty volcanic mountain silhouette occluding the lower sun
+    // Pitch-black foreground earth -> smoky dark olive-crimson mountain ridge (matching reference)
     let mDetail = fbm2(in.wPos.xz * 0.08, 3);
-    let fgCol = vec3f(0.004, 0.006, 0.005);
+    let fgCol = vec3f(0.0015, 0.0025, 0.002);
     let hazeFactor = 1.0 - exp(-max(dist - 16.0, 0.0) * 0.0065);
     let mu = max(dot(rd, L), 0.0);
-    // Warm misty dark crimson-olive on the distant mountain slope (no sun bleed-through!)
-    let valleyTint = mix(vec3f(0.065, 0.048, 0.036), vec3f(0.22, 0.032, 0.012), pow(mu, 2.4));
-    let mtnShade = mix(fgCol, valleyTint * (0.85 + 0.25 * mDetail), hazeFactor);
+    let valleyTint = mix(vec3f(0.032, 0.030, 0.022), vec3f(0.14, 0.016, 0.008), pow(mu, 2.2));
+    let mtnShade = mix(fgCol, valleyTint * (0.86 + 0.24 * mDetail), hazeFactor);
     return vec4f(mtnShade, 1.0);
   }
 
-  // Ronin, cloak, katana, and pine tree: deep ink-black silhouette + crisp thin crimson rim
+  // Ronin, cloak, katana, and bonsai tree: true ink-black silhouette with whisper-thin rim
   let ndv = abs(dot(n, V));
-  let fres = pow(1.0 - ndv, 5.2);
-  let back = pow(max(dot(-V, L), 0.0), 2.5);
-  let rim = vec3f(0.95, 0.055, 0.012) * fres * (0.20 + 0.80 * back) * select(0.7, 0.15, mat == 3);
-  let base = vec3f(0.003, 0.004, 0.004);
+  let fres = pow(1.0 - ndv, 7.0);
+  let back = pow(max(dot(-V, L), 0.0), 3.0);
+  let rim = vec3f(0.32, 0.012, 0.005) * fres * back * select(0.55, 0.12, mat == 3);
+  let base = vec3f(0.001, 0.0015, 0.0015);
   return vec4f(base + rim, 1.0);
 }
 `;
@@ -214,8 +248,8 @@ struct VOut {
 
   // Sweeping rightward wind gusts (matching reference)
   let wt = u.cam.w * u.params.z;
-  let g1 = sin(root.x * 0.18 + root.z * 0.14 - wt * 2.4 + seed * 2.1);
-  let g2 = cos(root.x * 0.42 - root.z * 0.35 - wt * 4.1 + seed * 6.3) * 0.42;
+  let g1 = sin(root.x * 0.18 + root.z * 0.14 - wt * 2.6 + seed * 2.1);
+  let g2 = cos(root.x * 0.42 - root.z * 0.35 - wt * 4.4 + seed * 6.3) * 0.42;
   let gust = g1 + g2;
 
   let cY = cos(yaw); let sY = sin(yaw);
@@ -223,18 +257,22 @@ struct VOut {
   let fwd = vec3f(sY, 0.0, cY);
   let windDir = normalize(vec3f(0.92, 0.0, 0.38));
 
-  let bend = (0.28 + 0.24 * gust) * h * (t * t);
+  // If curve < 0.0 (bonsai pine needle pad), render horizontally fanned dark silhouette foliage
+  let isNeedle = select(0.0, 1.0, curve < 0.0);
+  let bend = select((0.32 + 0.26 * gust) * h * (t * t), (0.08 + 0.12 * gust) * h * t, isNeedle > 0.5);
+  let yGrow = select(h * t * (1.0 - 0.18 * t * t), h * t * 0.35, isNeedle > 0.5);
+
   var wPos = root;
-  wPos += vec3f(0.0, h * t * (1.0 - 0.18 * t * t) * fade, 0.0);
+  wPos += vec3f(0.0, yGrow * fade, 0.0);
   wPos += right * (side * halfW);
-  wPos += fwd * (h * curve * t * t);
+  wPos += fwd * (h * abs(curve) * t * t);
   wPos += windDir * bend;
 
   var o: VOut;
   o.clip = u.vp * vec4f(wPos, 1.0);
   o.wPos = wPos;
   o.uv = vec2f(side, t);
-  o.info = vec2f(seed, clamp(0.5 + 0.5 * gust, 0.0, 1.0));
+  o.info = vec2f(select(seed, -1.0, isNeedle > 0.5), clamp(0.5 + 0.5 * gust, 0.0, 1.0));
   return o;
 }
 
@@ -243,20 +281,24 @@ struct VOut {
   let seed = in.info.x;
   let gust = in.info.y;
 
+  // Bonsai pine needles stay pure pitch-black silhouette
+  if (seed < 0.0) {
+    return vec4f(0.0015, 0.002, 0.002, 1.0);
+  }
+
   let V = normalize(u.cam.xyz - in.wPos);
   let L = normalize(u.sunDir.xyz);
-  let back = pow(max(dot(-V, L), 0.0), 2.4);
+  let back = pow(max(dot(-V, L), 0.0), 2.8);
 
-  // Deep ink-black grass blades with selective crimson rim tips (pine needles stay dark silhouette)
-  let baseCol = vec3f(0.004, 0.007, 0.006);
-  let rimGate = smoothstep(0.48, 0.96, t) * (0.20 + 0.80 * gust) * step(0.46, fract(seed * 19.7));
-  let crimsonRim = vec3f(0.95, 0.028, 0.006) * pow(t, 2.3) * back * rimGate;
-  let edgeSpec = vec3f(0.45, 0.015, 0.004) * pow(abs(in.uv.x), 3.2) * smoothstep(0.50, 0.94, t) * back * 0.25;
+  // 85% deep pitch-black-green grass -> pure crimson-scarlet glow ONLY on upper sunlit tips
+  let baseCol = vec3f(0.0018, 0.0038, 0.0026);
+  let rimGate = smoothstep(0.70, 0.99, t) * (0.20 + 0.80 * gust) * step(0.44, fract(seed * 19.7));
+  let crimsonRim = vec3f(1.05, 0.015, 0.005) * pow(t, 3.2) * back * rimGate;
 
-  var col = baseCol + crimsonRim + edgeSpec;
+  var col = baseCol + crimsonRim;
   let dist = length(in.wPos - u.cam.xyz);
-  let fog = (1.0 - exp(-max(dist - 18.0, 0.0) * 0.0052)) * 0.78;
-  col = mix(col, vec3f(0.10, 0.022, 0.012), fog);
+  let fog = (1.0 - exp(-max(dist - 18.0, 0.0) * 0.0052)) * 0.65;
+  col = mix(col, vec3f(0.045, 0.010, 0.006), fog);
   return vec4f(col, 1.0);
 }
 `;
@@ -331,7 +373,7 @@ struct VOut {
   var o: VOut;
   o.clip = u.vp * vec4f(wPos, 1.0);
   o.uv = vec2f(sx, sy);
-  o.col = vec3f(2.6, 0.45, 0.06) * e.info.z * twk;
+  o.col = vec3f(0.85, 0.04, 0.008) * e.info.z * twk;
   return o;
 }
 
