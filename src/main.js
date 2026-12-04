@@ -1,8 +1,10 @@
 // ============================================================================
-// renderer, camera, post-processing, controls, and UI
+// multi-scale first-person WebGPU galaxy & planetary renderer
 // ============================================================================
 const $ = (id) => document.getElementById(id);
-const canvas = $('c'), info = $('i'), body = document.body, capEl = $('cap');
+const canvas = $('c'), body = document.body;
+const hudName = $('hudName'), hudSub = $('hudSub'), hudStats = $('hudStats');
+const reticle = $('reticle'), retLbl = $('retLbl');
 const qs = new URLSearchParams(location.search);
 
 let loaded = 0, dead = false;
@@ -10,11 +12,11 @@ const say = (m, to, ms) => {
   if (!dead) $('s').textContent = m;
   const a = $('b').animate({ transform: [`scaleX(${loaded})`, `scaleX(${to})`] }, { duration: ms, fill: 'forwards', easing: 'cubic-bezier(.3,.5,.5,1)' });
   loaded = to;
-  return new Promise((r) => { a.ready.then(() => setTimeout(r)); setTimeout(r, document.hidden ? 0 : 800); });
+  return new Promise((r) => { a.ready.then(() => setTimeout(r)); setTimeout(r, document.hidden ? 0 : 700); });
 };
 const fail = (m) => { throw new Error(m, { cause: 1 }); };
 
-if (!navigator.gpu) fail('This world needs WebGPU. Try Chrome or Edge on desktop.');
+if (!navigator.gpu) fail('This galaxy explorer needs WebGPU. Try Chrome or Edge on desktop.');
 const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
 if (!adapter) fail('No WebGPU adapter found.');
 $('w').hidden = !!navigator.userAgentData;
@@ -27,14 +29,14 @@ device.addEventListener('uncapturederror', (e) => {
 });
 device.lost.then((l) => {
   if (l.reason === 'destroyed') return;
-  if (LV < 2) { keep('earthly', LV + 1); location.reload(); }
+  if (LV < 2) { keep('earthly_gal', LV + 1); location.reload(); }
   dead = true; body.className = 'l e';
   $('s').textContent = 'The graphics device was lost. Reload the page to try again.';
 });
 
 const ctx = canvas.getContext('webgpu');
 const FMT = navigator.gpu.getPreferredCanvasFormat();
-const Q = device.queue, HDR = 'rgba16float', DEPTH = 'depth32float';
+const Q = device.queue, HDR = 'rgba16float';
 const TU = GPUTextureUsage, BU = GPUBufferUsage, SS = GPUShaderStage;
 
 async function mod(code, label) {
@@ -55,37 +57,16 @@ const buf = (data, usage) => {
 };
 const tex = (w, h, format, usage) => device.createTexture({ size: [max(1, w), max(1, h), 1], format, usage });
 
-// ---------------------------------------------------------------- static resources & layouts
+// ---------------------------------------------------------------- static resources & pipelines
 const sLin = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
-const sCmp = device.createSampler({ compare: 'less-equal', magFilter: 'linear', minFilter: 'linear' });
-const tShadow = tex(SHADOW_RES, SHADOW_RES, DEPTH, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING);
-const tShadowView = tShadow.createView();
-
-const U_FLOATS = 64;
+const U_FLOATS = 140;
 const UB = new Float32Array(U_FLOATS);
 const ubo = device.createBuffer({ size: U_FLOATS * 4, usage: BU.UNIFORM | BU.COPY_DST });
 
 const VF = SS.VERTEX | SS.FRAGMENT;
-const bglScene = device.createBindGroupLayout({
-  entries: [
-    { binding: 0, visibility: VF, buffer: {} },
-    { binding: 1, visibility: VF, texture: { sampleType: 'depth' } },
-    { binding: 2, visibility: VF, sampler: { type: 'comparison' } },
-  ],
-});
-const bgScene = device.createBindGroup({
-  layout: bglScene,
-  entries: [
-    { binding: 0, resource: { buffer: ubo } },
-    { binding: 1, resource: tShadowView },
-    { binding: 2, resource: sCmp },
-  ],
-});
+const bglScene = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: VF, buffer: {} }] });
+const bgScene = device.createBindGroup({ layout: bglScene, entries: [{ binding: 0, resource: { buffer: ubo } }] });
 const plScene = device.createPipelineLayout({ bindGroupLayouts: [bglScene] });
-
-const bglSky = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: VF, buffer: {} }] });
-const bgSky = device.createBindGroup({ layout: bglSky, entries: [{ binding: 0, resource: { buffer: ubo } }] });
-const plSky = device.createPipelineLayout({ bindGroupLayouts: [bglSky] });
 
 const bglPost = device.createBindGroupLayout({
   entries: [
@@ -93,50 +74,28 @@ const bglPost = device.createBindGroupLayout({
     { binding: 1, visibility: SS.FRAGMENT, texture: {} },
     { binding: 2, visibility: SS.FRAGMENT, texture: {} },
     { binding: 3, visibility: SS.FRAGMENT, sampler: {} },
-    { binding: 4, visibility: SS.FRAGMENT, texture: { sampleType: 'depth' } },
   ],
 });
 const plPost = device.createPipelineLayout({ bindGroupLayouts: [bglPost] });
 
-await say('Compiling black-hole shaders…', 0.16, 300);
-const [mSky, mSolid, mGrass, mSpark, mPost] = await Promise.all([
-  mod(W_SKY, 'sky'),
-  mod(W_SOLID, 'solid'),
-  mod(W_GRASS, 'grass'),
-  mod(W_SPARK, 'spark'),
+await say('Compiling galaxy & planetary shaders…', 0.28, 300);
+const [mGal, mStars, mSys, mPost] = await Promise.all([
+  mod(W_GALAXY, 'galaxy'),
+  mod(W_STARS, 'stars'),
+  mod(W_SYSTEM, 'system'),
   mod(W_POST, 'post'),
 ]);
 
-const pSky = device.createRenderPipeline({
-  layout: plSky,
-  vertex: { module: mSky, entryPoint: 'vs' },
-  fragment: { module: mSky, entryPoint: 'fs', targets: [{ format: HDR }] },
-  depthStencil: { format: DEPTH, depthWriteEnabled: false, depthCompare: 'greater-equal' },
-});
+const ADD = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'one', dstFactor: 'one' } };
+const PREMUL = { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } };
 
-const vbSolidLayout = {
-  arrayStride: 32,
-  attributes: [
-    { shaderLocation: 0, offset: 0, format: 'float32x3' },
-    { shaderLocation: 1, offset: 12, format: 'float32x3' },
-    { shaderLocation: 2, offset: 24, format: 'float32x2' },
-  ],
-};
-const pSolid = device.createRenderPipeline({
+const pGal = device.createRenderPipeline({
   layout: plScene,
-  vertex: { module: mSolid, entryPoint: 'vs', buffers: [vbSolidLayout] },
-  fragment: { module: mSolid, entryPoint: 'fs', targets: [{ format: HDR }] },
-  primitive: { topology: 'triangle-list', cullMode: 'back' },
-  depthStencil: { format: DEPTH, depthWriteEnabled: true, depthCompare: 'greater' },
-});
-const pShadow = device.createRenderPipeline({
-  layout: plSky,
-  vertex: { module: mSolid, entryPoint: 'vsShadow', buffers: [vbSolidLayout] },
-  primitive: { topology: 'triangle-list', cullMode: 'back' },
-  depthStencil: { format: DEPTH, depthWriteEnabled: true, depthCompare: 'less', depthBias: 2, depthBiasSlopeScale: 1.5 },
+  vertex: { module: mGal, entryPoint: 'vs' },
+  fragment: { module: mGal, entryPoint: 'fs', targets: [{ format: HDR }] },
 });
 
-const ibGrassLayout = {
+const ibStarsLayout = {
   arrayStride: 32,
   stepMode: 'instance',
   attributes: [
@@ -144,23 +103,17 @@ const ibGrassLayout = {
     { shaderLocation: 1, offset: 16, format: 'float32x4' },
   ],
 };
-const grassPipe = (rows) => device.createRenderPipeline({
+const pStars = device.createRenderPipeline({
   layout: plScene,
-  vertex: { module: mGrass, entryPoint: 'vs', buffers: [ibGrassLayout], constants: { ROWS: rows } },
-  fragment: { module: mGrass, entryPoint: 'fs', targets: [{ format: HDR }] },
-  primitive: { topology: 'triangle-strip', cullMode: 'none' },
-  depthStencil: { format: DEPTH, depthWriteEnabled: true, depthCompare: 'greater' },
+  vertex: { module: mStars, entryPoint: 'vs', buffers: [ibStarsLayout] },
+  fragment: { module: mStars, entryPoint: 'fs', targets: [{ format: HDR, blend: ADD }] },
+  primitive: { topology: 'triangle-strip' },
 });
-const pGrassHi = grassPipe(5);
-const pGrassLo = grassPipe(2);
 
-const ADD = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'one', dstFactor: 'one' } };
-const pSpark = device.createRenderPipeline({
-  layout: plSky,
-  vertex: { module: mSpark, entryPoint: 'vs', buffers: [ibGrassLayout] },
-  fragment: { module: mSpark, entryPoint: 'fs', targets: [{ format: HDR, blend: ADD }] },
-  primitive: { topology: 'triangle-strip', cullMode: 'none' },
-  depthStencil: { format: DEPTH, depthWriteEnabled: false, depthCompare: 'greater' },
+const pSys = device.createRenderPipeline({
+  layout: plScene,
+  vertex: { module: mSys, entryPoint: 'vs' },
+  fragment: { module: mSys, entryPoint: 'fs', targets: [{ format: HDR, blend: PREMUL }] },
 });
 
 const postPipe = (entry, format, add = false) => device.createRenderPipeline({
@@ -168,151 +121,110 @@ const postPipe = (entry, format, add = false) => device.createRenderPipeline({
   vertex: { module: mPost, entryPoint: 'vs' },
   fragment: { module: mPost, entryPoint: entry, targets: [{ format, blend: add ? ADD : undefined }] },
 });
-const pDof = postPipe('fsDof', HDR);
 const pDown0 = postPipe('fsDown0', HDR);
 const pDown = postPipe('fsDown', HDR);
 const pUp = postPipe('fsUp', HDR, true);
 const pPost = postPipe('fsPost', FMT);
 
-// ---------------------------------------------------------------- build procedural world
-await say('Sculpting prairie & violet meadow…', 0.48, 500);
-const terr = buildTerrainMesh();
-const props = buildSetPieces();
-const vbTerr = buf(terr.vb, BU.VERTEX), ibTerr = buf(terr.ib, BU.INDEX);
-const vbProps = buf(props.vb, BU.VERTEX), ibProps = buf(props.ib, BU.INDEX);
+await say('Generating 220,000 stars…', 0.72, 500);
+const galaxy = generateGalaxyStars();
+const ibStars = buf(galaxy.data, BU.VERTEX);
 
-await say('Growing grass & blossoms…', 0.78, 700);
-const field = makeField();
-const ibGrass = buf(field.data, BU.VERTEX);
-const ibSpark = buf(field.sparks, BU.VERTEX);
-
-// ---------------------------------------------------------------- black hole light & baked shadow map
-const BH_DIR = (() => { const v = [0.0, 0.088, -0.996]; const l = hypot(...v); return v.map((c) => c / l); })();
-const L_DIR = (() => { const v = [BH_DIR[0], 0.19, BH_DIR[2]]; const l = hypot(...v); return v.map((c) => c / l); })();
-
-{
-  // Orthographic shadow matrix covering [-85, 85] around (0, 0, 12)
-  const cx = 0, cy = 0, cz = 12, R = 88, d0 = -110, d1 = 110;
-  let rx = L_DIR[2], ry = 0, rz = -L_DIR[0];
-  const rl = hypot(rx, ry, rz) || 1; rx /= rl; rz /= rl;
-  const ux = L_DIR[1] * rz - L_DIR[2] * ry;
-  const uy = L_DIR[2] * rx - L_DIR[0] * rz;
-  const uz = L_DIR[0] * ry - L_DIR[1] * rx;
-  const m = UB;
-  m[16] = rx / R; m[20] = ry / R; m[24] = rz / R; m[28] = -(rx * cx + ry * cy + rz * cz) / R;
-  m[17] = ux / R; m[21] = uy / R; m[25] = uz / R; m[29] = -(ux * cx + uy * cy + uz * cz) / R;
-  m[18] = -L_DIR[0] / (d1 - d0); m[22] = -L_DIR[1] / (d1 - d0); m[26] = -L_DIR[2] / (d1 - d0);
-  m[30] = (d1 + (L_DIR[0] * cx + L_DIR[1] * cy + L_DIR[2] * cz)) / (d1 - d0);
-  m[19] = 0; m[23] = 0; m[27] = 0; m[31] = 1;
-  Q.writeBuffer(ubo, 64, UB.subarray(16, 32));
-
-  const enc = device.createCommandEncoder();
-  const rp = enc.beginRenderPass({
-    colorAttachments: [],
-    depthStencilAttachment: { view: tShadowView, depthClearValue: 1.0, depthLoadOp: 'clear', depthStoreOp: 'store' },
-  });
-  rp.setPipeline(pShadow);
-  rp.setBindGroup(0, bgSky);
-  rp.setVertexBuffer(0, vbTerr); rp.setIndexBuffer(ibTerr, 'uint32');
-  rp.drawIndexed(terr.ni);
-  rp.setVertexBuffer(0, vbProps); rp.setIndexBuffer(ibProps, 'uint32');
-  rp.drawIndexed(props.ni);
-  rp.end();
-  Q.submit([enc.finish()]);
-}
-
-// ---------------------------------------------------------------- viewports, camera, settings
+// ---------------------------------------------------------------- camera, multi-scale coords & warp autopilot
+const LOC_PER_GAL = 180.0; // 180 local units = 1 galaxy unit
 const S = {
-  bhScale: 1.08,
-  diskTilt: 0.05,
-  exposure: 0.94,
-  bloom: 0.34,
-  dof: DOF_ENABLED ? 0.70 : 0.0,
-  wind: 1.00,
+  exposure: 1.05,
+  bloom: 0.42,
+  nebula: 1.00,
+  starBright: 1.00,
+  speedMul: 1.00,
 };
 
-const POSES = [
-  {
-    name: '1 · Violet Meadow — Event Horizon',
-    pos: [-0.30, terrainY(-0.30, -24.7) + 1.18, -24.7],
-    look: [-0.70, terrainY(-0.70, -45) + 2.45, -45.0],
-    focus: 4.3, bhScale: 1.06, diskTilt: 0.018, dof: DOF_ENABLED ? 0.85 : 0.0, free: false,
-  },
-  {
-    name: '2 · Golden Prairie — Farmhouse & Truck',
-    pos: [2.8, terrainY(2.8, 66.5) + 1.55, 66.5],
-    look: [-1.2, terrainY(-1.2, 10) + 4.8, 10.0],
-    focus: 19.0, bhScale: 1.24, diskTilt: 0.22, dof: DOF_ENABLED ? 0.28 : 0.0, free: false,
-  },
-  {
-    name: '3 · Farmhouse Porch Glow',
-    pos: [1.5, terrainY(1.5, 51.0) + 1.50, 51.0],
-    look: [-7.5, terrainY(-7.5, 42.0) + 2.4, 41.5],
-    focus: 9.0, bhScale: 1.15, diskTilt: 0.16, dof: DOF_ENABLED ? 0.45 : 0.0, free: false,
-  },
-  {
-    name: '4 · Twilight Crossing',
-    pos: [8.0, terrainY(8.0, 5.5) + 1.35, 5.5],
-    look: [-1.0, terrainY(-1.0, -30) + 3.2, -30.0],
-    focus: 14.0, bhScale: 1.10, diskTilt: 0.09, dof: DOF_ENABLED ? 0.45 : 0.0, free: false,
-  },
-  {
-    name: '5 · Horizon Overlook',
-    pos: [24.0, terrainY(24.0, 56.0) + 15.0, 56.0],
-    look: [-2.0, terrainY(-2.0, -18) + 2.0, -18.0],
-    focus: 35.0, bhScale: 1.15, diskTilt: 0.13, dof: 0.0, free: true,
-  },
-  {
-    name: '6 · Visor Reflection',
-    pos: [-0.95, terrainY(-1.6, -29) + 1.56, -27.9],
-    look: [-1.6, terrainY(-1.6, -29) + 1.52, -29.0],
-    focus: 1.35, bhScale: 1.05, diskTilt: 0.05, dof: DOF_ENABLED ? 0.65 : 0.0, free: false,
-  },
-];
+// High-precision camera state (Float64)
+const F = new Float64Array(16);
+const GX = 0, GY = 1, GZ = 2, YAW = 3, PIT = 4, VX = 5, VY = 6, VZ = 7, TIME = 8, LAST = 9, GPU = 10;
 
-// Camera state in flat Float64Array (zero per-frame heap allocations)
-const F = new Float64Array(24);
-const CX = 0, CY = 1, CZ = 2, YAW = 3, PIT = 4, VX = 5, VY = 6, VZ = 7, TIME = 8, LAST = 9, GPU = 10, FOCUS = 11;
-let freeFly = false;
-let capTimer = 0;
+let activeSysIdx = 0;
+let targetSysIdx = 1;
+let warpActive = false;
+let warpT = 0;
+const warpDur = 2.6;
+const warpStartG = [0, 0, 0];
+const warpEndG = [0, 0, 0];
+let warpStartYaw = 0, warpStartPit = 0, warpEndYaw = 0, warpEndPit = 0;
 
-function showCap(txt) {
-  capEl.textContent = txt;
-  capEl.classList.add('show');
-  clearTimeout(capTimer);
-  capTimer = setTimeout(() => capEl.classList.remove('show'), 2800);
-}
-
-function syncSliders() {
-  for (const [k, id] of [['bhScale', 'bh'], ['diskTilt', 'tilt'], ['exposure', 'exp'], ['bloom', 'blm'], ['dof', 'dof'], ['wind', 'wnd']]) {
-    const inp = $('s_' + id), val = $('v_' + id);
-    if (inp && val) { inp.value = String(S[k]); val.textContent = S[k].toFixed(2); }
+function bodyWorldLocal(sys, idx, t) {
+  const b = sys.bodies[idx];
+  let lx = b.pos[0], ly = b.pos[1], lz = b.pos[2];
+  if (b.orbitSpd) {
+    if (b.parent !== undefined) {
+      const p = bodyWorldLocal(sys, b.parent, t);
+      const px = b.pos[0] - sys.bodies[b.parent].pos[0];
+      const pz = b.pos[2] - sys.bodies[b.parent].pos[2];
+      const a = t * b.orbitSpd * 0.14;
+      const ca = cos(a), sa = sin(a);
+      lx = p[0] + px * ca - pz * sa;
+      ly = p[1] + (b.pos[1] - sys.bodies[b.parent].pos[1]);
+      lz = p[2] + px * sa + pz * ca;
+    } else {
+      // Rotate smoothly around (0,0,0) starting from exact b.pos at t=0
+      const a = t * b.orbitSpd * 0.04;
+      const ca = cos(a), sa = sin(a);
+      lx = b.pos[0] * ca - b.pos[2] * sa;
+      lz = b.pos[0] * sa + b.pos[2] * ca;
+    }
   }
+  return [lx, ly, lz];
 }
 
-function applyPose(idx, quiet = false) {
-  const p = POSES[clamp(idx, 0, POSES.length - 1)];
-  F[CX] = p.pos[0]; F[CY] = p.pos[1]; F[CZ] = p.pos[2];
-  const dx = p.look[0] - p.pos[0], dy = p.look[1] - p.pos[1], dz = p.look[2] - p.pos[2];
+function snapToSystem(idx) {
+  const sys = SYSTEMS[clamp(idx, 0, SYSTEMS.length - 1)];
+  activeSysIdx = sys.id;
+  targetSysIdx = (sys.id + 1) % SYSTEMS.length;
+  warpActive = false;
+  F[GX] = sys.gal[0] + sys.approach[0] / LOC_PER_GAL;
+  F[GY] = sys.gal[1] + sys.approach[1] / LOC_PER_GAL;
+  F[GZ] = sys.gal[2] + sys.approach[2] / LOC_PER_GAL;
+  const dx = sys.look[0] - sys.approach[0];
+  const dy = sys.look[1] - sys.approach[1];
+  const dz = sys.look[2] - sys.approach[2];
   F[YAW] = atan2(dx, -dz);
   F[PIT] = atan2(dy, hypot(dx, dz));
   F[VX] = F[VY] = F[VZ] = 0;
-  F[FOCUS] = p.focus;
-  S.bhScale = p.bhScale;
-  S.diskTilt = p.diskTilt;
-  S.dof = p.dof;
-  freeFly = p.free;
-  syncSliders();
-  if (!quiet) showCap(p.name);
 }
 
-// ---------------------------------------------------------------- resize & dynamic targets
+function shortestAngle(a, b) {
+  let d = ((b - a + PI) % TAU) - PI;
+  if (d < -PI) d += TAU;
+  return a + d;
+}
+
+function warpToSystem(idx) {
+  const sys = SYSTEMS[clamp(idx, 0, SYSTEMS.length - 1)];
+  activeSysIdx = sys.id;
+  targetSysIdx = (sys.id + 1) % SYSTEMS.length;
+  warpStartG[0] = F[GX]; warpStartG[1] = F[GY]; warpStartG[2] = F[GZ];
+  warpEndG[0] = sys.gal[0] + sys.approach[0] / LOC_PER_GAL;
+  warpEndG[1] = sys.gal[1] + sys.approach[1] / LOC_PER_GAL;
+  warpEndG[2] = sys.gal[2] + sys.approach[2] / LOC_PER_GAL;
+
+  const dx = sys.look[0] - sys.approach[0];
+  const dy = sys.look[1] - sys.approach[1];
+  const dz = sys.look[2] - sys.approach[2];
+  warpStartYaw = F[YAW];
+  warpStartPit = F[PIT];
+  warpEndYaw = shortestAngle(F[YAW], atan2(dx, -dz));
+  warpEndPit = atan2(dy, hypot(dx, dz));
+  warpT = 0;
+  warpActive = true;
+}
+
+// ---------------------------------------------------------------- resize & render targets
 let W = 0, H = 0, DW = 0, DH = 0;
-let pix = savedPix || 1920 * 1080, det = savedDet || 1.0;
-let tHdr, tDepth, tDof, vHdr, vDepth, vDof;
-let tBlm = [], vBlm = [];
-let bgDof, bgDown = [], bgUp = [], bgPost;
-let passScene, passDof, bloomPass = [], passPost;
+let pix = savedPix || 1920 * 1080;
+let tHdr, vHdr, tBlm = [], vBlm = [];
+let bgDown = [], bgUp = [], bgPost;
+let passScene, bloomPass = [], passPost;
 const colorAtt = (view, clear) => ({ view, loadOp: clear ? 'clear' : 'load', storeOp: 'store', clearValue: [0, 0, 0, 0] });
 
 function makePostBG(srcV, auxV) {
@@ -323,42 +235,29 @@ function makePostBG(srcV, auxV) {
       { binding: 1, resource: srcV },
       { binding: 2, resource: auxV },
       { binding: 3, resource: sLin },
-      { binding: 4, resource: vDepth },
     ],
   });
 }
 
 function rebuildTargets() {
-  if (tHdr) { tHdr.destroy(); tDepth.destroy(); tDof.destroy(); tBlm.forEach((t) => t.destroy()); }
+  if (tHdr) { tHdr.destroy(); tBlm.forEach((t) => t.destroy()); }
   tHdr = tex(W, H, HDR, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING);
-  tDepth = tex(W, H, DEPTH, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING);
-  tDof = tex(W, H, HDR, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING);
   vHdr = tHdr.createView();
-  vDepth = tDepth.createView();
-  vDof = tDof.createView();
-
   tBlm = []; vBlm = [];
   let bw = max(2, W >> 1), bh = max(2, H >> 1);
   for (let i = 0; i < 5; i++) {
     const bt = tex(bw, bh, HDR, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING);
     tBlm.push(bt);
     vBlm.push(bt.createView());
-    bw = max(2, bw >> 1);
-    bh = max(2, bh >> 1);
+    bw = max(2, bw >> 1); bh = max(2, bh >> 1);
   }
-
-  bgDof = makePostBG(vHdr, vHdr);
-  bgDown = [makePostBG(vDof, vDof)];
+  bgDown = [makePostBG(vHdr, vHdr)];
   for (let i = 1; i < 5; i++) bgDown.push(makePostBG(vBlm[i - 1], vBlm[i - 1]));
   bgUp = [];
   for (let i = 3; i >= 0; i--) bgUp.push(makePostBG(vBlm[i + 1], vBlm[i + 1]));
-  bgPost = makePostBG(vDof, vBlm[0]);
+  bgPost = makePostBG(vHdr, vBlm[0]);
 
-  passScene = {
-    colorAttachments: [colorAtt(vHdr, true)],
-    depthStencilAttachment: { view: vDepth, depthClearValue: 0.0, depthLoadOp: 'clear', depthStoreOp: 'store' },
-  };
-  passDof = { colorAttachments: [colorAtt(vDof, true)] };
+  passScene = { colorAttachments: [colorAtt(vHdr, true)] };
   bloomPass = [];
   for (let i = 0; i < 5; i++) bloomPass.push({ colorAttachments: [colorAtt(vBlm[i], true)] });
   for (let i = 3; i >= 0; i--) bloomPass.push({ colorAttachments: [colorAtt(vBlm[i], false)] });
@@ -388,38 +287,30 @@ const qResolve = hasTS ? device.createBuffer({ size: 16, usage: BU.QUERY_RESOLVE
 const qRead = hasTS ? device.createBuffer({ size: 16, usage: BU.MAP_READ | BU.COPY_DST }) : null;
 let qPending = false, dynT = 0, dynN = 0, dynG = 0, dynGN = 0;
 
-// ---------------------------------------------------------------- frustum culling + draw
-const planes = new Float32Array(24);
-function extractPlanes(vp) {
-  for (let i = 0; i < 4; i++) {
-    planes[i] = vp[i * 4 + 3] + vp[i * 4];          // left
-    planes[4 + i] = vp[i * 4 + 3] - vp[i * 4];      // right
-    planes[8 + i] = vp[i * 4 + 3] + vp[i * 4 + 1];  // bottom
-    planes[12 + i] = vp[i * 4 + 3] - vp[i * 4 + 1]; // top
-    planes[16 + i] = vp[i * 4 + 2];                 // far (reverse-Z >= 0)
-    planes[20 + i] = vp[i * 4 + 3] - vp[i * 4 + 2]; // near
-  }
-}
-
-function cellVisible(cx, cz, loY, hiY, rPad) {
-  const cy = (loY + hiY) * 0.5;
-  const ry = (hiY - loY) * 0.5 + 1.0;
-  for (let p = 0; p < 6; p++) {
-    const a = planes[p * 4], b = planes[p * 4 + 1], c = planes[p * 4 + 2], d = planes[p * 4 + 3];
-    const dist = a * cx + b * cy + c * cz + d;
-    const rad = abs(a) * rPad + abs(b) * ry + abs(c) * rPad;
-    if (dist < -rad) return false;
-  }
-  return true;
-}
-
+// ---------------------------------------------------------------- render frame
 const submitList = [null];
-const houseGlowY = terrainY(HOUSE_POS[0], HOUSE_POS[1]) + 2.2;
 let frameIdx = 0;
 let shotName = qs.get('shot') || '';
 let shotTaken = false;
+let nearestSys = SYSTEMS[0];
+let nearestDistGal = 0;
+
+function findNearestSystem() {
+  let best = SYSTEMS[0], bestD = 1e9;
+  for (let i = 0; i < SYSTEMS.length; i++) {
+    const s = SYSTEMS[i];
+    if (s.bodies.length === 0) continue;
+    const d = hypot(F[GX] - s.gal[0], F[GY] - s.gal[1], F[GZ] - s.gal[2]);
+    if (d < bestD) { bestD = d; best = s; }
+  }
+  nearestSys = best;
+  nearestDistGal = bestD;
+}
 
 function render() {
+  findNearestSystem();
+  const sysFade = sstep(2.2, 0.75, nearestDistGal);
+
   const yaw = F[YAW], pit = F[PIT];
   const cp = cos(pit), sp = sin(pit), sy = sin(yaw), cy = cos(yaw);
   const fx = sy * cp, fy = sp, fz = -cy * cp;
@@ -427,36 +318,54 @@ function render() {
   const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
 
   const aspect = W / H;
-  const fovY = 50 * (PI / 180);
+  const fovY = 52 * (PI / 180);
   const tanHalf = Math.tan(fovY * 0.5);
   const f = 1.0 / tanHalf;
-  const near = 0.15;
+  const near = 0.05;
 
-  // View matrix rows -> column-major VP (reverse-Z infinite far)
-  const cx = F[CX], cyPos = F[CY], cz = F[CZ];
-  const tx = -(rx * cx + ry * cyPos + rz * cz);
-  const ty = -(ux * cx + uy * cyPos + uz * cz);
-  const tz = (fx * cx + fy * cyPos + fz * cz);
+  UB[0] = F[GX]; UB[1] = F[GY]; UB[2] = F[GZ]; UB[3] = F[TIME];
+  UB[4] = fx;    UB[5] = fy;    UB[6] = fz;    UB[7] = tanHalf;
+  UB[8] = rx;    UB[9] = ry;    UB[10] = rz;   UB[11] = aspect;
+  UB[12] = ux;   UB[13] = uy;   UB[14] = uz;   UB[15] = sysFade;
 
+  // Camera-relative reverse-Z VP matrix for galaxy stars
   const sx = f / aspect;
-  UB[0] = rx * sx; UB[4] = ry * sx; UB[8]  = rz * sx; UB[12] = tx * sx;
-  UB[1] = ux * f;  UB[5] = uy * f;  UB[9]  = uz * f;  UB[13] = ty * f;
-  UB[2] = 0;       UB[6] = 0;       UB[10] = 0;       UB[14] = near;
-  UB[3] = fx;      UB[7] = fy;      UB[11] = fz;      UB[15] = -tz;
+  UB[16] = rx * sx; UB[20] = ry * sx; UB[24] = rz * sx; UB[28] = 0;
+  UB[17] = ux * f;  UB[21] = uy * f;  UB[25] = uz * f;  UB[29] = 0;
+  UB[18] = 0;       UB[22] = 0;       UB[26] = 0;       UB[30] = near;
+  UB[19] = fx;      UB[23] = fy;      UB[27] = fz;      UB[31] = 0;
 
-  UB[32] = cx; UB[33] = cyPos; UB[34] = cz; UB[35] = F[TIME];
-  UB[36] = fx; UB[37] = fy;    UB[38] = fz; UB[39] = tanHalf;
-  UB[40] = rx; UB[41] = ry;    UB[42] = rz; UB[43] = aspect;
-  UB[44] = ux; UB[45] = uy;    UB[46] = uz; UB[47] = F[FOCUS];
+  UB[32] = S.exposure; UB[33] = S.bloom; UB[34] = S.nebula; UB[35] = S.starBright;
+  UB[36] = nearestSys.nebTint[0]; UB[37] = nearestSys.nebTint[1]; UB[38] = nearestSys.nebTint[2];
+  UB[39] = nearestSys.nebStrength;
 
-  UB[48] = BH_DIR[0]; UB[49] = BH_DIR[1]; UB[50] = BH_DIR[2]; UB[51] = S.bhScale;
-  UB[52] = S.diskTilt; UB[53] = S.exposure; UB[54] = S.bloom; UB[55] = S.dof;
-  const drawDist = 115.0 * det;
-  UB[56] = S.wind; UB[57] = drawDist; UB[58] = 0.5; UB[59] = 0.0012;
-  UB[60] = HOUSE_POS[0]; UB[61] = houseGlowY; UB[62] = HOUSE_POS[1] + 2.2; UB[63] = 2.4;
+  // Active system center relative to camera in local coordinates (Float64 -> Float32)
+  UB[40] = (nearestSys.gal[0] - F[GX]) * LOC_PER_GAL;
+  UB[41] = (nearestSys.gal[1] - F[GY]) * LOC_PER_GAL;
+  UB[42] = (nearestSys.gal[2] - F[GZ]) * LOC_PER_GAL;
+  UB[43] = VOL_STEPS;
+
+  // Pack up to 6 active celestial bodies in exact camera-relative local space
+  const tSim = F[TIME];
+  for (let i = 0; i < 6; i++) {
+    const off = 44 + i * 16;
+    if (i < nearestSys.bodies.length && sysFade > 0.002) {
+      const b = nearestSys.bodies[i];
+      const lp = bodyWorldLocal(nearestSys, i, tSim);
+      UB[off + 0] = (nearestSys.gal[0] - F[GX]) * LOC_PER_GAL + lp[0];
+      UB[off + 1] = (nearestSys.gal[1] - F[GY]) * LOC_PER_GAL + lp[1];
+      UB[off + 2] = (nearestSys.gal[2] - F[GZ]) * LOC_PER_GAL + lp[2];
+      UB[off + 3] = b.radius;
+
+      UB[off + 4] = b.col[0]; UB[off + 5] = b.col[1]; UB[off + 6] = b.col[2]; UB[off + 7] = b.type;
+      UB[off + 8] = b.ringIn || 0; UB[off + 9] = b.ringOut || 0; UB[off + 10] = b.seed; UB[off + 11] = tSim;
+      UB[off + 12] = 0.24; UB[off + 13] = -0.14; UB[off + 14] = sysFade; UB[off + 15] = 0;
+    } else {
+      UB.fill(0, off, off + 16);
+    }
+  }
 
   Q.writeBuffer(ubo, 0, UB);
-  extractPlanes(UB);
 
   const enc = device.createCommandEncoder();
   const doTS = hasTS && !qPending && (frameIdx & 7) === 0;
@@ -468,66 +377,19 @@ function render() {
     passPost.timestampWrites = undefined;
   }
 
-  // 1. Opaque scene + Sky (reverse-Z sky last so foreground occludes heavy raymarch)
   let rp = enc.beginRenderPass(passScene);
   rp.setBindGroup(0, bgScene);
-  rp.setPipeline(pSolid);
-  rp.setVertexBuffer(0, vbTerr); rp.setIndexBuffer(ibTerr, 'uint32');
-  rp.drawIndexed(terr.ni);
-  rp.setVertexBuffer(0, vbProps); rp.setIndexBuffer(ibProps, 'uint32');
-  rp.drawIndexed(props.ni);
-
-  // Cell-culled instanced grass & flowers (near 5-row vs mid 2-row)
-  rp.setVertexBuffer(0, ibGrass);
-  const halfCell = CELL_W * 0.5 + 1.5;
-  rp.setPipeline(pGrassHi);
-  for (let czI = 0; czI < CELLS; czI++) {
-    const zc = -WORLD_R + (czI + 0.5) * CELL_W;
-    for (let cxI = 0; cxI < CELLS; cxI++) {
-      const c = cxI + czI * CELLS;
-      const cnt = field.count[c];
-      if (!cnt) continue;
-      const xc = -WORLD_R + (cxI + 0.5) * CELL_W;
-      const dist = hypot(xc - cx, zc - cz);
-      if (dist > 34 + halfCell || dist > drawDist + halfCell) continue;
-      if (cellVisible(xc, zc, field.lo[c], field.hi[c], halfCell)) rp.draw(12, cnt, 0, field.start[c]);
-    }
-  }
-  rp.setPipeline(pGrassLo);
-  for (let czI = 0; czI < CELLS; czI++) {
-    const zc = -WORLD_R + (czI + 0.5) * CELL_W;
-    for (let cxI = 0; cxI < CELLS; cxI++) {
-      const c = cxI + czI * CELLS;
-      const cnt = field.count[c];
-      if (!cnt) continue;
-      const xc = -WORLD_R + (cxI + 0.5) * CELL_W;
-      const dist = hypot(xc - cx, zc - cz);
-      if (dist <= 34 + halfCell || dist > drawDist + halfCell) continue;
-      if (cellVisible(xc, zc, field.lo[c], field.hi[c], halfCell)) rp.draw(6, cnt, 0, field.start[c]);
-    }
-  }
-
-  // Sky + Black Hole (drawn at z = 0.0 with greater-equal depth compare)
-  rp.setPipeline(pSky);
-  rp.setBindGroup(0, bgSky);
+  rp.setPipeline(pGal);
   rp.draw(3);
-
-  // Floating golden dust sparks
-  if (field.nSparks) {
-    rp.setPipeline(pSpark);
-    rp.setVertexBuffer(0, ibSpark);
-    rp.draw(4, field.nSparks);
+  rp.setPipeline(pStars);
+  rp.setVertexBuffer(0, ibStars);
+  rp.draw(4, galaxy.count);
+  if (sysFade > 0.005) {
+    rp.setPipeline(pSys);
+    rp.draw(3);
   }
   rp.end();
 
-  // 2. Shallow Depth of Field
-  rp = enc.beginRenderPass(passDof);
-  rp.setPipeline(pDof);
-  rp.setBindGroup(0, bgDof);
-  rp.draw(3);
-  rp.end();
-
-  // 3. Bloom Downsample + Additive Upsample
   for (let i = 0; i < 5; i++) {
     rp = enc.beginRenderPass(bloomPass[i]);
     rp.setPipeline(i === 0 ? pDown0 : pDown);
@@ -543,7 +405,6 @@ function render() {
     rp.end();
   }
 
-  // 4. Composite (AgX + Vignette + Dither)
   const swapTex = ctx.getCurrentTexture();
   passPost.colorAttachments[0].view = swapTex.createView();
   rp = enc.beginRenderPass(passPost);
@@ -580,6 +441,32 @@ function render() {
   }
   if (shotBuf) saveShot(shotBuf, shotBpr);
   frameIdx++;
+
+  // Update target reticle projection for the next destination system
+  if (!menu && qs.get('ui') !== '0') {
+    const tgt = SYSTEMS[targetSysIdx];
+    const tx = tgt.gal[0] - F[GX], ty = tgt.gal[1] - F[GY], tz = tgt.gal[2] - F[GZ];
+    const vz = tx * fx + ty * fy + tz * fz;
+    const dGal = hypot(tx, ty, tz);
+    if (vz > 0.2 && dGal > 0.5) {
+      const vx = tx * rx + ty * ry + tz * rz;
+      const vy = tx * ux + ty * uy + tz * uz;
+      const ndcX = (vx / vz) / (tanHalf * aspect);
+      const ndcY = (vy / vz) / tanHalf;
+      if (abs(ndcX) < 0.96 && abs(ndcY) < 0.96) {
+        reticle.style.display = 'block';
+        reticle.style.left = ((ndcX * 0.5 + 0.5) * innerWidth) + 'px';
+        reticle.style.top = ((0.5 - ndcY * 0.5) * innerHeight) + 'px';
+        retLbl.textContent = `${tgt.name} (${(dGal * 500).toFixed(0)} ly)`;
+      } else {
+        reticle.style.display = 'none';
+      }
+    } else {
+      reticle.style.display = 'none';
+    }
+  } else {
+    reticle.style.display = 'none';
+  }
 }
 
 async function saveShot(buf, bpr) {
@@ -608,7 +495,7 @@ async function saveShot(buf, bpr) {
 // ---------------------------------------------------------------- controls & frame loop
 let kf = 0, kb = 0, kl = 0, kr = 0, ku = 0, kd = 0, ks = 0;
 let mdx = 0, mdy = 0, lkx = 0, lky = 0, l2x = 0, l2y = 0;
-let hud = false, hN = 0, hT = 0;
+let showStats = false, hN = 0, hT = 0;
 let menu = qs.get('ui') !== '0';
 
 function frame(now) {
@@ -618,7 +505,7 @@ function frame(now) {
   const dt = min(dtr / 1000, 0.1);
   F[TIME] += dt;
 
-  // Dynamic resolution targeting smooth 60 fps (disabled if explicit ?w= set)
+  // Dynamic 60 fps resolution scaler (off when explicit ?w= is requested)
   if (!qs.get('w') && dtr < 1000) {
     dynT += dtr; dynN++;
     if (dynT > (menu ? 450 : 1100)) {
@@ -628,22 +515,16 @@ function frame(now) {
       if (g) { if (g > 13.8 || g < 9.0) k = 11.5 / g; }
       else if (avg > 17.8) k = 15.0 / avg;
       else if (avg < 12.2) k = 14.5 / avg;
-      k = clamp(k, 0.55, 1.45);
-      const area = DW * DH, top = min(PIXMAX, area), mid = max(top * 0.5, PIXMIN);
-      const prev = pix + det;
-      if (k < 1 ? pix > mid || det <= DETMIN : pix < mid || det >= 1) {
-        const end = k < 1 ? (det > DETMIN ? mid : PIXMIN) : det < 1 ? mid : top;
-        pix = k < 1 ? max(end, pix * k) : min(end, pix * k);
-      } else {
-        det = clamp(det * sqrt(k), DETMIN, 1.0);
-      }
-      if (abs(prev - (pix + det)) > 1e-3) keep('earthly', [LV, pix < top ? pix | 0 : 0, det]);
+      k = clamp(k, 0.58, 1.4);
+      const area = DW * DH, top = min(PIXMAX, area);
+      const next = clamp(pix * k, PIXMIN, top);
+      if (abs(next - pix) > 1000) { pix = next; keep('earthly_gal', [LV, pix < top ? pix | 0 : 0]); }
       dynT = dynN = dynG = dynGN = 0;
       resize();
     }
   }
 
-  // Smooth two-stage low-pass mouse look
+  // Smooth two-stage mouse look
   const kq = 1 - exp(-dt * 28);
   lkx += mdx * 0.0021; lky += mdy * 0.0021; mdx = 0; mdy = 0;
   const ax = lkx * kq, ay = lky * kq; lkx -= ax; lky -= ay; l2x += ax; l2y += ay;
@@ -651,43 +532,90 @@ function frame(now) {
   F[YAW] += dyw;
   F[PIT] = clamp(F[PIT] - dpt, -1.52, 1.52);
 
-  // Grounded walk or Free-fly velocity
-  const sp = ks ? 18 : 6.2;
-  const k = 1 - exp(-dt * 5.5);
-  const mf = kf - kb, mr = kr - kl, mu = ku - kd;
-  const sy = sin(F[YAW]), cy = cos(F[YAW]), cp = cos(F[PIT]), spt = sin(F[PIT]);
-  const dirY = freeFly ? spt * mf + mu : 0;
-  const dirX = sy * (freeFly ? cp : 1) * mf + cy * mr;
-  const dirZ = -cy * (freeFly ? cp : 1) * mf + sy * mr;
-
-  F[VX] += (dirX * sp - F[VX]) * k;
-  F[VY] += (dirY * sp - F[VY]) * k;
-  F[VZ] += (dirZ * sp - F[VZ]) * k;
-
-  let nx = F[CX] + F[VX] * dt;
-  let ny = F[CY] + F[VY] * dt;
-  let nz = F[CZ] + F[VZ] * dt;
-  const rad = hypot(nx, nz);
-  if (rad > 132) { nx *= 132 / rad; nz *= 132 / rad; }
-
-  const ground = terrainY(nx, nz) + 1.42;
-  if (freeFly) {
-    ny = clamp(ny, ground - 0.35, 85);
+  let speedGal = 0;
+  if (warpActive) {
+    warpT += dt / warpDur;
+    if (warpT >= 1.0) {
+      warpActive = false;
+      F[GX] = warpEndG[0]; F[GY] = warpEndG[1]; F[GZ] = warpEndG[2];
+      F[YAW] = warpEndYaw; F[PIT] = warpEndPit;
+    } else {
+      const s = warpT * warpT * (3 - 2 * warpT);
+      const arc = sin(warpT * PI) * min(hypot(warpEndG[0] - warpStartG[0], warpEndG[2] - warpStartG[2]) * 0.16, 12.0);
+      F[GX] = mix(warpStartG[0], warpEndG[0], s);
+      F[GY] = mix(warpStartG[1], warpEndG[1], s) + arc;
+      F[GZ] = mix(warpStartG[2], warpEndG[2], s);
+      F[YAW] = mix(warpStartYaw, warpEndYaw, s);
+      F[PIT] = mix(warpStartPit, warpEndPit, s);
+      speedGal = sin(warpT * PI) * 28.0;
+    }
   } else {
-    // Gentle spring follow over undulating field + E/Q subtle crouch/stand offset
-    ny = mix(ny, ground + mu * 0.6, 1 - exp(-dt * 9));
+    // Manual first-person 6-DOF flight with distance-adaptive speed
+    const k = 1 - exp(-dt * 5.2);
+    const mf = kf - kb, mr = kr - kl, mu = ku - kd;
+    const sy = sin(F[YAW]), cy = cos(F[YAW]), cp = cos(F[PIT]), spt = sin(F[PIT]);
+    const dirX = sy * cp * mf + cy * mr;
+    const dirY = spt * mf + mu;
+    const dirZ = -cy * cp * mf + sy * mr;
+
+    // Scale speed seamlessly from planetary glide (0.04 gal/s = 7.2 local/s) up to galactic warp (22 gal/s)
+    const distScale = clamp(nearestDistGal * 0.45, 0.035, 18.0);
+    const baseSp = (ks ? distScale * 3.8 : distScale) * S.speedMul;
+
+    F[VX] += (dirX * baseSp - F[VX]) * k;
+    F[VY] += (dirY * baseSp - F[VY]) * k;
+    F[VZ] += (dirZ * baseSp - F[VZ]) * k;
+
+    F[GX] += F[VX] * dt;
+    F[GY] += F[VY] * dt;
+    F[GZ] += F[VZ] * dt;
+
+    // Keep within outer galaxy bounds (r <= 185)
+    const rGal = hypot(F[GX], F[GY], F[GZ]);
+    if (rGal > 185) { F[GX] *= 185 / rGal; F[GY] *= 185 / rGal; F[GZ] *= 185 / rGal; }
+
+    // Gentle planet surface collision push-out when orbiting closely
+    if (nearestDistGal < 1.2) {
+      for (let i = 0; i < nearestSys.bodies.length; i++) {
+        const b = nearestSys.bodies[i];
+        const lp = bodyWorldLocal(nearestSys, i, F[TIME]);
+        const rx = (F[GX] - nearestSys.gal[0]) * LOC_PER_GAL - lp[0];
+        const ry = (F[GY] - nearestSys.gal[1]) * LOC_PER_GAL - lp[1];
+        const rz = (F[GZ] - nearestSys.gal[2]) * LOC_PER_GAL - lp[2];
+        const d = hypot(rx, ry, rz);
+        const minR = b.radius * (b.type === BODY_BH ? 2.4 : 1.16);
+        if (d > 1e-4 && d < minR) {
+          const push = (minR - d) / LOC_PER_GAL;
+          F[GX] += (rx / d) * push;
+          F[GY] += (ry / d) * push;
+          F[GZ] += (rz / d) * push;
+        }
+      }
+    }
+    speedGal = hypot(F[VX], F[VY], F[VZ]);
   }
-  F[CX] = nx; F[CY] = ny; F[CZ] = nz;
 
-  if (tickAudio) tickAudio(clamp(hypot(F[VX], F[VZ]) / 12, 0, 1), S.wind);
-
+  if (tickAudio) tickAudio(clamp(speedGal / 12.0, 0, 1));
   render();
 
-  if (hud) {
+  if (!menu && qs.get('ui') !== '0') {
+    const inSys = nearestDistGal < 1.1;
+    const curSys = inSys ? nearestSys : SYSTEMS[7];
+    if (inSys) {
+      hudName.textContent = curSys.name;
+      hudSub.textContent = curSys.sub + ' · ' + curSys.spectral;
+    } else {
+      const distCore = (hypot(F[GX], F[GY], F[GZ]) * 500).toFixed(0);
+      hudName.textContent = 'Interstellar Space';
+      hudSub.textContent = `${distCore} ly from Galactic Core · Next: ${SYSTEMS[targetSysIdx].name}`;
+    }
+  }
+
+  if (showStats) {
     hN++; hT += dtr / 1000;
-    if (hT > 0.45) {
-      const mode = freeFly ? 'Fly' : 'Walk';
-      info.textContent = `${(hN / hT).toFixed(0)} fps · GPU ${F[GPU].toFixed(2)} ms · ${W}x${H} · ${mode}`;
+    if (hT > 0.4) {
+      const lyS = (speedGal * 500).toFixed(1);
+      hudStats.textContent = `${(hN / hT).toFixed(0)} fps · GPU ${F[GPU].toFixed(2)} ms · ${W}x${H} · ${lyS} ly/s`;
       hN = 0; hT = 0;
     }
   }
@@ -709,38 +637,45 @@ const ui = (m) => {
 };
 
 const panel = $('panel');
-for (const [k, id] of [['bhScale', 'bh'], ['diskTilt', 'tilt'], ['exposure', 'exp'], ['bloom', 'blm'], ['dof', 'dof'], ['wind', 'wnd']]) {
+for (const [k, id] of [['exposure', 'exp'], ['bloom', 'blm'], ['nebula', 'neb'], ['starBright', 'str'], ['speedMul', 'spd']]) {
   const inp = $('s_' + id), val = $('v_' + id);
-  inp.addEventListener('input', () => {
-    S[k] = parseFloat(inp.value);
-    val.textContent = S[k].toFixed(2);
-  });
+  inp.addEventListener('input', () => { S[k] = parseFloat(inp.value); val.textContent = S[k].toFixed(2); });
 }
+
+addEventListener('wheel', (e) => {
+  if (menu) return;
+  S.speedMul = clamp(S.speedMul * (e.deltaY < 0 ? 1.15 : 0.87), 0.15, 6.0);
+  $('s_spd').value = String(clamp(S.speedMul, 0.2, 3.0));
+  $('v_spd').textContent = S.speedMul.toFixed(2);
+}, { passive: true });
 
 addEventListener('keydown', (e) => {
   if (e.code === 'KeyM' && !e.repeat) { sound(); mute(); return; }
-  if (e.code === 'KeyH' && !e.repeat) { hud = !hud; if (!hud) info.textContent = ''; return; }
+  if (e.code === 'KeyH' && !e.repeat) { showStats = !showStats; if (!showStats) hudStats.textContent = ''; return; }
   if (menu) return;
   sound();
   switch (e.code) {
-    case 'KeyW': kf = 1; break; case 'KeyS': kb = 1; break;
-    case 'KeyA': kl = 1; break; case 'KeyD': kr = 1; break;
-    case 'KeyE': case 'Space': ku = 1; break;
-    case 'KeyQ': case 'KeyC': kd = 1; break;
+    case 'KeyW': kf = 1; warpActive = false; break;
+    case 'KeyS': kb = 1; warpActive = false; break;
+    case 'KeyA': kl = 1; warpActive = false; break;
+    case 'KeyD': kr = 1; warpActive = false; break;
+    case 'KeyE': case 'Space': ku = 1; warpActive = false; break;
+    case 'KeyQ': case 'KeyC': kd = 1; warpActive = false; break;
     case 'ShiftLeft': case 'ShiftRight': ks = 1; break;
     default:
       if (!e.repeat) {
         if (e.code === 'Escape') {
           if (panel.classList.contains('open')) panel.classList.remove('open');
           else ui(true);
-        } else if (e.code === 'KeyF') {
-          freeFly = !freeFly;
-          showCap(freeFly ? 'Free-Fly Mode' : 'Grounded Walk Mode');
+        } else if (e.code === 'KeyN') {
+          warpToSystem((activeSysIdx + 1) % SYSTEMS.length);
+        } else if (e.code === 'KeyB') {
+          warpToSystem((activeSysIdx - 1 + SYSTEMS.length) % SYSTEMS.length);
         } else if (e.code === 'KeyP') {
           panel.classList.toggle('open');
           if (panel.classList.contains('open') && document.pointerLockElement) document.exitPointerLock?.();
-        } else if (e.code >= 'Digit1' && e.code <= 'Digit6') {
-          applyPose(e.code.charCodeAt(5) - 49);
+        } else if (e.code >= 'Digit1' && e.code <= 'Digit8') {
+          warpToSystem(e.code.charCodeAt(5) - 49);
         }
       }
   }
@@ -762,41 +697,37 @@ canvas.addEventListener('click', () => {
 });
 addEventListener('mousemove', (e) => {
   if (document.pointerLockElement === canvas || (!menu && (e.buttons & 1))) {
-    mdx += e.movementX;
-    mdy += e.movementY;
+    mdx += e.movementX; mdy += e.movementY;
+    if (e.buttons & 1) warpActive = false;
   }
 });
 addEventListener('blur', release);
 addEventListener('resize', resize);
 
-$('d').onclick = () => {
-  sound();
-  ui(false);
-  $('d').textContent = 'Resume';
-  capture();
-};
+$('d').onclick = () => { sound(); ui(false); $('d').textContent = 'Resume'; capture(); };
 $('o').onclick = () => ui(true);
 $('q').querySelectorAll('button').forEach((b, i) => {
   const tier = 2 - i;
   if (tier === LV) b.className = 'on';
-  else b.onclick = () => { keep('earthly', tier); location.reload(); };
+  else b.onclick = () => { keep('earthly_gal', tier); location.reload(); };
 });
 document.addEventListener('pointerlockchange', () => {
   if (!menu && !panel.classList.contains('open')) body.className = document.pointerLockElement === canvas ? 'g p' : 'g';
 });
 
 // ---------------------------------------------------------------- boot & warm-up
-const startPose = (Number(qs.get('pose')) || 1) - 1;
-applyPose(startPose, true);
+// Default start: Galactic Zenith overview (8) or ?sys=1..8
+const startSys = (Number(qs.get('sys') || qs.get('pose')) || 8) - 1;
+snapToSystem(startSys);
 resize();
 
-await say('Igniting event horizon…', 0.96, 300);
-keep('earthlyLoad', 1);
-addEventListener('pagehide', () => keep('earthlyLoad', ''));
+await say('Igniting stellar cores…', 0.96, 300);
+keep('earthlyGalLoad', 1);
+addEventListener('pagehide', () => keep('earthlyGalLoad', ''));
 
 render();
 await Q.onSubmittedWorkDone();
-setTimeout(keep, 10000, 'earthlyLoad', '');
+setTimeout(keep, 10000, 'earthlyGalLoad', '');
 
 ui(menu);
 requestAnimationFrame((t) => { F[LAST] = t; requestAnimationFrame(frame); });

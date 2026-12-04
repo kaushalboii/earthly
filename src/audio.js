@@ -1,8 +1,8 @@
 // ============================================================================
-// procedural audio: cosmic sub-bass, prairie wind, and soft organ/pad fifths
+// procedural audio: deep space sub-bass, warp shimmer, and harmonic fifths
 // ============================================================================
 let AC, OUT, muted = false;
-const VOL = 0.72;
+const VOL = 0.68;
 
 function mkSound(ac) {
   const sr = ac.sampleRate;
@@ -18,29 +18,22 @@ function mkSound(ac) {
   const noise = (secs, f) => {
     const n = (sr * secs) | 0;
     const b = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: sr });
-    f(b.getChannelData(0), n);
-    f(b.getChannelData(1), n);
+    f(b.getChannelData(0), n); f(b.getChannelData(1), n);
     return b;
   };
 
-  // Seamless brown/pink wind bed loop
   const nb = noise(12, (d, n) => {
     for (let i = 0, b = 0; i < n + 4096; i++) {
-      b = (b + 0.024 * (rnd() * 2 - 1)) / 1.024;
-      if (i < n) d[i] = b * 3.4;
-      else {
-        const k = (i - n) / 4096;
-        d[i - n] = d[i - n] * k + b * 3.4 * (1 - k);
-      }
+      b = (b + 0.02 * (rnd() * 2 - 1)) / 1.02;
+      if (i < n) d[i] = b * 3.2;
+      else { const k = (i - n) / 4096; d[i - n] = d[i - n] * k + b * 3.2 * (1 - k); }
     }
   });
-
-  // Vast cosmic hall reverb impulse (6 s)
   const ir = noise(6, (d, n) => {
     for (let i = 0, b = 0; i < n; i++) {
       const t = i / sr;
-      b += (rnd() * 2 - 1 - b) * (0.03 + 0.35 * exp(-t * 1.4));
-      d[i] = b * (1 - exp(-t * 20)) * exp(-t * 1.15) * (1 - i / n);
+      b += (rnd() * 2 - 1 - b) * (0.028 + 0.32 * exp(-t * 1.3));
+      d[i] = b * (1 - exp(-t * 18)) * exp(-t * 1.1) * (1 - i / n);
     }
   });
 
@@ -48,51 +41,47 @@ function mkSound(ac) {
   const out = OUT = G(0, lim);
   const wet = N(ConvolverNode, { buffer: ir }, out);
 
-  // Deep gravitational horizon sub-rumble
-  const sub = G(0.28, out);
-  N(AudioBufferSourceNode, { buffer: nb, loop: true, playbackRate: 0.72 }, BQ('lowpass', 110, 0.8, sub));
-  lfo(0.05, 0.09, sub.gain);
+  // Sub-bass cosmic rumble
+  const sub = G(0.24, out);
+  N(AudioBufferSourceNode, { buffer: nb, loop: true, playbackRate: 0.65 }, BQ('lowpass', 95, 0.8, sub));
+  lfo(0.045, 0.08, sub.gain);
 
-  // Prairie grass wind sweep
-  const windG = G(0.18, out, G(0.45, wet));
-  const windF = BQ('bandpass', 360, 0.65, windG);
-  N(AudioBufferSourceNode, { buffer: nb, loop: true, playbackRate: 1.0 }, windF);
-  lfo(0.08, 120, windF.frequency);
-  lfo(0.11, 0.07, windG.gain);
+  // Warp engine / solar wind hiss reactive to speed
+  const warpG = G(0.05, out, G(0.5, wet));
+  const warpF = BQ('bandpass', 240, 0.8, warpG);
+  N(AudioBufferSourceNode, { buffer: nb, loop: true, playbackRate: 1.0 }, warpF);
 
-  // Warm Interstellar-inspired organ/pad fifths in A minor / C (A1, E2, A2, E3, B3, C#4 subtle)
-  const pad = G(0.75, out, G(1.6, wet));
-  const freqs = [55.0, 82.41, 110.0, 164.81, 220.0, 246.94];
-  freqs.forEach((f, i) => {
-    const g = G(0.019 - i * 0.0022, pad);
-    const l = lfo(0.04 + i * 0.011, 0.005, g.gain);
-    void l;
+  // Deep D-minor / suspended cosmic pad
+  const pad = G(0.7, out, G(1.7, wet));
+  [58.27, 87.31, 116.54, 174.61, 220.0, 261.63].forEach((f, i) => {
+    const g = G(0.018 - i * 0.002, pad);
+    lfo(0.035 + i * 0.01, 0.004, g.gain);
     N(OscillatorNode, { type: i < 2 ? 'triangle' : 'sine', frequency: f }, g);
-    N(OscillatorNode, { type: 'sine', frequency: f + rr(0.04, 0.14) }, g);
+    N(OscillatorNode, { type: 'sine', frequency: f + rr(0.04, 0.12) }, g);
   });
 
-  // Occasional soft high harmonic bell shimmer
   const pool = Array.from({ length: 3 }, () => {
-    const p = N(StereoPannerNode, {}, out, G(1.5, wet));
+    const p = N(StereoPannerNode, {}, out, G(1.6, wet));
     const g = G(0, p);
     return { p, g, o: N(OscillatorNode, { type: 'sine' }, g) };
   });
-  const SCALE = [0, 2, 4, 7, 9, 12, 14, 16]; // A major pentatonic shimmer
-  let tNext = ac.currentTime + 2.5;
+  const SCALE = [0, 3, 5, 7, 10, 12, 14, 19];
+  let tNext = ac.currentTime + 2.0;
   out.gain.setTargetAtTime(VOL, ac.currentTime, 1.4);
 
-  return (speed01, windMul) => {
+  return (speed01) => {
     const now = ac.currentTime, t = now + 0.05;
-    windG.gain.setTargetAtTime((0.12 + 0.16 * speed01) * clamp(windMul, 0.2, 2.0), t, 0.4);
+    warpG.gain.setTargetAtTime(0.04 + 0.24 * speed01, t, 0.35);
+    warpF.frequency.setTargetAtTime(180 + 750 * speed01, t, 0.35);
     if (t > tNext) {
       const v = pool.shift(); pool.push(v);
-      const f = 440 * pow(2, SCALE[(rnd() * SCALE.length) | 0] / 12);
-      v.p.pan.setValueAtTime(rr(-0.7, 0.7), t);
+      const f = 349.23 * pow(2, SCALE[(rnd() * SCALE.length) | 0] / 12);
+      v.p.pan.setValueAtTime(rr(-0.75, 0.75), t);
       v.o.frequency.setValueAtTime(f, t);
       v.g.gain.setValueAtTime(0, t);
-      v.g.gain.linearRampToValueAtTime(rr(0.015, 0.03), t + 0.35);
-      v.g.gain.setTargetAtTime(0, t + 0.4, 1.2);
-      tNext = t + rr(3.5, 9.5);
+      v.g.gain.linearRampToValueAtTime(rr(0.012, 0.026), t + 0.4);
+      v.g.gain.setTargetAtTime(0, t + 0.45, 1.3);
+      tNext = t + rr(3.5, 9.0);
     }
   };
 }

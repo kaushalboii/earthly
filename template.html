@@ -3,50 +3,56 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Earthly — Under the Event Horizon</title>
+<title>Earthly — Full Galaxy Explorer</title>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html,body{width:100%;height:100%;overflow:hidden;background:#07050c;color:#f5ead8;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#020308;color:#eef3ff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;user-select:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;transition:filter .5s ease}
-body.m #c,body.l #c{filter:blur(10px) brightness(.72)}
+body.m #c,body.l #c{filter:blur(10px) brightness(.7)}
 body.g.p #c{cursor:none}
 #load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:20;pointer-events:none;opacity:0;transition:opacity .4s}
 body.l #load{opacity:1;pointer-events:auto}
-#load h1{font-size:22px;letter-spacing:.38em;font-weight:300;text-transform:uppercase;color:#ffdca8}
-#bar{width:260px;height:2px;background:rgba(255,220,168,.18);overflow:hidden;border-radius:2px}
-#b{width:100%;height:100%;background:linear-gradient(90deg,#9b6dff,#ffbe6b);transform-origin:left;transform:scaleX(0)}
-#s{font-size:12px;letter-spacing:.08em;color:#cbbcd8;text-align:center;max-width:420px;line-height:1.5}
+#load h1{font-size:22px;letter-spacing:.42em;font-weight:300;text-transform:uppercase;color:#d6e5ff}
+#bar{width:260px;height:2px;background:rgba(160,200,255,.16);overflow:hidden;border-radius:2px}
+#b{width:100%;height:100%;background:linear-gradient(90deg,#5299ff,#ffbe6b);transform-origin:left;transform:scaleX(0)}
+#s{font-size:12px;letter-spacing:.08em;color:#a8b8d8;text-align:center;max-width:420px;line-height:1.5}
 body.e #bar{display:none}
 body.e #s{color:#ff9e9e;font-size:14px}
 #menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:15;opacity:0;pointer-events:none;transition:opacity .45s;padding:24px}
 body.m #menu{opacity:1;pointer-events:auto}
-.card{width:min(540px,100%);padding:30px 32px;background:rgba(11,8,20,.72);border:1px solid rgba(255,205,135,.18);border-radius:14px;backdrop-filter:blur(16px);box-shadow:0 24px 80px rgba(0,0,0,.65)}
-.card h1{font-size:28px;font-weight:300;letter-spacing:.34em;text-transform:uppercase;color:#ffdfb3}
-.sub{margin-top:6px;font-size:13px;color:#bdaec9;line-height:1.5}
+.card{width:min(560px,100%);padding:30px 32px;background:rgba(6,10,22,.76);border:1px solid rgba(145,190,255,.22);border-radius:14px;backdrop-filter:blur(18px);box-shadow:0 24px 90px rgba(0,0,0,.72)}
+.card h1{font-size:28px;font-weight:300;letter-spacing:.36em;text-transform:uppercase;color:#e6f0ff}
+.sub{margin-top:6px;font-size:13px;color:#a8b8d8;line-height:1.55}
 .cta{margin-top:20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-button{font:inherit;cursor:pointer;border:1px solid rgba(255,212,150,.28);background:rgba(255,200,120,.1);color:#ffebd0;border-radius:8px;padding:9px 16px;font-size:13px;transition:background .18s,border-color .18s,transform .12s}
-button:hover{background:rgba(255,200,120,.22);border-color:rgba(255,220,170,.55)}
+button{font:inherit;cursor:pointer;border:1px solid rgba(155,198,255,.28);background:rgba(120,175,255,.1);color:#eef4ff;border-radius:8px;padding:9px 16px;font-size:13px;transition:background .18s,border-color .18s,transform .12s}
+button:hover{background:rgba(120,175,255,.22);border-color:rgba(180,215,255,.55)}
 button:active{transform:scale(.98)}
-#d{background:linear-gradient(135deg,rgba(255,180,90,.28),rgba(130,90,220,.24));border-color:rgba(255,210,145,.55);font-weight:600;padding:10px 24px;letter-spacing:.06em}
+#d{background:linear-gradient(135deg,rgba(82,153,255,.32),rgba(255,175,90,.24));border-color:rgba(175,215,255,.55);font-weight:600;padding:10px 24px;letter-spacing:.06em}
 #q{margin-left:auto;display:flex;gap:6px}
 #q button{padding:7px 11px;font-size:12px;opacity:.72}
-#q button.on{opacity:1;background:rgba(255,200,120,.26);border-color:#ffd08a}
-.keys{margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;font-size:12px;color:#cbbcd8;border-top:1px solid rgba(255,255,255,.08);padding-top:16px}
+#q button.on{opacity:1;background:rgba(120,175,255,.28);border-color:#98c4ff}
+.keys{margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;font-size:12px;color:#b8c7e4;border-top:1px solid rgba(255,255,255,.08);padding-top:16px}
 .keys div{display:flex;justify-content:space-between;gap:8px}
-kbd{font:11px ui-monospace,SFMono-Regular,Menlo,monospace;padding:2px 6px;border-radius:4px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);color:#ffdfb3}
+kbd{font:11px ui-monospace,SFMono-Regular,Menlo,monospace;padding:2px 6px;border-radius:4px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);color:#d6e6ff}
 #w{margin-top:12px;font-size:11px;color:#ffb98a;opacity:.85}
-#i{position:fixed;top:12px;left:14px;z-index:10;font:11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:rgba(255,232,196,.85);text-shadow:0 1px 3px rgba(0,0,0,.9);pointer-events:none;white-space:pre}
-#o{position:fixed;top:12px;right:14px;z-index:12;padding:6px 10px;font-size:14px;opacity:0;pointer-events:none}
+#hud{position:fixed;top:16px;left:18px;z-index:10;pointer-events:none;opacity:0;transition:opacity .35s}
+body.g #hud{opacity:1}
+#hudName{font-size:14px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#eef4ff;text-shadow:0 1px 8px rgba(0,0,0,.9)}
+#hudSub{margin-top:3px;font-size:11px;letter-spacing:.06em;color:rgba(195,216,255,.82);text-shadow:0 1px 6px rgba(0,0,0,.9)}
+#hudStats{margin-top:6px;font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:rgba(255,220,165,.88);text-shadow:0 1px 4px rgba(0,0,0,.95);white-space:pre}
+#navHint{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:10;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:rgba(210,226,255,.68);text-shadow:0 1px 6px rgba(0,0,0,.95);pointer-events:none;opacity:0;transition:opacity .4s}
+body.g #navHint{opacity:1}
+#reticle{position:fixed;z-index:9;width:24px;height:24px;margin:-12px 0 0 -12px;border:1px solid rgba(155,210,255,.55);border-radius:50%;pointer-events:none;display:none;box-shadow:0 0 10px rgba(100,175,255,.35)}
+#reticle span{position:absolute;top:27px;left:50%;transform:translateX(-50%);white-space:nowrap;font:10px ui-monospace,SFMono-Regular,Menlo,monospace;color:rgba(195,225,255,.85);text-shadow:0 1px 4px #000}
+#o{position:fixed;top:14px;right:14px;z-index:12;padding:6px 10px;font-size:14px;opacity:0;pointer-events:none}
 body.g #o{opacity:.75;pointer-events:auto}
 body.g #o:hover{opacity:1}
-#panel{position:fixed;top:52px;right:14px;width:270px;padding:14px 16px;background:rgba(12,9,22,.82);border:1px solid rgba(255,210,145,.2);border-radius:10px;backdrop-filter:blur(14px);z-index:14;display:none;font-size:12px}
+#panel{position:fixed;top:54px;right:14px;width:270px;padding:14px 16px;background:rgba(8,12,26,.84);border:1px solid rgba(150,195,255,.22);border-radius:10px;backdrop-filter:blur(14px);z-index:14;display:none;font-size:12px}
 #panel.open{display:block}
-#panel h2{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#ffd08a;margin-bottom:10px;font-weight:600}
+#panel h2{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#9cc6ff;margin-bottom:10px;font-weight:600}
 .row{margin-bottom:9px}
-.row label{display:flex;justify-content:space-between;color:#d6c7e2;margin-bottom:3px}
-.row input[type=range]{width:100%;accent-color:#ffb866}
-.cap{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,224,180,.78);text-shadow:0 1px 6px rgba(0,0,0,.9);pointer-events:none;opacity:0;transition:opacity .4s;z-index:10}
-.cap.show{opacity:1}
+.row label{display:flex;justify-content:space-between;color:#cddcf5;margin-bottom:3px}
+.row input[type=range]{width:100%;accent-color:#68adff}
 </style>
 </head>
 <body class="l">
@@ -54,41 +60,45 @@ body.g #o:hover{opacity:1}
 <div id="load">
   <h1>Earthly</h1>
   <div id="bar"><div id="b"></div></div>
-  <div id="s">Waking WebGPU…</div>
+  <div id="s">Charting spiral arms…</div>
 </div>
 <div id="menu">
   <div class="card">
     <h1>Earthly</h1>
-    <p class="sub">A procedural prairie and violet meadow beneath a colossal black hole. Zero textures, zero 3D models, zero audio files — rendered directly with WebGPU.</p>
+    <p class="sub">First-person WebGPU galaxy &amp; exoplanet explorer. Fly seamlessly from a 220,000-star volumetric spiral galaxy straight into ray-traced star systems, black holes, ringed giants, and living worlds.</p>
     <div class="cta">
-      <button id="d">Enter World</button>
+      <button id="d">Launch Flight</button>
       <div id="q"><button>Low</button><button>Med</button><button>High</button></div>
     </div>
     <div class="keys">
-      <div><span>Move</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></div>
+      <div><span>Fly</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></div>
       <div><span>Look</span><span><kbd>Mouse</kbd></span></div>
-      <div><span>Up / Down</span><span><kbd>E</kbd> / <kbd>Q</kbd></span></div>
-      <div><span>Sprint</span><span><kbd>Shift</kbd></span></div>
-      <div><span>Viewpoints</span><span><kbd>1</kbd> – <kbd>6</kbd></span></div>
-      <div><span>Walk / Fly</span><span><kbd>F</kbd></span></div>
+      <div><span>Up / Down</span><span><kbd>Space</kbd> / <kbd>C</kbd></span></div>
+      <div><span>Warp Speed</span><span><kbd>Scroll</kbd> / <kbd>Shift</kbd></span></div>
+      <div><span>Next / Prev System</span><span><kbd>N</kbd> / <kbd>B</kbd></span></div>
+      <div><span>Jump to System</span><span><kbd>1</kbd> – <kbd>8</kbd></span></div>
       <div><span>Settings / Stats</span><span><kbd>P</kbd> / <kbd>H</kbd></span></div>
-      <div><span>Sound / Menu</span><span><kbd>M</kbd> / <kbd>Esc</kbd></span></div>
+      <div><span>Audio / Menu</span><span><kbd>M</kbd> / <kbd>Esc</kbd></span></div>
     </div>
     <p id="w" hidden>Best experienced in desktop Chrome or Edge with WebGPU enabled.</p>
   </div>
 </div>
-<div id="i"></div>
+<div id="hud">
+  <div id="hudName"></div>
+  <div id="hudSub"></div>
+  <div id="hudStats"></div>
+</div>
+<div id="reticle"><span id="retLbl"></span></div>
+<div id="navHint">[N] Next System · [B] Previous · [1–8] Jump · [Scroll] Speed · [P] Optics</div>
 <button id="o" title="Menu (Esc)">☰</button>
 <div id="panel">
-  <h2>Horizon &amp; Lens</h2>
-  <div class="row"><label><span>Black Hole Size</span><span id="v_bh">1.00</span></label><input id="s_bh" type="range" min="0.55" max="1.65" step="0.01" value="1.00"></div>
-  <div class="row"><label><span>Disk Tilt</span><span id="v_tilt">0.12</span></label><input id="s_tilt" type="range" min="0.01" max="0.45" step="0.01" value="0.12"></div>
-  <div class="row"><label><span>Exposure</span><span id="v_exp">1.15</span></label><input id="s_exp" type="range" min="0.60" max="2.00" step="0.02" value="1.15"></div>
-  <div class="row"><label><span>Bloom</span><span id="v_blm">0.55</span></label><input id="s_blm" type="range" min="0.00" max="1.20" step="0.02" value="0.55"></div>
-  <div class="row"><label><span>Depth of Field</span><span id="v_dof">0.70</span></label><input id="s_dof" type="range" min="0.00" max="1.50" step="0.02" value="0.70"></div>
-  <div class="row"><label><span>Wind Speed</span><span id="v_wnd">1.00</span></label><input id="s_wnd" type="range" min="0.00" max="2.50" step="0.05" value="1.00"></div>
+  <h2>Optics &amp; Galaxy</h2>
+  <div class="row"><label><span>Exposure</span><span id="v_exp">1.05</span></label><input id="s_exp" type="range" min="0.50" max="2.00" step="0.02" value="1.05"></div>
+  <div class="row"><label><span>Bloom</span><span id="v_blm">0.42</span></label><input id="s_blm" type="range" min="0.00" max="1.20" step="0.02" value="0.42"></div>
+  <div class="row"><label><span>Nebula &amp; Dust</span><span id="v_neb">1.00</span></label><input id="s_neb" type="range" min="0.20" max="2.00" step="0.05" value="1.00"></div>
+  <div class="row"><label><span>Star Brightness</span><span id="v_str">1.00</span></label><input id="s_str" type="range" min="0.30" max="2.20" step="0.05" value="1.00"></div>
+  <div class="row"><label><span>Flight Speed</span><span id="v_spd">1.00</span></label><input id="s_spd" type="range" min="0.20" max="3.00" step="0.05" value="1.00"></div>
 </div>
-<div id="cap" class="cap"></div>
 <script>/*SCRIPT*/</script>
 </body>
 </html>

@@ -1,273 +1,234 @@
 // ============================================================================
-// procedural world: terrain, farmhouse, pickup truck, astronaut, grass & sparks
+// full 4-arm spiral galaxy + 8 explorable hero star systems
 // ============================================================================
-const CELLS = 16;
-const WORLD_R = 136;
-const CELL_W = (WORLD_R * 2) / CELLS;
+// Galaxy coordinates: 1.0 unit ~ 500 light-years (galaxy radius ~ 115 units)
+// System local coordinates: 1.0 unit ~ 2,000 km (planets r ~ 1.2..5.5, orbits 18..75)
 
-const HOUSE_POS = [-9, 42];
-const TRUCK_POS = [5.5, 46];
-const ASTRO_POS = [-1.6, -29];
+const BODY_STAR = 0;
+const BODY_TERRAN = 1;
+const BODY_GAS = 2;
+const BODY_LAVA = 3;
+const BODY_ICE = 4;
+const BODY_ROCK = 5;
+const BODY_BH = 6;
+const BODY_PULSAR = 7;
 
-function buildTerrainMesh() {
-  const N = 136;
-  const span = 220;
-  const step = (span * 2) / N;
-  const nv = (N + 1) * (N + 1);
-  const vb = new Float32Array(nv * 8);
-  const ib = new Uint32Array(N * N * 6);
+// 8 curated star systems arranged from the Galactic Core outward along the spiral arms.
+// Each system has:
+//   gal: [x, y, z] in galaxy space
+//   approach: camera arrival offset in local system coordinates
+//   lookOffset: initial look target offset in local system coordinates
+//   bodies: list of celestial objects (stars, black holes, pulsars, planets, moons, rings)
+const SYSTEMS = [
+  {
+    id: 0,
+    name: 'Sagittarius Core',
+    sub: 'Supermassive Black Hole · S-Star Cluster',
+    spectral: 'SMBH · 4.3M M☉',
+    gal: [0.0, 0.0, 0.0],
+    approach: [14.5, 4.2, 26.0],
+    look: [0.0, 0.0, 0.0],
+    nebTint: [1.0, 0.68, 0.34],
+    nebStrength: 0.45,
+    bodies: [
+      { type: BODY_BH, pos: [0, 0, 0], radius: 3.4, ringIn: 5.8, ringOut: 22.0, col: [1.0, 0.65, 0.25], seed: 1.1, orbitR: 0, orbitSpd: 0 },
+      { type: BODY_STAR, pos: [-22, 2.5, -14], radius: 1.65, col: [0.68, 0.84, 1.0], seed: 2.3, orbitR: 26, orbitSpd: 0.16 },
+      { type: BODY_STAR, pos: [19, -3.0, -21], radius: 1.35, col: [1.0, 0.78, 0.48], seed: 4.7, orbitR: 28, orbitSpd: -0.12 },
+      { type: BODY_LAVA, pos: [15, 0.4, 13], radius: 1.15, col: [1.0, 0.45, 0.14], seed: 8.2, orbitR: 20, orbitSpd: 0.22 },
+    ],
+  },
+  {
+    id: 1,
+    name: 'Carina Nursery',
+    sub: 'Binary O-Type Giants · Ionized Nebula Pillars',
+    spectral: 'O4V + O6V · H-II Region',
+    gal: [22.0, 1.1, -18.0],
+    approach: [-6.0, 3.8, 34.0],
+    look: [1.0, 0.2, 0.0],
+    nebTint: [1.0, 0.28, 0.62],
+    nebStrength: 1.35,
+    bodies: [
+      { type: BODY_STAR, pos: [-3.8, 0.4, -2.0], radius: 3.2, col: [0.58, 0.78, 1.0], seed: 11.4, orbitR: 4.2, orbitSpd: 0.25 },
+      { type: BODY_STAR, pos: [4.2, -0.3, 1.8], radius: 2.4, col: [0.92, 0.96, 1.0], seed: 13.7, orbitR: 4.5, orbitSpd: 0.25 },
+      { type: BODY_GAS, pos: [12.0, -0.6, 14.5], radius: 2.8, col: [0.45, 0.72, 1.0], ringIn: 3.7, ringOut: 6.4, seed: 15.9, orbitR: 18.8, orbitSpd: 0.08 },
+      { type: BODY_ROCK, pos: [16.5, 0.3, 16.0], radius: 0.62, col: [0.65, 0.58, 0.62], seed: 19.1, orbitR: 23.0, orbitSpd: 0.14 },
+    ],
+  },
+  {
+    id: 2,
+    name: 'Aurelia Prime',
+    sub: 'Ringed Jovian Giant · Cassini Band System',
+    spectral: 'K1V · Gas Giant + Rings',
+    gal: [44.0, -0.8, 12.0],
+    approach: [14.0, 4.6, 22.0],
+    look: [3.0, 0.2, 2.0],
+    nebTint: [0.42, 0.68, 1.0],
+    nebStrength: 0.45,
+    bodies: [
+      { type: BODY_STAR, pos: [26.0, 10.0, 22.0], radius: 3.4, col: [1.0, 0.78, 0.46], seed: 21.0, orbitR: 0, orbitSpd: 0 },
+      { type: BODY_GAS, pos: [3.0, 0.0, 2.0], radius: 4.6, col: [0.92, 0.74, 0.54], ringIn: 6.1, ringOut: 11.8, seed: 24.6, orbitR: 44, orbitSpd: 0.03 },
+      { type: BODY_ICE, pos: [13.5, 1.1, 8.2], radius: 0.95, col: [0.74, 0.85, 0.96], seed: 27.3, orbitR: 12.2, orbitSpd: 0.15, parent: 1 },
+      { type: BODY_ROCK, pos: [-7.2, -0.7, 9.5], radius: 0.58, col: [0.62, 0.56, 0.50], seed: 29.8, orbitR: 12.8, orbitSpd: -0.18, parent: 1 },
+    ],
+  },
+  {
+    id: 3,
+    name: 'Gaia-9 Haven',
+    sub: 'Terran Ocean World · Clouds & Rayleigh Sky',
+    spectral: 'G2V · Habitable Exoplanet',
+    gal: [58.0, 0.5, 38.0],
+    approach: [6.5, 2.4, 14.5],
+    look: [1.0, 0.0, 0.5],
+    nebTint: [0.35, 0.75, 1.0],
+    nebStrength: 0.30,
+    bodies: [
+      { type: BODY_STAR, pos: [28.0, 8.0, 18.0], radius: 3.2, col: [1.0, 0.94, 0.82], seed: 31.2, orbitR: 0, orbitSpd: 0 },
+      { type: BODY_TERRAN, pos: [1.0, 0.0, 0.5], radius: 3.6, col: [0.24, 0.52, 0.94], seed: 33.8, orbitR: 51, orbitSpd: 0.025 },
+      { type: BODY_ROCK, pos: [9.8, 1.0, 4.4], radius: 0.92, col: [0.68, 0.66, 0.64], seed: 36.1, orbitR: 9.6, orbitSpd: 0.12, parent: 1 },
+    ],
+  },
+  {
+    id: 4,
+    name: 'Pyros Binary',
+    sub: 'Tidally Locked Magma World · Twin Suns',
+    spectral: 'M0V + B8V · Volcanic Hell',
+    gal: [-34.0, -1.2, 42.0],
+    approach: [8.8, 3.0, 15.5],
+    look: [1.0, 0.0, 0.0],
+    nebTint: [1.0, 0.36, 0.14],
+    nebStrength: 0.80,
+    bodies: [
+      { type: BODY_STAR, pos: [-26.0, 2.2, -22.0], radius: 4.5, col: [1.0, 0.52, 0.22], seed: 41.5, orbitR: 0, orbitSpd: 0 },
+      { type: BODY_STAR, pos: [-16.0, -1.5, -28.0], radius: 1.9, col: [0.65, 0.82, 1.0], seed: 43.2, orbitR: 12, orbitSpd: 0.18 },
+      { type: BODY_LAVA, pos: [1.2, 0.0, 0.0], radius: 3.3, col: [1.0, 0.35, 0.08], seed: 45.7, orbitR: 34, orbitSpd: 0.04 },
+      { type: BODY_ROCK, pos: [-6.5, 0.9, 6.2], radius: 0.72, col: [0.42, 0.34, 0.32], seed: 47.9, orbitR: 9.5, orbitSpd: 0.16, parent: 2 },
+    ],
+  },
+  {
+    id: 5,
+    name: 'Vela Pulsar',
+    sub: 'Millisecond Neutron Star · Synchrotron Jets',
+    spectral: 'PSR · Magnetized Remnant',
+    gal: [-62.0, 1.6, -16.0],
+    approach: [13.0, 4.5, 22.0],
+    look: [0.0, 0.5, 0.0],
+    nebTint: [0.45, 0.58, 1.0],
+    nebStrength: 1.15,
+    bodies: [
+      { type: BODY_PULSAR, pos: [0.0, 0.0, 0.0], radius: 1.25, col: [0.55, 0.82, 1.0], seed: 51.3, orbitR: 0, orbitSpd: 0 },
+      { type: BODY_ROCK, pos: [14.0, -1.2, 6.0], radius: 1.45, col: [0.48, 0.52, 0.62], seed: 54.0, orbitR: 15.2, orbitSpd: 0.14 },
+      { type: BODY_ICE, pos: [-11.0, 1.6, 13.5], radius: 1.9, col: [0.62, 0.78, 0.96], ringIn: 2.6, ringOut: 4.1, seed: 57.6, orbitR: 17.5, orbitSpd: -0.09 },
+    ],
+  },
+  {
+    id: 6,
+    name: 'Borealis Rim',
+    sub: 'Cryogenic Ocean Exoplanet · Full Galaxy View',
+    spectral: 'K5V · Outer Arm Edge',
+    gal: [-26.0, 8.5, -86.0],
+    approach: [7.5, 2.6, 14.0],
+    look: [0.5, 0.0, 1.0],
+    nebTint: [0.35, 0.82, 0.95],
+    nebStrength: 0.35,
+    bodies: [
+      { type: BODY_STAR, pos: [28.0, 5.0, -32.0], radius: 2.8, col: [1.0, 0.64, 0.34], seed: 61.1, orbitR: 0, orbitSpd: 0 },
+      { type: BODY_ICE, pos: [0.5, 0.0, 0.8], radius: 3.4, col: [0.72, 0.88, 1.0], ringIn: 4.5, ringOut: 7.5, seed: 63.9, orbitR: 42, orbitSpd: 0.03 },
+      { type: BODY_ROCK, pos: [-7.0, 0.8, 5.2], radius: 0.78, col: [0.58, 0.62, 0.70], seed: 66.4, orbitR: 8.6, orbitSpd: 0.17, parent: 1 },
+    ],
+  },
+  {
+    id: 7,
+    name: 'Galactic Zenith',
+    sub: 'Full 4-Arm Spiral Galaxy Overview',
+    spectral: '100,000 ly Span · High Inclination',
+    gal: [0.0, 52.0, 94.0],
+    approach: [0.0, 0.0, 0.0],
+    look: [0.0, -52.0, -94.0],
+    nebTint: [0.85, 0.75, 1.0],
+    nebStrength: 0.25,
+    bodies: [],
+  },
+];
 
-  let vi = 0;
-  for (let iz = 0; iz <= N; iz++) {
-    const z = -span + iz * step;
-    for (let ix = 0; ix <= N; ix++) {
-      const x = -span + ix * step;
-      const y = terrainY(x, z);
-      const n = terrainN(x, z);
-      vb[vi++] = x; vb[vi++] = y; vb[vi++] = z;
-      vb[vi++] = n[0]; vb[vi++] = n[1]; vb[vi++] = n[2];
-      vb[vi++] = 0; vb[vi++] = 1;
-    }
-  }
-  let ii = 0;
-  const row = N + 1;
-  for (let iz = 0; iz < N; iz++) {
-    for (let ix = 0; ix < N; ix++) {
-      const a = iz * row + ix;
-      ib[ii++] = a; ib[ii++] = a + row; ib[ii++] = a + row + 1;
-      ib[ii++] = a; ib[ii++] = a + row + 1; ib[ii++] = a + 1;
-    }
-  }
-  return { vb, ib, ni: ib.length };
-}
+// Generates ~220,000 instanced stars along a realistic 4-arm barred spiral galaxy
+// Instance layout: 32 bytes (8 floats): x, y, z, size, r, g, b, seed
+function generateGalaxyStars() {
+  rseed(4242);
+  const N_BULGE = round(55000 * STAR_MUL);
+  const N_ARMS = round(140000 * STAR_MUL);
+  const N_HALO = round(25000 * STAR_MUL);
+  const total = N_BULGE + N_ARMS + N_HALO;
+  const data = new Float32Array(total * 8);
+  let o = 0;
 
-// Builds farmhouse, pickup truck, and astronaut into one merged static solid mesh
-function buildSetPieces() {
-  const m = new MeshBuilder();
-
-  // Helper to place parts in local space of an oriented anchor (ax, ay, az, yaw)
-  const makeLocal = (ax, ay, az, yaw) => {
-    const cY = cos(yaw), sY = sin(yaw);
-    const pt = (lx, ly, lz) => [ax + lx * cY + lz * sY, ay + ly, az - lx * sY + lz * cY];
-    return {
-      box: (lx, ly, lz, sx, sy, sz, mat, extra = 1, rx = 0, ry = 0, rz = 0) => {
-        const p = pt(lx, ly, lz);
-        m.box(p[0], p[1], p[2], sx, sy, sz, mat, extra, rx, ry + yaw, rz);
-      },
-      prism: (lx, ly, lz, w, h, d, mat, extra = 1, ry = 0) => {
-        const p = pt(lx, ly, lz);
-        m.prism(p[0], p[1], p[2], w, h, d, mat, extra, ry + yaw);
-      },
-      ellipsoid: (lx, ly, lz, rx, ry, rz, su, sv, mat, extra = 1, rotX = 0, rotY = 0) => {
-        const p = pt(lx, ly, lz);
-        m.ellipsoid(p[0], p[1], p[2], rx, ry, rz, su, sv, mat, extra, rotX, rotY + yaw);
-      },
-      limb: (x0, y0, z0, x1, y1, z1, r0, r1, seg, mat, extra = 1) => {
-        const a = pt(x0, y0, z0), b = pt(x1, y1, z1);
-        m.limb(a[0], a[1], a[2], b[0], b[1], b[2], r0, r1, seg, mat, extra);
-      },
-    };
+  const pushStar = (x, y, z, sz, col, lum) => {
+    data[o++] = x; data[o++] = y; data[o++] = z; data[o++] = sz;
+    data[o++] = col[0] * lum; data[o++] = col[1] * lum; data[o++] = col[2] * lum;
+    data[o++] = rnd();
   };
 
-  // ---- 1. Farmhouse (Image 1 silhouette: 2-story gable + porch + glowing windows)
-  {
-    const hy = terrainY(HOUSE_POS[0], HOUSE_POS[1]) - 0.15;
-    const h = makeLocal(HOUSE_POS[0], hy, HOUSE_POS[1], 0.34);
-    // Main two-story timber volume & foundation
-    h.box(0, 2.5, 0, 7.2, 5.0, 6.0, 1, 0.92);
-    h.prism(0, 5.0, 0, 7.9, 2.9, 6.6, 1, 0.88);
-    // Side wing
-    h.box(-4.8, 1.75, 0.4, 3.2, 3.5, 4.6, 1, 0.9);
-    h.prism(-4.8, 3.5, 0.4, 3.7, 1.7, 5.1, 1, 0.88);
-    // Chimney
-    h.box(1.9, 6.8, -1.2, 0.8, 2.8, 0.8, 1, 0.85);
-    // Dormer on front roof slope
-    h.box(1.1, 5.5, 1.6, 1.9, 1.6, 2.0, 1, 0.92);
-    h.prism(1.1, 6.3, 1.6, 2.2, 0.9, 2.3, 1, 0.88);
-    // Front wrap porch floor, overhang roof & posts
-    h.box(0, 0.25, 3.9, 7.6, 0.45, 2.2, 1, 0.82);
-    h.box(0, 2.65, 3.9, 7.8, 0.22, 2.4, 1, 0.85, 0.16, 0, 0);
-    for (const px of [-3.4, -1.2, 1.2, 3.4]) {
-      h.box(px, 1.45, 4.85, 0.16, 2.4, 0.16, 1, 0.85);
+  // 1. Warm golden central bulge & galactic bar
+  for (let i = 0; i < N_BULGE; i++) {
+    const r = pow(rnd(), 1.85) * 24.0;
+    const th = rnd() * TAU;
+    const ph = Math.acos(rr(-1, 1));
+    // Slightly triaxial bar along X
+    let x = r * sin(ph) * cos(th) * 1.35;
+    let y = r * cos(ph) * 0.42;
+    let z = r * sin(ph) * sin(th) * 0.85;
+    // Rotate bar 28 deg
+    const cb = cos(0.49), sb = sin(0.49);
+    const rx = x * cb - z * sb, rz = x * sb + z * cb;
+    const temp = rr(3400, 6200);
+    const col = starColor(temp);
+    const lum = mix(0.65, 2.8, pow(rnd(), 3.2)) * (1.2 - 0.5 * (r / 24.0));
+    const sz = mix(0.11, 0.34, pow(rnd(), 4.5));
+    pushStar(rx, y, rz, sz, col, lum);
+  }
+
+  // 2. 4 logarithmic spiral arms with young blue giants, H-II knots, and warm disk stars
+  const ARMS = 4;
+  for (let i = 0; i < N_ARMS; i++) {
+    const arm = i % ARMS;
+    const r = 8.0 + pow(rnd(), 0.78) * 108.0;
+    const armOffset = (arm / ARMS) * TAU;
+    const windAngle = 2.65 * log(1.0 + r * 0.14);
+    // Tighter arm concentration for bright blue stars, wider scatter for older stars
+    const isYoung = rnd() < 0.34;
+    const spread = isYoung ? rr(-0.22, 0.22) * (1.0 + r * 0.008) : gauss() * 0.36;
+    const angle = armOffset + windAngle + spread;
+
+    const diskH = (isYoung ? 0.55 : 1.45) * exp(-r / 95.0) + 0.35;
+    const y = gauss() * diskH;
+    const x = cos(angle) * r;
+    const z = sin(angle) * r;
+
+    const temp = isYoung ? rr(8500, 26000) : rr(3100, 6600);
+    const col = starColor(temp);
+    // Occasional pink H-II emission star clusters along the arms
+    if (isYoung && rnd() < 0.12) {
+      col[0] = min(1.0, col[0] + 0.55);
+      col[1] *= 0.65;
+      col[2] = min(1.0, col[2] + 0.30);
     }
-    // Glowing warm windows (front, sides, upper gable, dormer)
-    h.box(-2.0, 1.65, 3.03, 1.05, 1.25, 0.12, 2, 1.05);
-    h.box( 0.0, 1.45, 3.03, 0.95, 1.85, 0.12, 2, 1.15); // porch door glass
-    h.box( 2.0, 1.65, 3.03, 1.05, 1.25, 0.12, 2, 1.0);
-    h.box(-1.6, 3.85, 3.03, 0.95, 1.15, 0.12, 2, 0.95);
-    h.box( 1.1, 5.55, 2.63, 0.95, 0.90, 0.12, 2, 1.05); // dormer window
-    // Side & back windows so it glows from every angle
-    h.box( 3.63, 1.65, -0.8, 0.12, 1.25, 1.05, 2, 0.95);
-    h.box( 3.63, 1.65,  1.2, 0.12, 1.25, 1.05, 2, 0.9);
-    h.box( 3.63, 3.85,  0.0, 0.12, 1.15, 1.00, 2, 0.9);
-    h.box(-6.43, 1.70,  0.4, 0.12, 1.15, 1.05, 2, 0.95);
-    h.box( 0.0,  1.65, -3.03, 1.15, 1.25, 0.12, 2, 0.95);
-    h.box(-1.6,  3.85, -3.03, 0.95, 1.15, 0.12, 2, 0.9);
+    const lum = mix(0.45, isYoung ? 4.2 : 2.1, pow(rnd(), 3.4));
+    const sz = mix(0.10, isYoung ? 0.42 : 0.26, pow(rnd(), 4.2));
+    pushStar(x, y, z, sz, col, lum);
   }
 
-  // ---- 2. Pickup Truck (Image 1 silhouette on the prairie track)
-  {
-    const ty = terrainY(TRUCK_POS[0], TRUCK_POS[1]) + 0.04;
-    const t = makeLocal(TRUCK_POS[0], ty, TRUCK_POS[1], 1.54);
-    // Lower chassis & fenders
-    t.box(0, 0.62, 0.25, 1.92, 0.36, 4.95, 3, 0.96);
-    // Hood (sloped slightly forward) & front grille
-    t.box(0, 0.94, -1.40, 1.88, 0.36, 1.58, 3, 0.98, -0.05, 0, 0);
-    // Truck bed walls (hollow bed silhouette)
-    t.box(-0.84, 0.98, 1.55, 0.16, 0.46, 2.25, 3, 0.95);
-    t.box( 0.84, 0.98, 1.55, 0.16, 0.46, 2.25, 3, 0.95);
-    t.box(0, 0.98, 2.60, 1.84, 0.46, 0.16, 3, 0.95);
-    // Cab base, sloped windshield & cab roof
-    t.box(0, 1.24, -0.08, 1.80, 0.42, 1.48, 3, 1.0);
-    t.box(0, 1.54, -0.08, 1.66, 0.52, 1.05, 3, 1.0);
-    t.box(0, 1.48, -0.55, 1.66, 0.55, 0.24, 4, 1.0, -0.42, 0, 0); // slanted windshield
-    t.box(0, 1.50,  0.02, 1.69, 0.44, 0.85, 4, 1.0); // side windows
-    // Bumpers & taillights
-    t.box(0, 0.44, -2.26, 1.98, 0.16, 0.18, 3, 0.9);
-    t.box(0, 0.44,  2.76, 1.98, 0.16, 0.18, 3, 0.9);
-    t.box(-0.78, 0.90, 2.70, 0.16, 0.14, 0.06, 7, 0.8);
-    t.box( 0.78, 0.90, 2.70, 0.16, 0.14, 0.06, 7, 0.8);
-    // 4 chunky tires
-    for (const wz of [-1.42, 1.52]) {
-      for (const wx of [-0.90, 0.90]) {
-        t.limb(wx - 0.14, 0.44, wz, wx + 0.14, 0.44, wz, 0.44, 0.44, 16, 4, 0.9);
-      }
-    }
+  // 3. Faint outer galactic halo & foreground stars
+  for (let i = 0; i < N_HALO; i++) {
+    const r = pow(rnd(), 0.6) * 145.0;
+    const th = rnd() * TAU;
+    const ph = Math.acos(rr(-1, 1));
+    const x = r * sin(ph) * cos(th);
+    const y = r * cos(ph) * 0.55;
+    const z = r * sin(ph) * sin(th);
+    const col = starColor(rr(3500, 12000));
+    const lum = mix(0.25, 1.8, pow(rnd(), 3.6));
+    const sz = mix(0.09, 0.25, pow(rnd(), 4.5));
+    pushStar(x, y, z, sz, col, lum);
   }
 
-  // ---- 3. Lone Astronaut in the Violet Meadow (Image 2 hero silhouette)
-  {
-    const ay = terrainY(ASTRO_POS[0], ASTRO_POS[1]) - 0.05;
-    const a = makeLocal(ASTRO_POS[0], ay, ASTRO_POS[1], 0.34);
-    // Legs planted in the deep flowers
-    a.limb(-0.14, 0.0, 0.0, -0.13, 0.84, 0.02, 0.12, 0.135, 12, 5, 0.9);
-    a.limb( 0.14, 0.0, 0.0,  0.13, 0.84, 0.02, 0.12, 0.135, 12, 5, 0.9);
-    // Torso & shoulder caps
-    a.ellipsoid(0, 1.12, 0.02, 0.24, 0.34, 0.17, 16, 12, 5, 1.0);
-    a.ellipsoid(-0.23, 1.33, 0.01, 0.10, 0.10, 0.10, 12, 10, 5, 1.0);
-    a.ellipsoid( 0.23, 1.33, 0.01, 0.10, 0.10, 0.10, 12, 10, 5, 1.0);
-    // Life-support backpack (PLSS)
-    a.box(0, 1.16, 0.20, 0.34, 0.44, 0.19, 5, 0.95);
-    // Pulsing red status beacon on upper-left backpack
-    a.ellipsoid(-0.11, 1.31, 0.305, 0.020, 0.020, 0.016, 10, 8, 7, 1.0);
-    // Neck collar ring
-    a.limb(0, 1.41, 0.0, 0, 1.47, -0.01, 0.14, 0.135, 16, 5, 0.95);
-    // Helmet shell & dark gold-tinted visor turned gently toward the black hole
-    a.ellipsoid(0, 1.60, -0.02, 0.175, 0.185, 0.185, 20, 16, 5, 1.0, -0.10, -0.18);
-    a.ellipsoid(0.02, 1.61, -0.075, 0.145, 0.135, 0.145, 18, 14, 6, 1.0, -0.12, -0.18);
-    // Arms hanging naturally into the blossoms
-    a.limb(-0.24, 1.33, 0.01, -0.32, 1.02, -0.04, 0.088, 0.076, 10, 5, 0.96);
-    a.limb(-0.32, 1.02, -0.04, -0.29, 0.76, -0.12, 0.076, 0.062, 10, 5, 0.94);
-    a.limb( 0.24, 1.33, 0.01,  0.31, 1.03, -0.03, 0.088, 0.076, 10, 5, 0.96);
-    a.limb( 0.31, 1.03, -0.03,  0.27, 0.77, -0.11, 0.076, 0.062, 10, 5, 0.94);
-  }
-
-  return m.build();
-}
-
-// ---------------------------------------------------------------- Instanced Grass, Wheat & Violet Flowers
-function makeField() {
-  rseed(101);
-  const nCells = CELLS * CELLS;
-  const cells = Array.from({ length: nCells }, () => []);
-  const cellOf = (x, z) =>
-    clamp(floor((x + WORLD_R) / CELL_W), 0, CELLS - 1) +
-    CELLS * clamp(floor((z + WORLD_R) / CELL_W), 0, CELLS - 1);
-
-  const pushBlade = (x, z, h, w, yaw, mZone, seed) => {
-    const y = terrainY(x, z) - 0.04;
-    cells[cellOf(x, z)].push(x, y, z, h, yaw, w, mZone, seed);
-  };
-
-  // Clearings inside farmhouse footprint and directly under truck wheels
-  const inHouseOrTruck = (x, z) => {
-    const dx = x - HOUSE_POS[0], dz = z - HOUSE_POS[1];
-    const cY = cos(-0.34), sY = sin(-0.34);
-    const lx = dx * cY + dz * sY, lz = -dx * sY + dz * cY;
-    if (abs(lx) < 4.3 && abs(lz - 0.8) < 4.5) return true;
-    if (lx < -3.0 && lx > -6.8 && abs(lz - 0.4) < 2.8) return true;
-    if (hypot(x - TRUCK_POS[0], z - TRUCK_POS[1]) < 2.1) return true;
-    return false;
-  };
-
-  // 1. Broad world carpet (~130k blades on High, scaled by GRASS_MUL)
-  const totalBroad = round(130000 * GRASS_MUL);
-  for (let i = 0; i < totalBroad; i++) {
-    const r = pow(rnd(), 0.72) * (WORLD_R - 2);
-    const a = rnd() * TAU;
-    const x = cos(a) * r;
-    const z = sin(a) * r;
-    if (inHouseOrTruck(x, z)) continue;
-
-    const mZone = meadowMask(x, z);
-    const cl = fbm2(x * 0.18 + 9.2, z * 0.18 - 4.7, 2);
-    const h = mix(0.60, 1.15, cl) * mix(0.95, 1.08, mZone) * rr(0.78, 1.22);
-    const w = mix(0.015, 0.028, rnd()) * (1.0 + (1.0 - GRASS_MUL) * 0.45);
-    pushBlade(x, z, h, w, rr(0, TAU), mZone, rnd());
-  }
-
-  // 2. Smooth Gaussian-tapered hero foreground density around Violet Meadow & Prairie (zero sharp edge!)
-  const heroZones = [
-    [ASTRO_POS[0] + 0.8, ASTRO_POS[1] + 2.0, 34, 56000, 1.12], // Image 2 violet meadow & bokeh foreground
-    [1.5, 58, 38, 44000, 1.0],                                 // Image 1 farmhouse & truck wheat foreground
-  ];
-  for (const [cx, cz, rad, count, hBoost] of heroZones) {
-    const n = round(count * GRASS_MUL);
-    for (let i = 0; i < n; i++) {
-      // Exponential radial distribution: dense at center, seamlessly tapering to zero by rad
-      const r = pow(rnd(), 1.45) * rad;
-      const a = rnd() * TAU;
-      const x = cx + cos(a) * r;
-      const z = cz + sin(a) * r;
-      if (abs(x) >= WORLD_R || abs(z) >= WORLD_R || inHouseOrTruck(x, z)) continue;
-      if (hypot(x - ASTRO_POS[0], z - ASTRO_POS[1]) < 0.26) continue;
-      const mZone = meadowMask(x, z);
-      const h = mix(0.66, 1.08, rnd()) * mix(0.92, 1.06, mZone) * hBoost;
-      const w = rr(0.013, 0.023) * (1.0 + (1.0 - GRASS_MUL) * 0.35);
-      pushBlade(x, z, h, w, rr(0, TAU), mZone, rnd());
-    }
-  }
-
-  // Pack contiguous instance buffer + cell ranges & vertical bounds for frustum culling
-  let totalFloats = 0;
-  for (const c of cells) totalFloats += c.length;
-  const data = new Float32Array(totalFloats);
-  const start = new Uint32Array(nCells);
-  const count = new Uint32Array(nCells);
-  const lo = new Float32Array(nCells).fill(1e9);
-  const hi = new Float32Array(nCells).fill(-1e9);
-
-  let off = 0;
-  for (let c = 0; c < nCells; c++) {
-    const arr = cells[c];
-    const nInst = arr.length / 8;
-    start[c] = off / 8;
-    count[c] = nInst;
-    for (let k = 0; k < arr.length; k += 8) {
-      const y = arr[k + 1], h = arr[k + 3];
-      if (y < lo[c]) lo[c] = y;
-      if (y + h + 0.3 > hi[c]) hi[c] = y + h + 0.3;
-    }
-    data.set(arr, off);
-    off += arr.length;
-  }
-
-  // 3. Drifting golden dust motes / bokeh sparks
-  const nSparks = round(3800 * GRASS_MUL);
-  const sparks = new Float32Array(nSparks * 8);
-  for (let i = 0; i < nSparks; i++) {
-    const nearAstro = i < nSparks * 0.45;
-    const x = nearAstro ? ASTRO_POS[0] + rr(-24, 24) : rr(-95, 95);
-    const z = nearAstro ? ASTRO_POS[1] + rr(-20, 20) : rr(-75, 75);
-    const y = terrainY(x, z) + rr(0.25, nearAstro ? 2.4 : 4.2);
-    const sz = nearAstro ? rr(0.022, 0.055) : rr(0.03, 0.075);
-    const o = i * 8;
-    sparks[o] = x; sparks[o + 1] = y; sparks[o + 2] = z; sparks[o + 3] = sz;
-    sparks[o + 4] = rr(0, TAU);
-    sparks[o + 5] = rr(0.35, 1.1);
-    sparks[o + 6] = rr(0.45, 1.35);
-    sparks[o + 7] = meadowMask(x, z);
-  }
-
-  return { data, start, count, lo, hi, sparks, nSparks };
+  return { data, count: total };
 }
