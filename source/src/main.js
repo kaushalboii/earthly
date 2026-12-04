@@ -136,8 +136,8 @@ const grassPipe = (rows) => device.createRenderPipeline({
   depthStencil: { format: DEPTH, depthWriteEnabled: true, depthCompare: 'greater' },
   multisample: { count: AA },
 });
-const pGrassHi = grassPipe(6);
-const pGrassLo = grassPipe(3);
+const pGrassHi = grassPipe(8);
+const pGrassLo = grassPipe(4);
 
 const pBird = device.createRenderPipeline({
   layout: plScene,
@@ -192,8 +192,8 @@ const POSES = [
   [0.2, terrainY(0.2, -3.8) + 1.02, -3.8, -0.6, terrainY(-0.6, -35) + 4.8, -35.0],
   // 2. Closer side-profile of Ronin hat & katana against sun limb
   [-4.2, terrainY(-4.2, -9.8) + 1.35, -9.8, 1.6, terrainY(1.6, -24) + 3.2, -24.0],
-  // 3. Under the gnarled pine tree looking across the ridge
-  [-9.5, terrainY(-9.5, -15.0) + 1.55, -15.0, 0.5, terrainY(0.5, -28) + 3.4, -28.0],
+  // 3. Under the gnarled pine tree looking across the ridge toward the sun
+  [-15.8, terrainY(-15.8, -11.6) + 1.45, -11.6, 0.2, terrainY(0.2, -32.0) + 4.4, -32.0],
   // 4. Low grass macro shot looking through swaying crimson blades
   [4.5, terrainY(4.5, -6.5) + 0.72, -6.5, -1.2, terrainY(-1.2, -28) + 3.0, -28.0],
   // 5. Elevated ridge overlook showing valley mist and mountain silhouette
@@ -363,7 +363,7 @@ function render() {
   UB[40] = rxR;
   UB[41] = terrainY(rxR, rzR) - 0.08;
   UB[42] = rzR;
-  UB[43] = atan2(-dxR, -dzR);
+  UB[43] = atan2(dxR, dzR);
 
   Q.writeBuffer(ubo, 0, UB);
   extractPlanes(UB);
@@ -403,7 +403,7 @@ function render() {
       const xc = GX0 + (cxI + 0.5) * CWX;
       const dist = hypot(xc - cx, zc - cz);
       if (dist > 26 + halfCell || dist > drawDist + halfCell) continue;
-      if (cellVisible(xc, zc, world.lo[c], world.hi[c], halfCell)) rp.draw(14, cnt, 0, world.start[c]);
+      if (cellVisible(xc, zc, world.lo[c], world.hi[c], halfCell)) rp.draw(18, cnt, 0, world.start[c]);
     }
   }
   rp.setPipeline(pGrassLo);
@@ -416,7 +416,7 @@ function render() {
       const xc = GX0 + (cxI + 0.5) * CWX;
       const dist = hypot(xc - cx, zc - cz);
       if (dist <= 26 + halfCell || dist > drawDist + halfCell) continue;
-      if (cellVisible(xc, zc, world.lo[c], world.hi[c], halfCell)) rp.draw(8, cnt, 0, world.start[c]);
+      if (cellVisible(xc, zc, world.lo[c], world.hi[c], halfCell)) rp.draw(10, cnt, 0, world.start[c]);
     }
   }
 

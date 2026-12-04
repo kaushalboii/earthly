@@ -61,18 +61,20 @@ const ridge2 = (x, z, oct = 4) => {
 // - Mist valley dip around z in [-35, -135]
 // - Asymmetric volcanic mountain ridge in the distance (z ~ -240, peak right-of-center matching reference)
 function terrainY(x, z) {
-  const fgRoll = (fbm2(x * 0.026 + 2.1, z * 0.026 - 1.4, 3) - 0.5) * 1.6;
-  const micro = (vnoise2(x * 0.14, z * 0.14) - 0.5) * 0.18;
-  const roninMound = exp(-pow(hypot(x + 2.4, z + 11.5) / 15.0, 2.0)) * 0.9;
-  const valleyDip = -7.5 * sstep(-22, -65, z) * (1.0 - sstep(-145, -210, z));
+  const fgRoll = (fbm2(x * 0.024 + 2.1, z * 0.024 - 1.4, 3) - 0.5) * 1.9;
+  const micro = (vnoise2(x * 0.16, z * 0.16) - 0.5) * 0.22;
+  const roninMound = exp(-pow(hypot(x + 2.4, z + 11.5) / 16.0, 2.0)) * 0.95;
+  const valleyDip = -9.0 * sstep(-22, -65, z) * (1.0 - sstep(-145, -210, z));
 
-  // Mountain ridge matching reference: high on the left behind tree & Ronin, sloping steadily down to the right
-  const mz = (z + 245.0) / 74.0;
+  // Mountain ridge matching reference: rugged asymmetric massif sloping from left massif down to the right
+  const mz = (z + 245.0) / 72.0;
   const zMask = exp(-mz * mz);
   const mx = (x + 115.0) / 195.0;
   const xShape = x < -115.0 ? exp(-pow(mx * 1.4, 2.0)) : exp(-pow(mx * 0.88, 2.0));
-  const mtnDetail = 0.78 + 0.28 * ridge2(x * 0.012 + 4.3, z * 0.012 - 2.1, 4);
-  const mountain = 94.0 * zMask * xShape * mtnDetail;
+  const crag = ridge2(x * 0.011 + 4.3, z * 0.011 - 2.1, 6);
+  const subCrag = ridge2(x * 0.032 - 1.7, z * 0.032 + 5.1, 4);
+  const mtnDetail = 0.68 + 0.32 * crag + 0.12 * subCrag;
+  const mountain = 96.0 * zMask * xShape * mtnDetail;
 
   const fgMask = 1.0 - sstep(-25, -90, z);
   return (fgRoll + micro) * fgMask + roninMound + valleyDip + mountain;

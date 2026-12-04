@@ -132,28 +132,29 @@ struct VOut {
 
   // Live walking Ronin animation (mat == 1 body/hat/katana, mat == 2 cloak, mat == 4 left/right stride legs)
   if (mat == 1 || mat == 2 || mat == 4) {
-    let gait = u.cam.w * 2.5;
-    let bob = abs(sin(gait)) * 0.055;
-    let sway = sin(gait) * 0.04;
+    let gait = u.cam.w * 2.35;
+    let bob = abs(sin(gait)) * 0.048;
+    let sway = sin(gait) * 0.032;
 
     if (mat == 4) {
       // Hakama stride legs (mask < 0 = left leg, mask > 0 = right leg)
       let legPhase = select(sin(gait), -sin(gait), mask < 0.0);
       let footMask = clamp(1.0 - p.y / 0.85, 0.0, 1.0);
       p.z += legPhase * 0.24 * footMask;
-      p.y += max(legPhase, 0.0) * 0.06 * footMask;
+      p.y += max(legPhase, 0.0) * 0.055 * footMask;
     } else if (mat == 2 && mask > 0.01) {
-      // Flowing wind-blown cloak & trailing hem
-      let w1 = sin(p.y * 4.2 + p.z * 3.5 - wt * 3.8);
-      let w2 = cos(p.y * 8.5 - p.x * 4.0 - wt * 5.6) * 0.45;
-      p.x += (0.14 + 0.12 * (w1 + w2)) * mask + sway * (1.0 - mask * 0.5);
-      p.z += (0.06 * w1 - sin(gait) * 0.06) * mask;
+      // Flowing wind-blown cloak trailing naturally behind stride (-Z) with layered organic ripples
+      let w1 = sin(p.y * 4.5 + p.z * 3.8 - wt * 3.4);
+      let w2 = cos(p.y * 9.2 - p.x * 5.0 - wt * 5.2) * 0.42;
+      let fold = sin(atan2(p.z, p.x) * 5.0 + p.y * 3.0 - wt * 1.8) * 0.022;
+      p.z -= (0.14 + 0.08 * (w1 + w2)) * mask + sin(gait) * 0.04 * mask;
+      p.x += (0.055 * w1 + 0.045 * w2 + fold) * mask + sway * (1.0 - mask * 0.5);
     } else {
       // Upper body / Kasa hat / katana subtle stride bob & hip sway
-      p.x += sway * smoothstep(0.6, 1.7, p.y);
-      // Gentle head/hat glance along the horizon
+      p.x += sway * smoothstep(0.65, 1.65, p.y);
+      // Calm contemplative head/hat micro-turn looking across the horizon
       if (p.y > 1.54) {
-        let lookA = sin(u.cam.w * 0.55) * 0.12;
+        let lookA = sin(u.cam.w * 0.48) * 0.10;
         let cl = cos(lookA); let sl = sin(lookA);
         let rx = p.x * cl + p.z * sl;
         let rz = -p.x * sl + p.z * cl;
@@ -162,16 +163,17 @@ struct VOut {
     }
     p.y += bob;
 
-    // Transform Ronin local space -> world pos & yaw
+    // Transform Ronin local space -> world pos & yaw (+Z local aligns with velocity)
     let cy = cos(u.ronin.w); let sy = sin(u.ronin.w);
     let wx = p.x * cy + p.z * sy;
     let wz = -p.x * sy + p.z * cy;
     p = vec3f(u.ronin.x + wx, u.ronin.y + p.y, u.ronin.z + wz);
     n = vec3f(n.x * cy + n.z * sy, n.y, -n.x * sy + n.z * cy);
   } else if (mat == 3 && mask > 0.01) {
-    // Gnarled bonsai bough sway in wind
-    let sway = sin(p.x * 0.55 + p.y * 0.75 - wt * 2.1);
-    p.x += sway * 0.16 * mask;
+    // Organic gnarled bonsai pine flex in wind gusts
+    let sway = sin(p.x * 0.45 + p.y * 0.65 - wt * 1.9) + 0.35 * cos(p.y * 1.4 - wt * 3.1);
+    p.x += sway * 0.14 * mask;
+    p.y -= abs(sway) * 0.025 * mask;
   }
 
   var o: VOut;
@@ -191,31 +193,36 @@ struct VOut {
   let rd = (in.wPos - u.cam.xyz) / max(dist, 0.001);
 
   if (mat == 0) {
-    // Pitch-black foreground earth -> smoky dark olive-crimson mountain ridge (matching reference)
-    let mDetail = fbm2(in.wPos.xz * 0.08, 3);
-    let fgCol = vec3f(0.0015, 0.0025, 0.002);
-    let hazeFactor = 1.0 - exp(-max(dist - 16.0, 0.0) * 0.0065);
+    // Pitch-black foreground -> soft drifting valley mist -> dusty volcanic mountain silhouette
+    let mDetail = fbm2(in.wPos.xz * 0.065, 4);
+    let fgCol = vec3f(0.0012, 0.0022, 0.0016);
+    let hazeFactor = 1.0 - exp(-max(dist - 17.0, 0.0) * 0.0068);
     let mu = max(dot(rd, L), 0.0);
-    let valleyTint = mix(vec3f(0.032, 0.030, 0.022), vec3f(0.14, 0.016, 0.008), pow(mu, 2.2));
-    let mtnShade = mix(fgCol, valleyTint * (0.86 + 0.24 * mDetail), hazeFactor);
+    let valleyTint = mix(vec3f(0.026, 0.024, 0.018), vec3f(0.145, 0.014, 0.006), pow(mu, 2.0));
+    var mtnShade = mix(fgCol, valleyTint * (0.84 + 0.26 * mDetail), hazeFactor);
+    // Low wispy atmospheric mist resting in the hollow between grass crest and mountain
+    let mistBand = smoothstep(14.0, -4.0, in.wPos.y) * smoothstep(20.0, 70.0, dist) * (1.0 - smoothstep(165.0, 260.0, dist));
+    let mistTex = fbm2(in.wPos.xz * 0.022 - vec2f(u.cam.w * 0.12, 0.0), 3);
+    let mistCol = mix(vec3f(0.09, 0.018, 0.008), vec3f(0.28, 0.025, 0.008), pow(mu, 2.6));
+    mtnShade = mix(mtnShade, mistCol, mistBand * (0.35 + 0.45 * mistTex));
     return vec4f(mtnShade, 1.0);
   }
 
-  // Ronin, cloak, katana, and bonsai tree: true ink-black silhouette with whisper-thin rim
-  let ndv = abs(dot(n, V));
-  let fres = pow(1.0 - ndv, 7.0);
+  // Ultra-matte charcoal/ink silhouette with razor-thin grazing edge glow only (zero plastic highlights)
+  let ndv = clamp(abs(dot(n, V)), 0.0, 1.0);
+  let fres = pow(1.0 - ndv, 11.0);
   let back = pow(max(dot(-V, L), 0.0), 3.0);
-  let rim = vec3f(0.32, 0.012, 0.005) * fres * back * select(0.55, 0.12, mat == 3);
-  let base = vec3f(0.001, 0.0015, 0.0015);
+  let rim = vec3f(0.22, 0.007, 0.003) * fres * back * select(0.22, 0.08, mat == 3);
+  let base = vec3f(0.0010, 0.0014, 0.0014);
   return vec4f(base + rim, 1.0);
 }
 `;
 
-// ---------------------------------------------------------------- Curved Needle-Thin Grass & Pine Needles
+// ---------------------------------------------------------------- Curved Needle-Thin Grass, Plumes & Pine Needles
 const W_GRASS = W_COMMON + /*wgsl*/`
 @group(0) @binding(0) var<uniform> u: U;
 
-override ROWS: u32 = 6u;
+override ROWS: u32 = 8u;
 
 struct Inst {
   @location(0) posH: vec4f, // xyz = root pos, w = blade height
@@ -241,31 +248,41 @@ struct VOut {
   let curve = inst.data.z;
   let seed = inst.data.w;
 
-  let distCam = length(root - u.cam.xyz);
-  let fade = 1.0 - smoothstep(u.camUp.w * 0.70, u.camUp.w, distCam);
-  let taper = pow(max(1.0 - t * 0.96, 0.02), 0.72);
-  let halfW = wBase * taper * fade;
+  let isNeedle = select(0.0, 1.0, curve < 0.0);
+  let isPlume = smoothstep(0.85, 0.90, seed) * (1.0 - isNeedle);
 
-  // Sweeping rightward wind gusts (matching reference)
+  let distCam = length(root - u.cam.xyz);
+  let fade = 1.0 - smoothstep(u.camUp.w * 0.72, u.camUp.w, distCam);
+  let taper = pow(max(1.0 - t * 0.96, 0.015), 0.75);
+  let plumeSwell = 1.0 + isPlume * smoothstep(0.62, 0.80, t) * (1.0 - smoothstep(0.88, 1.0, t)) * 1.4;
+  let halfW = wBase * taper * plumeSwell * fade;
+
+  // Cohesive sweeping rightward wind gusts (matching reference)
   let wt = u.cam.w * u.params.z;
-  let g1 = sin(root.x * 0.18 + root.z * 0.14 - wt * 2.6 + seed * 2.1);
-  let g2 = cos(root.x * 0.42 - root.z * 0.35 - wt * 4.4 + seed * 6.3) * 0.42;
+  let g1 = sin(root.x * 0.16 + root.z * 0.12 - wt * 2.4 + seed * 1.8);
+  let g2 = cos(root.x * 0.38 - root.z * 0.30 - wt * 4.1 + seed * 5.7) * 0.40;
   let gust = g1 + g2;
 
   let cY = cos(yaw); let sY = sin(yaw);
   let right = vec3f(cY, 0.0, -sY);
   let fwd = vec3f(sY, 0.0, cY);
-  let windDir = normalize(vec3f(0.92, 0.0, 0.38));
+  let windDir = normalize(vec3f(0.94, 0.0, 0.34));
 
-  // If curve < 0.0 (bonsai pine needle pad), render horizontally fanned dark silhouette foliage
-  let isNeedle = select(0.0, 1.0, curve < 0.0);
-  let bend = select((0.32 + 0.26 * gust) * h * (t * t), (0.08 + 0.12 * gust) * h * t, isNeedle > 0.5);
-  let yGrow = select(h * t * (1.0 - 0.18 * t * t), h * t * 0.35, isNeedle > 0.5);
+  // Organic S-curve & graceful arched gravity droop toward the tip (or radially tufted pine spray)
+  let bendG = (0.24 + 0.18 * gust) * h * (0.45 * t * t + 0.55 * t * t * t);
+  let bendN = (0.04 + 0.07 * gust) * h * t;
+  let bend = select(bendG, bendN, isNeedle > 0.5);
+
+  let droopG = t * t * t * (0.15 + 0.07 * max(gust, 0.0));
+  let yGrass = h * (t - droopG);
+  let nLift = 0.20 + 0.45 * fract(abs(seed) * 13.7);
+  let yNeedle = h * t * nLift;
+  let yGrow = select(yGrass, yNeedle, isNeedle > 0.5);
 
   var wPos = root;
   wPos += vec3f(0.0, yGrow * fade, 0.0);
   wPos += right * (side * halfW);
-  wPos += fwd * (h * abs(curve) * t * t);
+  wPos += fwd * (h * abs(curve) * (t * t));
   wPos += windDir * bend;
 
   var o: VOut;
@@ -281,24 +298,27 @@ struct VOut {
   let seed = in.info.x;
   let gust = in.info.y;
 
-  // Bonsai pine needles stay pure pitch-black silhouette
+  // Bonsai pine needles stay deep charcoal-black silhouette
   if (seed < 0.0) {
-    return vec4f(0.0015, 0.002, 0.002, 1.0);
+    return vec4f(0.0012, 0.0016, 0.0016, 1.0);
   }
 
   let V = normalize(u.cam.xyz - in.wPos);
   let L = normalize(u.sunDir.xyz);
-  let back = pow(max(dot(-V, L), 0.0), 2.8);
+  let back = pow(max(dot(-V, L), 0.0), 2.5);
 
-  // 85% deep pitch-black-green grass -> pure crimson-scarlet glow ONLY on upper sunlit tips
-  let baseCol = vec3f(0.0018, 0.0038, 0.0026);
-  let rimGate = smoothstep(0.70, 0.99, t) * (0.20 + 0.80 * gust) * step(0.44, fract(seed * 19.7));
-  let crimsonRim = vec3f(1.05, 0.015, 0.005) * pow(t, 3.2) * back * rimGate;
+  // Soft feathery plume edge modulation & smooth crimson tip translucency (zero binary sparkles)
+  let isPlume = smoothstep(0.85, 0.92, seed);
+  let edgeSoft = 1.0 - isPlume * 0.45 * abs(in.uv.x);
+  let baseCol = vec3f(0.0012, 0.0026, 0.0018);
+  let tipWeight = smoothstep(0.66, 0.99, t) * (0.18 + 0.82 * gust);
+  let bladeSelect = smoothstep(0.36, 0.86, fract(seed * 19.7)) + isPlume * 0.45;
+  let crimsonRim = vec3f(0.72, 0.010, 0.003) * pow(t, 3.2) * back * tipWeight * min(bladeSelect, 1.0) * edgeSoft;
 
   var col = baseCol + crimsonRim;
   let dist = length(in.wPos - u.cam.xyz);
-  let fog = (1.0 - exp(-max(dist - 18.0, 0.0) * 0.0052)) * 0.65;
-  col = mix(col, vec3f(0.045, 0.010, 0.006), fog);
+  let fog = (1.0 - exp(-max(dist - 19.0, 0.0) * 0.0052)) * 0.65;
+  col = mix(col, vec3f(0.042, 0.009, 0.005), fog);
   return vec4f(col, 1.0);
 }
 `;
@@ -373,7 +393,7 @@ struct VOut {
   var o: VOut;
   o.clip = u.vp * vec4f(wPos, 1.0);
   o.uv = vec2f(sx, sy);
-  o.col = vec3f(0.85, 0.04, 0.008) * e.info.z * twk;
+  o.col = vec3f(0.55, 0.022, 0.004) * e.info.z * twk;
   return o;
 }
 

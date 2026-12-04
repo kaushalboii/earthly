@@ -1,0 +1,87 @@
+name: Create GitHub Releases
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout repository with full history and tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Ensure releases exist for all version tags
+        run: |
+          mkdir -p /tmp/release-assets
+          release_title() {
+            case "$1" in
+              v1.0.0) echo "v1.0.0 — Under the Event Horizon (Prairie & Horizon Halo)" ;;
+              v2.0.0) echo "v2.0.0 — Full First-Person 3D Galaxy Explorer" ;;
+              v3.0.0) echo "v3.0.0 — Galaxy Explorer + Eden Horizon" ;;
+              v4.0.0) echo "v4.0.0 — Crimson Sun Ronin" ;;
+              v4.1.0) echo "v4.1.0 — Crimson Sun Ronin (Natural Realism & Auto-Releases)" ;;
+              *)
+                subj=$(git log -1 --format=%s "$1")
+                echo "$1 — $subj"
+                ;;
+            esac
+          }
+
+          for tag in $(git tag -l 'v*' --sort=v:refname); do
+            if gh release view "$tag" >/dev/null 2>&1; then
+              echo "Release $tag already exists."
+              continue
+            fi
+            asset="/tmp/release-assets/index-${tag}.html"
+            if git cat-file -e "${tag}:index.html" 2>/dev/null; then
+              git show "${tag}:index.html" > "$asset"
+            fi
+            title="$(release_title "$tag")"
+            body=$(git log -1 --format="### Changes in $tag%n%n**Commit:** %H%n%n%s%n%n%b%nDownload \`index.html\` below and open it directly in WebGPU-enabled Chrome or Edge." "$tag")
+            if [ -s "$asset" ]; then
+              cp "$asset" /tmp/release-assets/index.html
+              gh release create "$tag" /tmp/release-assets/index.html --title "$title" --notes "$body"
+            else
+              gh release create "$tag" --title "$title" --notes "$body"
+            fi
+          done
+
+      - name: Auto-release untagged commits pushed to main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          existing_tag=$(git tag --points-at HEAD 'v*' | head -n1)
+          if [ -n "$existing_tag" ]; then
+            echo "HEAD already has tag $existing_tag; skipping auto-bump."
+            exit 0
+          fi
+
+          latest=$(git tag -l 'v*' --sort=-v:refname | head -n1)
+          if [[ "$latest" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            next_tag="v${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
+          else
+            next_tag="v1.0.$(git rev-list --count HEAD)"
+          fi
+
+          while gh release view "$next_tag" >/dev/null 2>&1 || git rev-parse "$next_tag" >/dev/null 2>&1; do
+            if [[ "$next_tag" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              next_tag="v${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
+            else
+              break
+            fi
+          done
+
+          subj=$(git log -1 --format=%s HEAD)
+          body=$(git log -1 --format="### Automated Release $next_tag%n%n**Commit:** %H%n%n%s%n%n%b%nDownload \`index.html\` below and open it directly in WebGPU-enabled Chrome or Edge." HEAD)
+          gh release create "$next_tag" ./index.html --target "$GITHUB_SHA" --title "$next_tag — $subj" --notes "$body"

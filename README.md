@@ -2,7 +2,7 @@
 
 **A wind-swept crimson dusk ridge with a lone ronin silhouette, colossal striated sun, circling birds, and swaying grass — right in your browser.**
 
-Everything is made by code: no images, no 3D models, no sound files. The whole world fits in **one ~61 KB HTML file**.
+Everything is made by code: no images, no 3D models, no sound files. The whole world fits in **one ~66 KB HTML file**.
 
 **▶ Live Demo: [kaushalboii.github.io/earthly](https://kaushalboii.github.io/earthly/)**
 
@@ -21,7 +21,7 @@ Everything is made by code: no images, no 3D models, no sound files. The whole w
 ## What's in the scene
 
 - **Colossal Striated Crimson Sun:** Procedural sunset disc with limb darkening and horizontal atmospheric cloud striations behind a mist-veiled volcanic mountain ridge.
-- **205,000 Curved Grass Blades:** Multi-segment tapered blades (`6` rows near, `3` rows far) swaying in sweeping rightward wind gusts, rendered with `4x` MSAA and crimson backlit edge translucency.
+- **205,000 Curved Grass Blades:** Multi-segment tapered blades (`8` rows near, `4` rows far) with graceful gravity droop and Susuki plumes swaying in sweeping wind gusts, rendered with `4x` MSAA and smooth crimson edge translucency.
 - **Live Walking Ronin:** Smooth lathe Kasa straw hat, wind-fluttering haori cloak, diagonal katana scabbard & tsuba, and striding hakama legs patrolling calmly across the ridge.
 - **Living Details:** A gnarled horizontal Japanese bonsai pine swaying in the wind, a flock of 44 animated birds circling across the sun disc, drifting embers, and a sample-free Web Audio soundscape (wind, low drone, and Hirajoshi pentatonic shimmers).
 
@@ -46,7 +46,7 @@ The readable source code lives in [`source`](source) (mirroring the structure of
 ```bash
 cd source
 npm install
-npm run build            # writes minified ../index.html (~61 kB)
+npm run build            # writes minified ../index.html (~66 kB)
 npm run build:readable   # writes unminified ../index.html for debugging
 npm start                # serves ../ at http://localhost:8080/
 ```
@@ -61,6 +61,18 @@ npm start                # serves ../ at http://localhost:8080/
 | [`source/src/quality.js`](source/src/quality.js) | Low / Medium / High presets |
 | [`source/template.html`](source/template.html) | Loading bar, start menu, and styles |
 | [`source/build.mjs`](source/build.mjs) | Bundles `source/src/*` and minifies WGSL/JS/CSS into `../index.html` |
+
+## Releases
+
+Every major version and subsequent push to `main` is archived on **[GitHub Releases](https://github.com/kaushalboii/earthly/releases)** with its standalone playable `index.html` attached:
+
+| Release | Edition |
+|---|---|
+| `v4.1.0` | **Crimson Sun Ronin** — natural mountain crags, Catmull-Rom bonsai branches, organic grass droop, curved katana & automatic release workflow |
+| `v4.0.0` | **Crimson Sun Ronin** — initial blood-crimson dusk ridge, striated sun, bonsai pine & walking Ronin silhouette |
+| `v3.0.0` | **Galaxy Explorer + Eden Horizon** — adds the playable planetary meadow surface view |
+| `v2.0.0` | **Full 3D Galaxy Explorer** — first-person WebGPU galaxy with 8 star systems |
+| `v1.0.0` | **Under the Event Horizon** — prairie farmhouse, violet meadow & event horizon halo |
 
 ## License
 
