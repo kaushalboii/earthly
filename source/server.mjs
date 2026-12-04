@@ -1,19 +1,17 @@
-// Minimal zero-dependency dev server with screenshot and client log hooks.
-//   node server.mjs [port]
+// Static dev server serving ../ (repo root) with /__shot and /__log hooks.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const port = Number(process.argv[2] || process.env.PORT || 8080);
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.png': 'image/png',
-  '.json': 'application/json',
+  '.jpg': 'image/jpeg',
 };
 
 http.createServer((req, res) => {
@@ -23,7 +21,7 @@ http.createServer((req, res) => {
     const chunks = [];
     req.on('data', (c) => chunks.push(c));
     req.on('end', () => {
-      const dir = path.join(root, 'shots');
+      const dir = path.join(root, 'source', 'shots');
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, name), Buffer.concat(chunks));
       res.writeHead(200, { 'content-type': 'text/plain' });
@@ -37,7 +35,6 @@ http.createServer((req, res) => {
     req.on('data', (c) => chunks.push(c));
     req.on('end', () => {
       console.log('[client]', Buffer.concat(chunks).toString());
-      res.writeHead(200, { 'content-type': 'text/plain' });
       res.end('ok');
     });
     return;

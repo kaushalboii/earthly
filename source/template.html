@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Earthly — Crimson Horizon</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#120303;color:#ffe6da;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;transition:filter .5s ease}
+body.m #c,body.l #c{filter:blur(10px) brightness(.7)}
+body.g.p #c{cursor:none}
+#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:20;pointer-events:none;opacity:0;transition:opacity .4s}
+body.l #load{opacity:1;pointer-events:auto}
+#load h1{font-size:22px;letter-spacing:.42em;font-weight:300;text-transform:uppercase;color:#ff9472}
+#bar{width:260px;height:2px;background:rgba(255,110,70,.2);overflow:hidden;border-radius:2px}
+#b{width:100%;height:100%;background:linear-gradient(90deg,#b8180a,#ff6d3b);transform-origin:left;transform:scaleX(0)}
+#s{font-size:12px;letter-spacing:.08em;color:#e4b6aa;text-align:center;max-width:420px;line-height:1.5}
+body.e #bar{display:none}
+body.e #s{color:#ff9e9e;font-size:14px}
+#menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:15;opacity:0;pointer-events:none;transition:opacity .45s;padding:24px}
+body.m #menu{opacity:1;pointer-events:auto}
+.card{width:min(520px,100%);padding:30px 32px;background:rgba(20,5,5,.76);border:1px solid rgba(255,95,60,.26);border-radius:14px;backdrop-filter:blur(16px);box-shadow:0 24px 80px rgba(0,0,0,.7)}
+.card h1{font-size:28px;font-weight:300;letter-spacing:.36em;text-transform:uppercase;color:#ffb8a0}
+.sub{margin-top:6px;font-size:13px;color:#d6a79c;line-height:1.5}
+.cta{margin-top:20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button{font:inherit;cursor:pointer;border:1px solid rgba(255,115,80,.34);background:rgba(255,70,40,.12);color:#ffece4;border-radius:8px;padding:9px 16px;font-size:13px;transition:background .18s,border-color .18s,transform .12s}
+button:hover{background:rgba(255,80,45,.26);border-color:rgba(255,150,115,.6)}
+button:active{transform:scale(.98)}
+#d{background:linear-gradient(135deg,rgba(210,36,18,.42),rgba(255,110,45,.30));border-color:rgba(255,140,100,.6);font-weight:600;padding:10px 24px;letter-spacing:.06em}
+#q{margin-left:auto;display:flex;gap:6px}
+#q button{padding:7px 11px;font-size:12px;opacity:.72}
+#q button.on{opacity:1;background:rgba(255,90,50,.30);border-color:#ff9470}
+.keys{margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;font-size:12px;color:#dbb2a8;border-top:1px solid rgba(255,255,255,.08);padding-top:16px}
+.keys div{display:flex;justify-content:space-between;gap:8px}
+kbd{font:11px ui-monospace,SFMono-Regular,Menlo,monospace;padding:2px 6px;border-radius:4px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:#ffc6b3}
+#w{margin-top:12px;font-size:11px;color:#ffb98a;opacity:.85}
+#i{position:fixed;top:12px;left:14px;z-index:10;font:11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:rgba(255,212,195,.85);text-shadow:0 1px 4px rgba(0,0,0,.95);pointer-events:none;white-space:pre}
+#o{position:fixed;top:12px;right:14px;z-index:12;padding:6px 10px;font-size:14px;opacity:0;pointer-events:none}
+body.g #o{opacity:.75;pointer-events:auto}
+body.g #o:hover{opacity:1}
+</style>
+</head>
+<body class="l">
+<canvas id="c"></canvas>
+<div id="load">
+  <h1>Earthly</h1>
+  <div id="bar"><div id="b"></div></div>
+  <div id="s">Waking WebGPU…</div>
+</div>
+<div id="menu">
+  <div class="card">
+    <h1>Earthly</h1>
+    <p class="sub">A wind-swept crimson dusk ridge with a lone ronin silhouette, colossal striated sun, circling birds, and swaying grass — rendered procedurally with WebGPU.</p>
+    <div class="cta">
+      <button id="d">Enter Scene</button>
+      <div id="q"><button>Low</button><button>Med</button><button>High</button></div>
+    </div>
+    <div class="keys">
+      <div><span>Move</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></div>
+      <div><span>Look</span><span><kbd>Mouse</kbd></span></div>
+      <div><span>Up / Down</span><span><kbd>E</kbd> / <kbd>Q</kbd></span></div>
+      <div><span>Sprint</span><span><kbd>Shift</kbd></span></div>
+      <div><span>Viewpoints</span><span><kbd>1</kbd> – <kbd>6</kbd></span></div>
+      <div><span>Walk / Fly</span><span><kbd>F</kbd></span></div>
+      <div><span>Stats / Sound</span><span><kbd>H</kbd> / <kbd>M</kbd></span></div>
+      <div><span>Menu</span><span><kbd>Esc</kbd></span></div>
+    </div>
+    <p id="w" hidden>Best experienced in desktop Chrome or Edge with WebGPU enabled.</p>
+  </div>
+</div>
+<div id="i"></div>
+<button id="o" title="Menu (Esc)">☰</button>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

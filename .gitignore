@@ -1,3 +1,4 @@
 node_modules/
-shots/
+source/node_modules/
+source/shots/
 .DS_Store

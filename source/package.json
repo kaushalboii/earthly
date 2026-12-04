@@ -1,9 +1,7 @@
 {
   "name": "earthly",
-  "version": "1.0.0",
-  "description": "Real-time procedural WebGPU black-hole prairie and violet meadow scene, bundled into a single HTML file",
-  "license": "MIT",
   "private": true,
+  "description": "Crimson Sun Ronin — a procedural WebGPU scene bundled into one HTML file",
   "type": "module",
   "scripts": {
     "start": "node server.mjs",

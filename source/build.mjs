@@ -1,4 +1,4 @@
-// Bundles src/*.js + template.html into a single self-contained index.html
+// Bundles src/*.js + template.html into the single self-contained ../index.html
 //   npm run build            minified
 //   npm run build:readable   unminified, for debugging
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -13,23 +13,22 @@ const readable = process.argv.includes('--readable');
 
 let js = FILES.map((f) => readFileSync(path.join(here, 'src', f), 'utf8')).join('\n');
 const tpl = readFileSync(path.join(here, 'template.html'), 'utf8');
-
 const wrap = (body) =>
-  `(async()=>{${body}\n})().catch(e=>{console.error(e);document.body.className='l e';document.getElementById('s').textContent=(e.cause?'':'Failed to start: ')+e.message;});`;
+  `(async()=>{${body}\n})().catch(e=>{console.error(e);document.body.className='l e';document.getElementById('s').textContent=(e.cause?'':'Failed to start: ')+e.message});`;
 
 function minWgsl(src) {
   return src
     .replace(/\/\*[\s\S]*?\*\//g, ' ')
     .replace(/\/\/[^\n]*/g, ' ')
     .replace(/\s+/g, ' ')
-    .replace(/ ?([{}()[\],;:=<>*&|^!%@.]) ?/g, '$1')
+    .replace(/ ?([{}()[\],;:=+\-*\/<>&|!%@]) ?/g, '$1')
     .trim();
 }
 
 function findEsbuild() {
   const req = createRequire(import.meta.url);
-  try { return req('esbuild'); } catch { /* not installed locally */ }
-  try { return req('/Users/kaushal/Downloads/abyssal-garden/source/node_modules/esbuild'); } catch { /* fallback */ }
+  try { return req('esbuild'); } catch {}
+  try { return req('/Users/kaushal/Downloads/abyssal-garden/source/node_modules/esbuild'); } catch {}
   return null;
 }
 
@@ -37,7 +36,6 @@ let html;
 if (readable) {
   html = tpl.replace('/*SCRIPT*/', () => wrap(js));
 } else {
-  // Minify WGSL inside /*wgsl*/`...` template literals while preserving ${...} interpolations
   js = js.replace(/\/\*wgsl\*\/`([^`]*)`/g, (_, w) => {
     const parts = [];
     const masked = w.replace(/\$\{[^}]*\}/g, (m) => `__P${parts.push(m) - 1}__`);
@@ -58,7 +56,6 @@ if (readable) {
     .replace(/\s+<\/script>/, '</script>');
 }
 
-const outPath = path.join(here, 'index.html');
-writeFileSync(outPath, html);
+writeFileSync(path.join(here, '..', 'index.html'), html);
 const gz = gzipSync(Buffer.from(html), { level: 9 }).length;
 console.log(`index.html: ${(html.length / 1024).toFixed(1)} kB${readable ? ' (readable)' : ''}, ${(gz / 1024).toFixed(1)} kB gzipped`);
