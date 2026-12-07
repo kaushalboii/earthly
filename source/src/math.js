@@ -17,18 +17,20 @@ const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const mix = (a, b, t) => a + (b - a) * t;
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
-const ihash2 = (x, z) => {
-  let h = (Math.imul(x, 374761393) + Math.imul(z, 668265263)) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+const fract = (v) => v - floor(v);
+const h12 = (x, z) => {
+  let qx = fract(x * 123.34), qy = fract(z * 456.21);
+  const d = qx * (qx + 45.32) + qy * (qy + 45.32);
+  qx += d; qy += d;
+  return fract(qx * qy);
 };
 const vnoise2 = (x, z) => {
   const ix = floor(x), iz = floor(z);
   let fx = x - ix, fz = z - iz;
   fx = fx * fx * (3 - 2 * fx); fz = fz * fz * (3 - 2 * fz);
   return mix(
-    mix(ihash2(ix, iz), ihash2(ix + 1, iz), fx),
-    mix(ihash2(ix, iz + 1), ihash2(ix + 1, iz + 1), fx),
+    mix(h12(ix, iz), h12(ix + 1, iz), fx),
+    mix(h12(ix, iz + 1), h12(ix + 1, iz + 1), fx),
     fz
   );
 };
@@ -37,8 +39,8 @@ const fbm2 = (x, z, oct = 4) => {
   for (let i = 0; i < oct; i++) {
     s += a * vnoise2(x, z);
     norm += a;
-    const nx = x * 1.62 + z * 1.18 + 17.1;
-    const nz = -x * 1.18 + z * 1.62 + 31.7;
+    const nx = x * 1.6 + z * 1.2 + 13.7;
+    const nz = -x * 1.2 + z * 1.6 + 29.3;
     x = nx; z = nz; a *= 0.5;
   }
   return s / norm;
@@ -56,17 +58,16 @@ const ridge2 = (x, z, oct = 4) => {
   return s / norm;
 };
 
-// Terrain heightfield:
-// - Foreground meadow ridge around z in [-25, 25]
-// - Mist valley dip around z in [-35, -135]
-// - Asymmetric volcanic mountain ridge in the distance (z ~ -240, peak right-of-center matching reference)
+// Infinite continuous terrain heightfield (mirrored identically on GPU in W_COMMON):
+// - Undulating endless grassy hills & distant ranges everywhere you roam
+// - Foreground meadow ridge, hollow mist valley, and signature massif at z ~ -245
 function terrainY(x, z) {
-  const fgRoll = (fbm2(x * 0.024 + 2.1, z * 0.024 - 1.4, 3) - 0.5) * 1.9;
+  const worldRoll = (fbm2(x * 0.0085 + 7.1, z * 0.0085 + 3.4, 3) - 0.5) * 14.0;
+  const fgRoll = (fbm2(x * 0.024 + 2.1, z * 0.024 - 1.4, 3) - 0.5) * 2.2;
   const micro = (vnoise2(x * 0.16, z * 0.16) - 0.5) * 0.22;
   const roninMound = exp(-pow(hypot(x + 2.4, z + 11.5) / 16.0, 2.0)) * 0.95;
   const valleyDip = -9.0 * sstep(-22, -65, z) * (1.0 - sstep(-145, -210, z));
 
-  // Mountain ridge matching reference: rugged asymmetric massif sloping from left massif down to the right
   const mz = (z + 245.0) / 72.0;
   const zMask = exp(-mz * mz);
   const mx = (x + 115.0) / 195.0;
@@ -76,8 +77,9 @@ function terrainY(x, z) {
   const mtnDetail = 0.68 + 0.32 * crag + 0.12 * subCrag;
   const mountain = 96.0 * zMask * xShape * mtnDetail;
 
-  const fgMask = 1.0 - sstep(-25, -90, z);
-  return (fgRoll + micro) * fgMask + roninMound + valleyDip + mountain;
+  const farHills = max(0, ridge2(x * 0.0045 - 9.2, z * 0.0045 + 6.3, 4) - 0.38) * 62.0 * sstep(220, 420, hypot(x, z));
+  const startBlend = 1.0 - sstep(25, 110, hypot(x, z + 10));
+  return worldRoll * (1.0 - startBlend * 0.85) + (fgRoll + micro) * (0.4 + 0.6 * startBlend) + roninMound + valleyDip + mountain + farHills;
 }
 
 function terrainN(x, z) {
@@ -89,16 +91,16 @@ function terrainN(x, z) {
 }
 
 // ---------------------------------------------------------------- Procedural Mesh Builder
-// Vertex layout (32 bytes / 8 floats): px, py, pz, nx, ny, nz, matId, cloakMask
+// Vertex layout (36 bytes / 9 floats): px, py, pz, nx, ny, nz, matId, cloakMask, rgba
 class MeshBuilder {
   constructor() {
     this.v = [];
     this.i = [];
   }
-  get nv() { return this.v.length / 8; }
+  get nv() { return this.v.length / 9; }
   addVert(x, y, z, nx, ny, nz, mat, mask = 0) {
     const idx = this.nv;
-    this.v.push(x, y, z, nx, ny, nz, mat, mask);
+    this.v.push(x, y, z, nx, ny, nz, mat, mask, 0);
     return idx;
   }
   tri(a, b, c) { this.i.push(a, b, c); }

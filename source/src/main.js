@@ -57,7 +57,7 @@ const tex = (w, h, format, usage, samples = 1) =>
 
 // ---------------------------------------------------------------- static layouts & pipelines
 const sLin = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
-const U_FLOATS = 56; // 224 bytes matching WGSL U
+const U_FLOATS = 60; // 240 bytes matching WGSL U
 const UB = new Float32Array(U_FLOATS);
 const ubo = device.createBuffer({ size: U_FLOATS * 4, usage: BU.UNIFORM | BU.COPY_DST });
 
@@ -95,11 +95,12 @@ const pSky = device.createRenderPipeline({
 });
 
 const vbSolidLayout = {
-  arrayStride: 32,
+  arrayStride: 36,
   attributes: [
     { shaderLocation: 0, offset: 0, format: 'float32x3' },
     { shaderLocation: 1, offset: 12, format: 'float32x3' },
     { shaderLocation: 2, offset: 24, format: 'float32x2' },
+    { shaderLocation: 3, offset: 32, format: 'unorm8x4' },
   ],
 };
 const pSolid = device.createRenderPipeline({
@@ -168,17 +169,19 @@ const pUp = postPipe('fsUp', HDR, true);
 const pPost = postPipe('fsPost', FMT);
 
 // ---------------------------------------------------------------- build procedural world
-await say('Sculpting Moyogi bonsai & Ronin…', 0.48, 360);
+await say('Loading Mizu & sculpting Moyogi bonsai…', 0.48, 360);
 const terr = buildTerrainMesh();
 const props = buildProps();
-const ronin = buildRonin();
+const ronin = await loadMizuMesh();
 const vbTerr = buf(terr.vb, BU.VERTEX), ibTerr = buf(terr.ib, BU.INDEX);
 const vbProps = buf(props.vb, BU.VERTEX), ibProps = buf(props.ib, BU.INDEX);
 const vbRonin = buf(ronin.vb, BU.VERTEX), ibRonin = buf(ronin.ib, BU.INDEX);
 
-await say('Growing wind-swept grass & mist…', 0.78, 520);
+await say('Growing endless grass & bonsai…', 0.78, 520);
 const world = makeWorld();
-const ibGrass = buf(world.grass, BU.VERTEX);
+const ibGrassHi = buf(world.grassHi, BU.VERTEX);
+const ibGrassLo = buf(world.grassLo, BU.VERTEX);
+const ibNeedles = buf(world.needles, BU.VERTEX);
 const ibBirds = buf(world.birds, BU.VERTEX);
 const ibEmbers = buf(world.embers, BU.VERTEX);
 
@@ -217,11 +220,13 @@ let camIdx = clamp((Number(qs.get('pose')) || 1) - 1, 0, ANGLES.length - 1);
 let orbitYaw = 0, orbitPit = 0, zoomMul = 1.0, fovNow = 46;
 let freeFly = false;
 
-// Ronin manual state (zero automatic movement)
+// Ronin manual state (zero automatic movement, infinite free roaming anywhere across hills & peaks)
+const initRx = qs.has('rx') ? Number(qs.get('rx')) : -1.4;
+const initRz = qs.has('rz') ? Number(qs.get('rz')) : -11.5;
 const R = {
-  x: -1.4,
-  z: -11.5,
-  y: terrainY(-1.4, -11.5) - 0.05,
+  x: initRx,
+  z: initRz,
+  y: terrainY(initRx, initRz) - 0.03,
   yaw: 1.15,
   vx: 0,
   vz: 0,
@@ -243,19 +248,27 @@ function angleCamGoal(idx) {
     const pit = clamp(atan2(dy, hypot(dx, dz)) + orbitPit, -1.35, 1.35);
     return { cx: a.eye[0], cy: ey, cz: a.eye[1], yaw, pit, fov: a.fov };
   }
-  const baseYaw = (a.chase ? R.yaw - PI : 0) + a.relYaw + orbitYaw;
+  const baseYaw = (a.chase ? PI - R.yaw : 0) + a.relYaw + orbitYaw;
   const pit = clamp(a.pit + orbitPit, -1.35, 1.35);
   const d = a.dist * zoomMul;
   const tx = R.x, ty = R.y + a.targetY, tz = R.z;
-  // Camera sits backward along -fwd where fwd = (sin(yaw)*cos(pit), sin(pit), -cos(yaw)*cos(pit))
   const cp = cos(pit), sp = sin(pit), sy = sin(baseYaw), cy = cos(baseYaw);
   const fx = sy * cp, fy = sp, fz = -cy * cp;
-  let cx = clamp(tx - fx * d, GX0 + 2, GX1 - 2);
-  let cz = clamp(tz - fz * d, GZ0 + 2, GZ1 - 2);
+  const cx = tx - fx * d;
+  const cz = tz - fz * d;
   let cyPos = ty - fy * d;
-  const minGround = terrainY(cx, cz) + (idx === 3 ? 0.42 : 0.65);
-  if (cyPos < minGround) cyPos = minGround;
-  return { cx, cy: cyPos, cz, yaw: baseYaw, pit, fov: a.fov };
+  const pad = idx === 3 ? 0.42 : 1.25;
+  let minGround = max(terrainY(cx, cz), terrainY(cx + cy * 1.2, cz + sy * 1.2), terrainY(cx - cy * 1.2, cz - sy * 1.2)) + pad;
+  for (const s of [0.15, 0.35, 0.55, 0.75, 0.90]) {
+    const reqY = terrainY(mix(cx, tx, s), mix(cz, tz, s)) + pad;
+    if (reqY > minGround) minGround = reqY;
+  }
+  let outPit = pit;
+  if (cyPos < minGround) {
+    cyPos = minGround;
+    outPit = clamp(atan2(ty - cyPos, hypot(tx - cx, tz - cz)), -1.35, 1.35);
+  }
+  return { cx, cy: cyPos, cz, yaw: baseYaw, pit: outPit, fov: a.fov };
 }
 
 function selectAngle(idx, snap = false) {
@@ -429,11 +442,22 @@ function render() {
   UB[24] = rx; UB[25] = ry;    UB[26] = rz; UB[27] = aspect;
   UB[28] = ux; UB[29] = uy;    UB[30] = uz; UB[31] = drawDist;
 
+const climateWind = (hr) => {
+  const h = ((hr % 24) + 24) % 24;
+  // Calm crisp dawn/night (~0.55) -> rising morning breeze (~0.85) -> gusty sunny afternoon/sunset (~1.42)
+  return 0.88 - 0.34 * cos((h - 4.0) * (TAU / 24)) + 0.18 * sin((h - 12.0) * (TAU / 12));
+};
+
   const cel = updateCelestial(hours);
+  const cw = climateWind(hours);
   UB[36] = 1.02; UB[37] = mix(0.16, 0.10, cel.dayLight); UB[38] = 1.0; UB[39] = cel.dayLight;
   UB[40] = R.x; UB[41] = R.y; UB[42] = R.z; UB[43] = R.yaw;
   UB[44] = hours / 24.0; UB[45] = hours; UB[46] = cel.sunVis; UB[47] = cel.moonVis;
   UB[48] = R.walkPhase; UB[49] = R.walkBlend; UB[50] = sin(F[TIME] * 1.4); UB[51] = 0;
+  UB[56] = round(cx / TERRAIN_STEP) * TERRAIN_STEP;
+  UB[57] = round(cz / TERRAIN_STEP) * TERRAIN_STEP;
+  UB[58] = cw;
+  UB[59] = 0;
 
   Q.writeBuffer(ubo, 0, UB);
   extractPlanes(UB);
@@ -453,40 +477,24 @@ function render() {
   rp.setPipeline(pSolid);
   rp.setVertexBuffer(0, vbTerr); rp.setIndexBuffer(ibTerr, 'uint32');
   rp.drawIndexed(terr.ni);
+  rp.setVertexBuffer(0, vbRonin); rp.setIndexBuffer(ibRonin, 'uint32');
+  rp.drawIndexed(ronin.ni);
 
   rp.setPipeline(pProps);
   rp.setVertexBuffer(0, vbProps); rp.setIndexBuffer(ibProps, 'uint32');
   rp.drawIndexed(props.ni);
-  rp.setVertexBuffer(0, vbRonin); rp.setIndexBuffer(ibRonin, 'uint32');
-  rp.drawIndexed(ronin.ni);
 
-  rp.setVertexBuffer(0, ibGrass);
-  const halfCell = max(CWX, CWZ) * 0.5 + 1.5;
+  // Infinite toroidal wrapping grass around viewer + static Moyogi bonsai pine needle rosettes
   rp.setPipeline(pGrassHi);
-  for (let czI = 0; czI < CELLS; czI++) {
-    const zc = GZ0 + (czI + 0.5) * CWZ;
-    for (let cxI = 0; cxI < CELLS; cxI++) {
-      const c = cxI + czI * CELLS;
-      const cnt = world.count[c];
-      if (!cnt) continue;
-      const xc = GX0 + (cxI + 0.5) * CWX;
-      const dist = hypot(xc - cx, zc - cz);
-      if (dist > 26 + halfCell || dist > drawDist + halfCell) continue;
-      if (cellVisible(xc, zc, world.lo[c], world.hi[c], halfCell)) rp.draw(18, cnt, 0, world.start[c]);
-    }
-  }
+  rp.setVertexBuffer(0, ibGrassHi);
+  rp.draw(18, world.nHi);
+
   rp.setPipeline(pGrassLo);
-  for (let czI = 0; czI < CELLS; czI++) {
-    const zc = GZ0 + (czI + 0.5) * CWZ;
-    for (let cxI = 0; cxI < CELLS; cxI++) {
-      const c = cxI + czI * CELLS;
-      const cnt = world.count[c];
-      if (!cnt) continue;
-      const xc = GX0 + (cxI + 0.5) * CWX;
-      const dist = hypot(xc - cx, zc - cz);
-      if (dist <= 26 + halfCell || dist > drawDist + halfCell) continue;
-      if (cellVisible(xc, zc, world.lo[c], world.hi[c], halfCell)) rp.draw(10, cnt, 0, world.start[c]);
-    }
+  rp.setVertexBuffer(0, ibGrassLo);
+  rp.draw(10, world.nLo);
+  if (world.nNeedles) {
+    rp.setVertexBuffer(0, ibNeedles);
+    rp.draw(10, world.nNeedles);
   }
 
   rp.setPipeline(pBird);
@@ -655,15 +663,16 @@ function frame(now) {
     F[VX] += (dirX * sp - F[VX]) * k;
     F[VY] += (dirY * sp - F[VY]) * k;
     F[VZ] += (dirZ * sp - F[VZ]) * k;
-    F[CX] = clamp(F[CX] + F[VX] * dt, GX0 + 4, GX1 - 4);
-    F[CZ] = clamp(F[CZ] + F[VZ] * dt, GZ0 + 4, GZ1 - 4);
+    // Infinite Free-Fly exploration camera anywhere across the world
+    F[CX] += F[VX] * dt;
+    F[CZ] += F[VZ] * dt;
     const floorY = terrainY(F[CX], F[CZ]) + 0.9;
-    F[CY] = clamp(F[CY] + F[VY] * dt, floorY, 65);
+    F[CY] = clamp(F[CY] + F[VY] * dt, floorY, 180);
     R.walkBlend *= exp(-dt * 8.0);
     R.vx *= exp(-dt * 8.0);
     R.vz *= exp(-dt * 8.0);
   } else {
-    // Manual Ronin control ONLY (camera orbits smoothly, WASD/Arrows move the Ronin!)
+    // Manual Ronin control ONLY (camera orbits smoothly, WASD/Arrows move the Ronin infinitely!)
     orbitYaw += dyw;
     orbitPit = clamp(orbitPit - dpt, -0.75, 0.75);
 
@@ -671,7 +680,7 @@ function frame(now) {
     let moveX = sin(F[YAW]) * mf + cos(F[YAW]) * mr;
     let moveZ = -cos(F[YAW]) * mf + sin(F[YAW]) * mr;
     const mag = hypot(moveX, moveZ);
-    const targetSp = ks ? 7.8 : 3.6;
+    const targetSp = ks ? 8.8 : 3.8;
     if (mag > 0.01) {
       moveX /= mag; moveZ /= mag;
       R.vx += (moveX * targetSp - R.vx) * kR;
@@ -687,9 +696,9 @@ function frame(now) {
       R.walkPhase += rSpeed * dt * 1.45;
     }
     R.walkBlend += (clamp(rSpeed / 3.0, 0, 1) - R.walkBlend) * (1 - exp(-dt * 10.0));
-    R.x = clamp(R.x + R.vx * dt, GX0 + 6, GX1 - 6);
-    R.z = clamp(R.z + R.vz * dt, GZ0 + 6, GZ1 - 6);
-    R.y = terrainY(R.x, R.z) - 0.05;
+    R.x += R.vx * dt;
+    R.z += R.vz * dt;
+    R.y = terrainY(R.x, R.z) - 0.03;
 
     // Smooth camera glide to selected C angle framing the Ronin
     const g = angleCamGoal(camIdx);

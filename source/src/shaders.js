@@ -1,20 +1,21 @@
 // ============================================================================
-// WGSL shaders: Eye-accurate 24h Rayleigh Sky, Clouds, PBR Mountains, Ronin & Grass
+// WGSL shaders: Infinite Terrain & Grass, Time-of-Day Climate, Articulated Ronin
 // ============================================================================
 
 const W_COMMON = /*wgsl*/`
 struct U {
-  vp: mat4x4f,      // 0..15
-  cam: vec4f,       // 16..19: xyz = camera pos, w = time
-  camFwd: vec4f,    // 20..23: xyz = fwd, w = tanHalfFov
-  camRight: vec4f,  // 24..27: xyz = right, w = aspect
-  camUp: vec4f,     // 28..31: xyz = up, w = drawDist
-  sunDir: vec4f,    // 32..35: xyz = dir to sun, w = sunRad
-  params: vec4f,    // 36..39: x = exposure, y = bloom, z = wind, w = dayLight
-  ronin: vec4f,     // 40..43: xyz = world pos, w = yaw
-  tod: vec4f,       // 44..47: x = tod [0..1), y = hours [0..24), z = sunVis, w = moonVis
-  roninAnim: vec4f, // 48..51: x = walkPhase, y = walkBlend [0..1], z = breath, w = unused
-  moonDir: vec4f,   // 52..55: xyz = dir to moon, w = moonRad
+  vp: mat4x4f,       // 0..15
+  cam: vec4f,        // 16..19: xyz = camera pos, w = time
+  camFwd: vec4f,     // 20..23: xyz = fwd, w = tanHalfFov
+  camRight: vec4f,   // 24..27: xyz = right, w = aspect
+  camUp: vec4f,      // 28..31: xyz = up, w = drawDist
+  sunDir: vec4f,     // 32..35: xyz = dir to sun, w = sunRad
+  params: vec4f,     // 36..39: x = exposure, y = bloom, z = wind, w = dayLight
+  ronin: vec4f,      // 40..43: xyz = world pos, w = yaw
+  tod: vec4f,        // 44..47: x = tod [0..1), y = hours [0..24), z = sunVis, w = moonVis
+  roninAnim: vec4f,  // 48..51: x = walkPhase, y = walkBlend [0..1], z = breath, w = unused
+  moonDir: vec4f,    // 52..55: xyz = dir to moon, w = moonRad
+  terrainOff: vec4f, // 56..59: xy = grid snap offset, z = climateWind, w = climateMist
 };
 
 struct Pal {
@@ -33,6 +34,8 @@ struct Pal {
   sunAmb: f32,
   starVis: f32,
   horBand: f32,
+  cloudCov: f32,
+  mistAmt: f32,
 };
 
 fn h12(p: vec2f) -> f32 {
@@ -54,94 +57,137 @@ fn fbm2(p: vec2f, n: i32) -> f32 {
   for (var i = 0; i < n; i++) {
     s += a * vn2(q);
     norm += a;
-    q = mat2x2f(1.6, 1.2, -1.2, 1.6) * q + vec2f(13.7, 29.3);
+    q = mat2x2f(1.6, -1.2, 1.2, 1.6) * q + vec2f(13.7, 29.3);
+    a *= 0.5;
+  }
+  return s / norm;
+}
+fn ridge2(p: vec2f, n: i32) -> f32 {
+  var s = 0.0; var a = 0.5; var q = p; var norm = 0.0;
+  for (var i = 0; i < n; i++) {
+    let v = 1.0 - abs(vn2(q) * 2.0 - 1.0);
+    s += a * v * v;
+    norm += a;
+    q = mat2x2f(1.65, -1.15, 1.15, 1.65) * q + vec2f(11.7, 23.3);
     a *= 0.5;
   }
   return s / norm;
 }
 
+// Exact GPU mirror of CPU terrainY(x, z) so infinite walk & grass never drift
+fn terrainY(x: f32, z: f32) -> f32 {
+  let worldRoll = (fbm2(vec2f(x * 0.0085 + 7.1, z * 0.0085 + 3.4), 3) - 0.5) * 14.0;
+  let fgRoll = (fbm2(vec2f(x * 0.024 + 2.1, z * 0.024 - 1.4), 3) - 0.5) * 2.2;
+  let micro = (vn2(vec2f(x * 0.16, z * 0.16)) - 0.5) * 0.22;
+  let dRonin = length(vec2f(x + 2.4, z + 11.5)) / 16.0;
+  let roninMound = exp(-(dRonin * dRonin)) * 0.95;
+  let valleyDip = -9.0 * smoothstep(-22.0, -65.0, z) * (1.0 - smoothstep(-145.0, -210.0, z));
+
+  let mz = (z + 245.0) / 72.0;
+  let zMask = exp(-mz * mz);
+  let mx = (x + 115.0) / 195.0;
+  let xExp = select(mx * 0.88, mx * 1.4, x < -115.0);
+  let xShape = exp(-(xExp * xExp));
+  let crag = ridge2(vec2f(x * 0.011 + 4.3, z * 0.011 - 2.1), 6);
+  let subCrag = ridge2(vec2f(x * 0.032 - 1.7, z * 0.032 + 5.1), 4);
+  let mtnDetail = 0.68 + 0.32 * crag + 0.12 * subCrag;
+  let mountain = 96.0 * zMask * xShape * mtnDetail;
+
+  let distXZ = length(vec2f(x, z));
+  let farHills = max(0.0, ridge2(vec2f(x * 0.0045 - 9.2, z * 0.0045 + 6.3), 4) - 0.38) * 62.0 * smoothstep(220.0, 420.0, distXZ);
+  let startBlend = 1.0 - smoothstep(25.0, 110.0, length(vec2f(x, z + 10.0)));
+  return worldRoll * (1.0 - startBlend * 0.85) + (fgRoll + micro) * (0.4 + 0.6 * startBlend) + roninMound + valleyDip + mountain + farHills;
+}
+
+fn terrainN(x: f32, z: f32) -> vec3f {
+  let e = 0.55;
+  let hx = terrainY(x - e, z) - terrainY(x + e, z);
+  let hz = terrainY(x, z - e) - terrainY(x, z + e);
+  return normalize(vec3f(hx, 2.0 * e, hz));
+}
+
 fn palKey(idx: i32) -> Pal {
-  // 0: 00:00 Clear Starry Midnight (deep navy-teal night sky & crisp moonlight)
+  // 0: 00:00 Clear Crisp Midnight (dark indigo night sky, bright stars, cool nocturnal valley mist)
   if (idx == 0) {
     return Pal(
-      vec3f(0.005, 0.012, 0.028), vec3f(0.018, 0.042, 0.070),
-      vec3f(0.90, 0.94, 1.00), vec3f(0.14, 0.24, 0.34),
-      vec3f(0.008, 0.016, 0.024), vec3f(0.016, 0.024, 0.036),
-      vec3f(0.022, 0.046, 0.068), vec3f(0.005, 0.012, 0.014),
-      vec3f(0.010, 0.016, 0.018), vec3f(0.16, 0.26, 0.34),
-      vec3f(0.026, 0.044, 0.068), vec3f(0.28, 0.65, 0.72),
-      0.06, 0.95, 0.12
+      vec3f(0.005, 0.012, 0.028), vec3f(0.016, 0.038, 0.068),
+      vec3f(0.90, 0.94, 1.00), vec3f(0.14, 0.24, 0.36),
+      vec3f(0.008, 0.016, 0.024), vec3f(0.016, 0.024, 0.038),
+      vec3f(0.022, 0.044, 0.068), vec3f(0.005, 0.012, 0.014),
+      vec3f(0.010, 0.016, 0.018), vec3f(0.14, 0.24, 0.34),
+      vec3f(0.025, 0.042, 0.068), vec3f(0.28, 0.68, 0.72),
+      0.05, 1.00, 0.12, 0.14, 0.65
     );
   }
-  // 1: 05:45 Amber Dawn (cool twilight zenith + golden-peach sunrise horizon)
+  // 1: 05:45 Misty Amber Dawn (cool twilight top, warm rose-amber sunrise, thick low morning valley mist)
   if (idx == 1) {
     return Pal(
-      vec3f(0.055, 0.135, 0.285), vec3f(1.10, 0.50, 0.20),
-      vec3f(2.80, 1.20, 0.42), vec3f(1.20, 0.48, 0.16),
-      vec3f(0.035, 0.052, 0.065), vec3f(0.12, 0.10, 0.11),
-      vec3f(0.55, 0.28, 0.16), vec3f(0.020, 0.036, 0.015),
-      vec3f(0.045, 0.042, 0.018), vec3f(0.88, 0.38, 0.12),
-      vec3f(0.82, 0.46, 0.34), vec3f(0.95, 0.54, 0.22),
-      0.34, 0.10, 0.85
+      vec3f(0.048, 0.125, 0.285), vec3f(1.22, 0.56, 0.22),
+      vec3f(2.95, 1.32, 0.45), vec3f(1.32, 0.54, 0.18),
+      vec3f(0.038, 0.058, 0.072), vec3f(0.14, 0.11, 0.12),
+      vec3f(0.68, 0.38, 0.22), vec3f(0.022, 0.042, 0.016),
+      vec3f(0.048, 0.045, 0.018), vec3f(0.95, 0.44, 0.14),
+      vec3f(0.95, 0.54, 0.36), vec3f(0.95, 0.58, 0.24),
+      0.38, 0.08, 0.90, 0.26, 0.88
     );
   }
-  // 2: 08:30 Fresh Morning (crisp azure morning sky + golden-peach morning sun horizon)
+  // 2: 08:30 Warm Crisp Morning (warm golden-peach morning sun horizon fading into clear morning blue)
   if (idx == 2) {
     return Pal(
-      vec3f(0.14, 0.44, 0.88), vec3f(0.95, 0.72, 0.56),
-      vec3f(3.20, 2.35, 1.55), vec3f(1.10, 0.72, 0.48),
-      vec3f(0.065, 0.145, 0.085), vec3f(0.24, 0.22, 0.22),
-      vec3f(0.76, 0.68, 0.64), vec3f(0.045, 0.125, 0.022),
-      vec3f(0.115, 0.110, 0.032), vec3f(0.56, 0.54, 0.22),
-      vec3f(1.02, 0.92, 0.84), vec3f(0.98, 0.86, 0.68),
-      0.86, 0.0, 0.34
+      vec3f(0.14, 0.42, 0.88), vec3f(1.08, 0.84, 0.68),
+      vec3f(3.40, 2.55, 1.70), vec3f(1.18, 0.84, 0.56),
+      vec3f(0.068, 0.155, 0.082), vec3f(0.28, 0.25, 0.24),
+      vec3f(0.92, 0.78, 0.68), vec3f(0.052, 0.142, 0.022),
+      vec3f(0.135, 0.120, 0.034), vec3f(0.65, 0.62, 0.22),
+      vec3f(1.25, 1.10, 0.96), vec3f(1.00, 0.90, 0.72),
+      0.95, 0.0, 0.40, 0.18, 0.50
     );
   }
-  // 3: 12:30 Midday Daylight (natural azure blue sky + sunlit clouds & true green hills)
+  // 3: 12:30 Bright Azure Midday (vivid sunny sky, bright white cumulus clouds, sunlit hills)
   if (idx == 3) {
     return Pal(
-      vec3f(0.11, 0.39, 0.88), vec3f(0.60, 0.79, 0.94),
-      vec3f(3.80, 3.55, 3.05), vec3f(0.95, 0.96, 0.92),
-      vec3f(0.055, 0.165, 0.072), vec3f(0.24, 0.25, 0.26),
-      vec3f(0.56, 0.74, 0.88), vec3f(0.052, 0.155, 0.020),
-      vec3f(0.145, 0.135, 0.035), vec3f(0.45, 0.62, 0.14),
-      vec3f(1.08, 1.10, 1.12), vec3f(0.92, 0.96, 0.74),
-      1.15, 0.0, 0.08
+      vec3f(0.085, 0.44, 1.05), vec3f(0.58, 0.84, 1.08),
+      vec3f(4.20, 3.90, 3.35), vec3f(1.12, 1.12, 1.08),
+      vec3f(0.058, 0.195, 0.075), vec3f(0.32, 0.33, 0.34),
+      vec3f(0.62, 0.82, 0.98), vec3f(0.062, 0.185, 0.022),
+      vec3f(0.175, 0.160, 0.038), vec3f(0.55, 0.78, 0.16),
+      vec3f(1.62, 1.65, 1.68), vec3f(0.98, 1.00, 0.78),
+      1.32, 0.0, 0.05, 0.24, 0.14
     );
   }
-  // 4: 15:30 Sunny Late Afternoon (natural warm-blue sky + golden daylight)
+  // 4: 15:30 Golden Afternoon Breeze (warm cobalt sky, golden sunlit clouds & breezy golden-green slopes)
   if (idx == 4) {
     return Pal(
-      vec3f(0.13, 0.36, 0.78), vec3f(0.76, 0.74, 0.68),
-      vec3f(3.30, 2.65, 1.85), vec3f(1.05, 0.78, 0.54),
-      vec3f(0.062, 0.145, 0.075), vec3f(0.26, 0.23, 0.21),
-      vec3f(0.68, 0.65, 0.60), vec3f(0.048, 0.135, 0.020),
-      vec3f(0.135, 0.120, 0.032), vec3f(0.54, 0.52, 0.16),
-      vec3f(1.02, 0.95, 0.84), vec3f(0.98, 0.82, 0.56),
-      0.95, 0.0, 0.22
+      vec3f(0.10, 0.34, 0.82), vec3f(0.78, 0.72, 0.62),
+      vec3f(3.40, 2.55, 1.65), vec3f(1.12, 0.78, 0.48),
+      vec3f(0.064, 0.148, 0.072), vec3f(0.28, 0.24, 0.21),
+      vec3f(0.72, 0.64, 0.54), vec3f(0.050, 0.138, 0.020),
+      vec3f(0.145, 0.125, 0.032), vec3f(0.62, 0.56, 0.18),
+      vec3f(1.12, 0.98, 0.82), vec3f(1.00, 0.82, 0.52),
+      0.98, 0.0, 0.26, 0.36, 0.24
     );
   }
-  // 5: 18:15 Golden-Crimson Evening Sunset (deep indigo dusk + blazing orange-red horizon)
+  // 5: 18:15 Dramatic Sunset (deep dusk violet top, fiery crimson-orange sunset clouds & evening breeze)
   if (idx == 5) {
     return Pal(
-      vec3f(0.065, 0.085, 0.195), vec3f(1.38, 0.28, 0.09),
-      vec3f(2.60, 0.65, 0.16), vec3f(1.35, 0.34, 0.10),
-      vec3f(0.028, 0.032, 0.048), vec3f(0.14, 0.075, 0.065),
-      vec3f(0.42, 0.14, 0.09), vec3f(0.012, 0.018, 0.008),
-      vec3f(0.028, 0.022, 0.010), vec3f(0.82, 0.18, 0.05),
-      vec3f(0.75, 0.26, 0.22), vec3f(0.88, 0.22, 0.08),
-      0.28, 0.05, 0.78
+      vec3f(0.055, 0.075, 0.190), vec3f(1.45, 0.30, 0.09),
+      vec3f(2.75, 0.68, 0.16), vec3f(1.42, 0.36, 0.10),
+      vec3f(0.028, 0.032, 0.048), vec3f(0.16, 0.080, 0.065),
+      vec3f(0.46, 0.16, 0.10), vec3f(0.012, 0.018, 0.008),
+      vec3f(0.028, 0.022, 0.010), vec3f(0.86, 0.20, 0.06),
+      vec3f(1.10, 0.38, 0.26), vec3f(0.92, 0.24, 0.08),
+      0.28, 0.06, 0.85, 0.44, 0.46
     );
   }
-  // 6: 20:00 Blue Hour & Rising Moon (cool cobalt dusk + frosty silver highlights)
+  // 6: 20:00 Blue Hour Twilight (cobalt twilight + cool misty valley & silver rising moon)
   return Pal(
-    vec3f(0.018, 0.045, 0.105), vec3f(0.095, 0.155, 0.235),
-    vec3f(0.98, 1.00, 0.96), vec3f(0.24, 0.34, 0.44),
-    vec3f(0.016, 0.032, 0.052), vec3f(0.042, 0.065, 0.095),
-    vec3f(0.075, 0.125, 0.185), vec3f(0.009, 0.016, 0.018),
-    vec3f(0.016, 0.022, 0.024), vec3f(0.28, 0.36, 0.44),
-    vec3f(0.085, 0.115, 0.165), vec3f(0.45, 0.58, 0.72),
-    0.10, 0.52, 0.22
+    vec3f(0.018, 0.042, 0.105), vec3f(0.095, 0.155, 0.240),
+    vec3f(0.98, 1.00, 0.96), vec3f(0.24, 0.34, 0.45),
+    vec3f(0.016, 0.032, 0.052), vec3f(0.042, 0.065, 0.098),
+    vec3f(0.078, 0.130, 0.195), vec3f(0.009, 0.016, 0.018),
+    vec3f(0.016, 0.022, 0.024), vec3f(0.26, 0.35, 0.44),
+    vec3f(0.11, 0.15, 0.22), vec3f(0.45, 0.62, 0.76),
+    0.09, 0.56, 0.22, 0.20, 0.55
   );
 }
 
@@ -155,7 +201,8 @@ fn mixPal(a: Pal, b: Pal, w: f32) -> Pal {
     mix(a.grassDry, b.grassDry, t), mix(a.grassTip, b.grassTip, t),
     mix(a.cloudCol, b.cloudCol, t), mix(a.emberCol, b.emberCol, t),
     mix(a.sunAmb, b.sunAmb, t), mix(a.starVis, b.starVis, t),
-    mix(a.horBand, b.horBand, t)
+    mix(a.horBand, b.horBand, t), mix(a.cloudCov, b.cloudCov, t),
+    mix(a.mistAmt, b.mistAmt, t)
   );
 }
 
@@ -174,52 +221,52 @@ fn skyColorAt(rd: vec3f, pal: Pal, uSun: vec4f, uMoon: vec4f, sunVis: f32, moonV
   let sunDir = normalize(uSun.xyz);
   let moonDir = normalize(uMoon.xyz);
 
-  // Real atmospheric Rayleigh zenith -> horizon gradient
-  let hCurve = pow(1.0 - clamp(max(rd.y, 0.0), 0.0, 1.0), mix(1.25, 3.0, pal.horBand));
+  // Clear natural Rayleigh gradient: vibrant azure overhead transitions softly into sunlit horizon
+  let hCurve = pow(1.0 - clamp(max(rd.y, 0.0), 0.0, 1.0), mix(1.4, 3.2, pal.horBand));
   var col = mix(pal.skyTop, pal.skyHor, hCurve);
 
-  // Warm solar horizon ribbon at dawn / sunset
-  let horRibbon = pow(1.0 - clamp(abs(rd.y), 0.0, 1.0), 9.0);
+  // Dawn / sunset luminous ribbon along the lower horizon
+  let horRibbon = pow(1.0 - clamp(abs(rd.y), 0.0, 1.0), 8.5);
   col += pal.haloCol * horRibbon * 0.45 * pal.horBand;
 
-  // Natural multi-octave sky clouds (cumulus wisps & high cirrus illuminated by current sun/moon)
-  if (rd.y > 0.005) {
-    let uvC = rd.xz / (rd.y + 0.16) * 0.85;
-    let drift = vec2f(time * 0.008, time * 0.003);
-    let cBase = fbm2(uvC + drift, 4);
-    let cDetail = fbm2(uvC * 2.7 - drift * 1.4, 3);
-    let dens = smoothstep(0.47, 0.82, cBase * 0.72 + cDetail * 0.34) * smoothstep(0.01, 0.22, rd.y);
-    let lightV = normalize(mix(moonDir, sunDir, smoothstep(0.05, 0.25, sunVis)));
-    let muC = max(dot(rd, lightV), 0.0);
-    let edgeGlow = pow(muC, 5.0) * 0.65;
-    let cShade = mix(pal.skyTop * 0.7 + pal.skyHor * 0.35, pal.cloudCol, 0.55 + 0.45 * (1.0 - cDetail)) + pal.haloCol * edgeGlow * dens;
-    col = mix(col, cShade, dens * 0.72);
-  }
-
-  // Night stars (only when visible at twilight/midnight, hidden behind dense cloud patches)
+  // Stars at night / twilight (drawn cleanly before sparse clouds)
   if (pal.starVis > 0.01 && rd.y > 0.02) {
-    let sp = rd.xz / max(rd.y + 0.32, 0.32) * 125.0;
+    let sp = rd.xz / max(rd.y + 0.32, 0.32) * 130.0;
     let id = floor(sp);
     let f = fract(sp) - 0.5;
     let h = h12(id);
     if (h > 0.985) {
       let twk = 0.55 + 0.45 * sin(time * 2.2 + h * 115.0);
-      let st = exp(-dot(f, f) * 52.0) * smoothstep(0.02, 0.28, rd.y);
-      col += mix(vec3f(0.75, 0.88, 1.0), vec3f(1.0, 0.88, 0.72), fract(h * 37.0)) * st * twk * pal.starVis * 1.6;
+      let st = exp(-dot(f, f) * 52.0) * smoothstep(0.02, 0.25, rd.y);
+      col += mix(vec3f(0.75, 0.88, 1.0), vec3f(1.0, 0.88, 0.72), fract(h * 37.0)) * st * twk * pal.starVis * 1.65;
     }
   }
 
-  // Real-scale Solar disc + Mie forward aureole glare
+  // Distinct scattered cumulus & cirrus clouds leaving clear open sky between patches
+  if (rd.y > 0.012) {
+    let uvC = rd.xz / (rd.y + 0.20) * 0.95;
+    let drift = vec2f(time * 0.011, time * 0.004);
+    let cMacro = fbm2(uvC + drift, 4);
+    let cDetail = fbm2(uvC * 2.8 - drift * 1.3, 3);
+    let shape = cMacro * 0.74 + cDetail * 0.26;
+    let loT = mix(0.68, 0.52, pal.cloudCov);
+    let dens = smoothstep(loT, loT + 0.24, shape) * smoothstep(0.012, 0.20, rd.y);
+    let lightV = normalize(mix(moonDir, sunDir, smoothstep(0.05, 0.25, sunVis)));
+    let muC = max(dot(rd, lightV), 0.0);
+    let cRim = pow(muC, 4.5) * 0.55;
+    let cShadow = mix(pal.skyTop * 0.65 + pal.skyHor * 0.35, pal.cloudCol, 0.58 + 0.42 * (1.0 - cDetail)) + pal.haloCol * cRim;
+    col = mix(col, cShadow, dens * 0.82);
+  }
+
+  // Sun disc + Mie atmospheric glare
   if (sunVis > 0.005) {
     let angS = acos(clamp(dot(rd, sunDir), -1.0, 1.0));
     let muS = max(dot(rd, sunDir), 0.0);
-    // Broad warm atmospheric scatter around sun
     col += pal.haloCol * pow(muS, 6.0) * 0.35 * sunVis;
     col += pal.sunCol * pow(muS, 42.0) * 0.45 * sunVis;
 
-    // Realistic sun radius: crisp small noon sun (~0.028) gently widening via horizon refraction at dawn/sunset (~0.072)
     let elevFade = smoothstep(0.05, 0.36, sunDir.y);
-    let rSun = mix(0.070, 0.028, elevFade);
+    let rSun = mix(0.068, 0.028, elevFade);
     let halo = exp(-max(angS - rSun, 0.0) * (18.0 + 18.0 * elevFade));
     col += pal.sunCol * halo * 0.32 * sunVis;
 
@@ -227,7 +274,7 @@ fn skyColorAt(rd: vec3f, pal: Pal, uSun: vec4f, uMoon: vec4f, sunVis: f32, moonV
     col = mix(col, pal.sunCol * 1.35, crisp * sunVis);
   }
 
-  // Natural cratered Full Moon (night / blue hour)
+  // Cratered Full Moon
   if (moonVis > 0.005) {
     let angM = acos(clamp(dot(rd, moonDir), -1.0, 1.0));
     let rMoon = 0.048;
@@ -280,14 +327,15 @@ struct VSOut {
 }
 `;
 
-// ---------------------------------------------------------------- PBR Terrain, Mountain, Ronin & Bonsai
+// ---------------------------------------------------------------- Infinite Terrain & Articulated Ronin
 const W_SOLID = W_COMMON + /*wgsl*/`
 @group(0) @binding(0) var<uniform> u: U;
 
 struct VIn {
   @location(0) pos: vec3f,
   @location(1) norm: vec3f,
-  @location(2) data: vec2f, // x = matId (0=terrain, 1=hat/head/katana, 2=cloak, 3=bark, 4=legs, 5=foliage, 6=sleeves), y = mask
+  @location(2) data: vec2f, // x = matId (0=terrain, 3=bark, 5=foliage, 7=Mizu vertex-colored sculpt), y = mask
+  @location(3) col: vec4f,
 };
 
 struct VOut {
@@ -296,7 +344,18 @@ struct VOut {
   @location(1) norm: vec3f,
   @location(2) data: vec2f,
   @location(3) lPos: vec3f,
+  @location(4) vCol: vec3f,
 };
+
+fn rotX(p: vec3f, pivY: f32, ang: f32) -> vec3f {
+  let dy = p.y - pivY;
+  let c = cos(ang); let s = sin(ang);
+  return vec3f(p.x, pivY + dy * c - p.z * s, dy * s + p.z * c);
+}
+fn rotNX(n: vec3f, ang: f32) -> vec3f {
+  let c = cos(ang); let s = sin(ang);
+  return vec3f(n.x, n.y * c - n.z * s, n.y * s + n.z * c);
+}
 
 @vertex fn vs(v: VIn) -> VOut {
   var p = v.pos;
@@ -305,31 +364,60 @@ struct VOut {
   let mask = v.data.y;
   let wt = u.cam.w * u.params.z;
 
-  if (mat == 1 || mat == 2 || mat == 4 || mat == 6) {
+  if (mat == 0) {
+    // Infinite snapping terrain evaluation in world coordinates
+    let wx = p.x + u.terrainOff.x;
+    let wz = p.z + u.terrainOff.y;
+    p = vec3f(wx, terrainY(wx, wz), wz);
+    n = terrainN(wx, wz);
+  } else if (mat == 7 || mat == 1 || mat == 2 || mat == 4 || mat == 6) {
+    // Mizu 3D sculpt & Ronin animation synced directly to manual user movement (walkBlend = 0 when idle)
     let walkPhase = u.roninAnim.x;
     let walkBlend = u.roninAnim.y;
     let breath = u.roninAnim.z;
 
-    let bob = (abs(sin(walkPhase)) * 0.048) * walkBlend + breath * 0.008;
-    let hipSway = sin(walkPhase) * 0.025 * walkBlend;
+    let bob = (abs(sin(walkPhase)) * 0.040) * walkBlend + breath * 0.006;
+    let hipSway = sin(walkPhase) * 0.018 * walkBlend;
 
-    if (mat == 4) {
-      let legPhase = select(sin(walkPhase), -sin(walkPhase), mask < 0.0) * walkBlend;
-      let footMask = clamp(1.0 - p.y / 0.88, 0.0, 1.0);
-      p.z += legPhase * 0.25 * footMask;
-      p.y += max(legPhase, 0.0) * 0.055 * footMask;
+    if (mat == 7) {
+      // Split left/right foot & boot stride cleanly around hip y=0.88 without distorting hat/upper body
+      let footMask = smoothstep(0.58, 0.06, p.y) * walkBlend;
+      let side = select(-1.0, 1.0, p.x >= 0.0);
+      let legAng = side * sin(walkPhase) * 0.36 * footMask;
+      p = rotX(p, 0.88, legAng);
+      n = rotNX(n, legAng);
+      p.y += max(side * sin(walkPhase), 0.0) * 0.045 * footMask;
+      // Gentle wind/motion flutter on Mizu's lower cloak hem
+      if (mask > 0.01) {
+        let wave = sin(p.y * 5.0 + p.z * 4.0 - wt * 3.0) + 0.4 * cos(p.y * 9.0 - wt * 4.6);
+        p.z -= (0.02 + 0.09 * walkBlend + 0.032 * wave) * mask * u.terrainOff.z;
+        p.x += (0.024 * wave) * mask * u.terrainOff.z;
+      }
+      p.x += hipSway * smoothstep(0.55, 1.35, p.y);
+    } else if (mat == 4) {
+      // Articulated hip-pivoted hakama stride legs (strictly rigid thigh length, zero rubber stretch)
+      let ang = select(sin(walkPhase), -sin(walkPhase), mask < 0.0) * 0.46 * walkBlend;
+      p = rotX(p, 0.93, ang);
+      n = rotNX(n, ang);
+      let lift = max(select(sin(walkPhase), -sin(walkPhase), mask < 0.0), 0.0) * walkBlend;
+      p.y += lift * 0.045 * clamp(1.0 - p.y / 0.55, 0.0, 1.0);
     } else if (mat == 6) {
-      let armPhase = select(-sin(walkPhase), sin(walkPhase), mask < 0.0) * walkBlend;
-      let cuffMask = clamp((1.34 - p.y) / 0.42, 0.0, 1.0);
-      p.z += (armPhase * 0.15 + sin(wt * 2.4 + p.x * 3.0) * 0.018) * cuffMask;
-      p.x += sin(wt * 3.1 + p.y * 4.0) * 0.016 * cuffMask;
+      // Shoulder-pivoted kimono sleeves (right swings opposite stride; left stays poised beside sword hilt)
+      let isLeft = mask < 0.0;
+      let sideScale = select(0.42, 0.16, isLeft);
+      let ang = select(-sin(walkPhase), sin(walkPhase), isLeft) * sideScale * walkBlend;
+      p = rotX(p, 1.38, ang);
+      n = rotNX(n, ang);
+      let cuff = clamp((1.36 - p.y) / 0.48, 0.0, 1.0);
+      p.x += sin(wt * 2.6 + p.y * 4.0) * 0.012 * cuff;
     } else if (mat == 2 && mask > 0.01) {
-      let w1 = sin(p.y * 4.6 + p.z * 3.6 - wt * 3.2);
-      let w2 = cos(p.y * 9.0 - p.x * 5.0 - wt * 5.0) * 0.38;
-      p.z -= (0.04 + 0.14 * walkBlend + 0.065 * (w1 + w2)) * mask;
-      p.x += (0.045 * w1 + 0.035 * w2) * mask + hipSway * (1.0 - mask * 0.5);
+      let w1 = sin(p.y * 5.0 + p.z * 3.8 - wt * 3.2);
+      let w2 = cos(p.y * 9.0 - p.x * 4.5 - wt * 4.8) * 0.35;
+      p.z -= (0.02 + 0.08 * walkBlend + 0.035 * (w1 + w2)) * mask;
+      p.x += (0.025 * w1 + 0.02 * w2) * mask + hipSway * (1.0 - mask * 0.5);
     } else if (mat == 1) {
-      p.x += hipSway * smoothstep(0.65, 1.50, p.y);
+      // Subtle natural hip lean with stride while keeping head & hat centered & level
+      p.x += hipSway * smoothstep(0.65, 1.38, p.y);
     }
     p.y += bob;
 
@@ -340,8 +428,8 @@ struct VOut {
     n = vec3f(n.x * cy + n.z * sy, n.y, -n.x * sy + n.z * cy);
   } else if ((mat == 3 || mat == 5) && mask > 0.01) {
     let sway = sin(p.x * 0.35 + p.y * 0.55 - wt * 1.8) + 0.3 * cos(p.y * 1.2 - wt * 2.9);
-    p.x += sway * 0.11 * mask;
-    p.y -= abs(sway) * 0.02 * mask;
+    p.x += sway * 0.11 * mask * u.terrainOff.z;
+    p.y -= abs(sway) * 0.02 * mask * u.terrainOff.z;
   }
 
   var o: VOut;
@@ -350,6 +438,7 @@ struct VOut {
   o.norm = n;
   o.data = v.data;
   o.lPos = v.pos;
+  o.vCol = v.col.rgb;
   return o;
 }
 
@@ -360,66 +449,86 @@ struct VOut {
   let pal = samplePalette(u.tod.y);
   let mat = i32(round(in.data.x));
   let dist = length(in.wPos - u.cam.xyz);
-  let rd = (in.wPos - u.cam.xyz) / max(dist, 0.001);
 
   let skyFill = mix(pal.skyHor * 0.45, pal.skyTop * 0.55, 0.5 + 0.5 * n.y);
   let ndl = max(dot(n, lightDir), 0.0);
-  let dirLight = mix(vec3f(0.14, 0.22, 0.32), pal.sunCol * 0.35, smoothstep(0.05, 0.35, u.tod.z)) * ndl;
+  let dirLight = mix(vec3f(0.14, 0.22, 0.34), pal.sunCol * 0.34, smoothstep(0.05, 0.35, u.tod.z)) * ndl;
   let totalLight = skyFill * (0.28 + 0.22 * pal.sunAmb) + dirLight * pal.sunAmb;
+  let minAmb = mix(0.024, 0.15, min(pal.sunAmb, 1.0));
 
   if (mat == 0) {
-    // Ground soil under foreground grass -> alpine forest & granite mountain ridge with real slope relief
+    // Infinite landscape topography: rich meadow loam under grass -> forested/rocky alpine peaks
     let rockTex = fbm2(in.wPos.xz * 0.09, 4);
     let fineTex = fbm2(in.wPos.xz * 0.38, 3);
     let slope = clamp(1.0 - n.y, 0.0, 1.0);
-    let rockMask = smoothstep(0.24, 0.52, slope + (rockTex - 0.5) * 0.25);
+    let rockMask = smoothstep(0.18, 0.44, slope + (rockTex - 0.5) * 0.24 + smoothstep(22.0, 56.0, in.wPos.y) * 0.35);
 
     let mtnAlbedo = mix(pal.mtnForest * (0.8 + 0.4 * rockTex), pal.mtnRock * (0.75 + 0.5 * fineTex), rockMask);
-    let mtnLit = mtnAlbedo * (0.55 + 0.85 * ndl + 0.25 * (0.5 + 0.5 * n.y));
+    let mtnLit = mtnAlbedo * (0.48 + 0.90 * ndl + 0.24 * (0.5 + 0.5 * n.y));
     let soilCol = pal.grassLush * vec3f(0.45, 0.38, 0.28) * (0.65 + 0.35 * fineTex);
 
-    let nearMask = smoothstep(20.0, 48.0, dist);
+    let nearMask = max(smoothstep(22.0, 48.0, dist), smoothstep(0.18, 0.38, slope));
     var col = mix(soilCol, mtnLit, nearMask);
 
-    // Physical aerial perspective & valley morning/evening mist
+    // Time-of-day atmospheric aerial haze + morning/night valley mist
     let fogCol = mix(pal.skyHor, pal.mistCol, 0.45);
-    let haze = 1.0 - exp(-max(dist - 24.0, 0.0) * 0.0042);
-    col = mix(col, fogCol, haze * 0.72);
+    let hazeRate = mix(0.0022, 0.0052, pal.mistAmt);
+    let haze = 1.0 - exp(-max(dist - 28.0, 0.0) * hazeRate);
+    col = mix(col, fogCol, haze * mix(0.55, 0.85, pal.mistAmt));
 
-    let mistBand = smoothstep(14.0, -4.0, in.wPos.y) * smoothstep(26.0, 75.0, dist) * (1.0 - smoothstep(170.0, 265.0, dist));
-    let mistTex = fbm2(in.wPos.xz * 0.022 - vec2f(u.cam.w * 0.10, 0.0), 3);
-    col = mix(col, pal.mistCol, mistBand * (0.22 + 0.38 * mistTex));
+    let mistBand = smoothstep(14.0, -4.0, in.wPos.y) * smoothstep(26.0, 75.0, dist) * (1.0 - smoothstep(175.0, 275.0, dist));
+    let mistTex = fbm2(in.wPos.xz * 0.020 - vec2f(u.cam.w * 0.09, 0.0), 3);
+    col = mix(col, pal.mistCol, mistBand * (0.20 + 0.45 * mistTex) * pal.mistAmt);
     return vec4f(col, 1.0);
   }
 
-  let minAmb = mix(0.028, 0.16, min(pal.sunAmb, 1.0));
-
   if (mat == 3) {
-    // Weathered Japanese pine bark with vertical bark fissures
     let bark = fbm2(vec2f(in.lPos.x * 18.0 + in.lPos.z * 18.0, in.lPos.y * 5.0), 3);
     let albedo = mix(vec3f(0.055, 0.038, 0.028), vec3f(0.115, 0.082, 0.058), bark);
     return vec4f(albedo * (vec3f(minAmb) + totalLight), 1.0);
   }
 
   if (mat == 5) {
-    // Pine cushion foliage: evergreen needles reacting smoothly to real skylight & sun
     let topShade = 0.45 + 0.55 * clamp(n.y * 0.7 + 0.3, 0.0, 1.0);
     let albedo = pal.grassLush * vec3f(0.55, 0.72, 0.55);
     return vec4f(albedo * (vec3f(minAmb * 1.2) + totalLight) * topShade, 1.0);
   }
 
-  // Ronin: woven Kasa bamboo hat, dark indigo/charcoal kimono cloth sleeves & hakama, metallic katana accent
-  var albedo = vec3f(0.026, 0.030, 0.042);
-  var specAmt = 0.04;
-  if (mat == 1 && in.lPos.y > 1.52) {
-    // Woven bamboo Kasa straw hat (warm natural tan-brown reeds catching light!)
+  if (mat == 7) {
+    // Mizu (The Blue Eye Samurai): full sculpted vertex colors shaded cleanly with outdoor light & atmosphere
+    let albedo = in.vCol * 0.42;
+    let H = normalize(lightDir + V);
+    let spec = pow(max(dot(n, H), 0.0), 24.0) * 0.08 * pal.sunAmb;
+    let rim = pal.haloCol * pow(1.0 - clamp(abs(dot(n, V)), 0.0, 1.0), 6.0) * (0.04 + 0.16 * pow(max(dot(-V, lightDir), 0.0), 2.5));
+    return vec4f(albedo * (vec3f(minAmb) + totalLight * 1.15) + pal.sunCol * spec * 0.25 + rim, 1.0);
+  }
+
+  // Articulated Samurai materials: bamboo Kasa hat, indigo kimono, Obi, hakama, shin ties, lacquered katana
+  var albedo = vec3f(0.024, 0.028, 0.042);
+  var specAmt = 0.05;
+  if (mat == 1 && in.lPos.y > 1.55 && length(in.lPos.xz) > 0.088) {
     let weave = 0.85 + 0.25 * sin(atan2(in.lPos.z, in.lPos.x) * 28.0);
-    albedo = vec3f(0.11, 0.078, 0.046) * weave;
+    albedo = vec3f(0.125, 0.088, 0.050) * weave;
     specAmt = 0.08;
-  } else if (mat == 1 && abs(in.lPos.x) > 0.14) {
-    // Lacquered steel Katana scabbard & tsuba glint
-    albedo = vec3f(0.035, 0.036, 0.042);
-    specAmt = 0.28;
+  } else if (mat == 1 && in.lPos.y > 1.55) {
+    // Finial top knob of bamboo Kasa hat
+    albedo = vec3f(0.085, 0.058, 0.036);
+    specAmt = 0.08;
+  } else if (mat == 1 && abs(in.lPos.x) > 0.16 && in.lPos.y < 1.12) {
+    // Hip katana lacquer saya & tsuba handguard
+    albedo = vec3f(0.038, 0.038, 0.046);
+    specAmt = 0.32;
+  } else if (mat == 1 && in.lPos.y > 1.38 && in.lPos.y <= 1.54) {
+    // Sun-kissed skin / wrapped neck cloth
+    albedo = vec3f(0.095, 0.068, 0.055);
+    specAmt = 0.03;
+  } else if (mat == 2 && in.lPos.y >= 0.92 && in.lPos.y <= 1.02) {
+    // Subtle dark burgundy/slate silk Obi belt contrast
+    albedo = vec3f(0.055, 0.022, 0.026);
+    specAmt = 0.08;
+  } else if (mat == 4) {
+    albedo = vec3f(0.020, 0.022, 0.030);
+    specAmt = 0.05;
   }
 
   let H = normalize(lightDir + V);
@@ -429,14 +538,14 @@ struct VOut {
 }
 `;
 
-// ---------------------------------------------------------------- Meadow Grass, Susuki Plumes & Bonsai Needles
+// ---------------------------------------------------------------- Infinite Wrapping Grass & Bonsai Needles
 const W_GRASS = W_COMMON + /*wgsl*/`
 @group(0) @binding(0) var<uniform> u: U;
 
 override ROWS: u32 = 8u;
 
 struct Inst {
-  @location(0) posH: vec4f, // xyz = root pos, w = blade height
+  @location(0) posH: vec4f, // xyz = base/tile pos (y = tileSpan when grass), w = blade height
   @location(1) data: vec4f, // x = yaw, y = width, z = curveBias, w = seed
 };
 
@@ -452,37 +561,50 @@ struct VOut {
   let side = f32(i32(vid & 1u) * 2 - 1);
   let t = f32(row) / f32(ROWS);
 
-  let root = inst.posH.xyz;
-  let h = inst.posH.w;
+  let curve = inst.data.z;
+  let isNeedle = select(0.0, 1.0, curve < 0.0);
+
+  var root = inst.posH.xyz;
+  var slopeGrass = 1.0;
+  if (isNeedle < 0.5) {
+    // Wrap infinite meadow grass tile seamlessly around camera XZ and evaluate live terrain height!
+    let span = inst.posH.y;
+    let wx = u.cam.x + (fract((inst.posH.x - u.cam.x) / span + 0.5) * span - 0.5 * span);
+    let wz = u.cam.z + (fract((inst.posH.z - u.cam.z) / span + 0.5) * span - 0.5 * span);
+    let wy = terrainY(wx, wz);
+    let tn = terrainN(wx, wz);
+    slopeGrass = smoothstep(0.68, 0.88, tn.y) * (1.0 - smoothstep(38.0, 68.0, wy));
+    root = vec3f(wx, wy - 0.05, wz);
+  }
+
+  let h = inst.posH.w * select(1.0, 0.35 + 0.65 * slopeGrass, isNeedle < 0.5);
   let yaw = inst.data.x;
   let wBase = inst.data.y;
-  let curve = inst.data.z;
   let seed = inst.data.w;
-
-  let isNeedle = select(0.0, 1.0, curve < 0.0);
   let isPlume = smoothstep(0.85, 0.90, seed) * (1.0 - isNeedle);
 
   let distCam = length(root - u.cam.xyz);
-  let fade = 1.0 - smoothstep(u.camUp.w * 0.72, u.camUp.w, distCam);
+  let fadeMax = select(u.camUp.w, inst.posH.y * 0.48, isNeedle < 0.5);
+  let fade = (1.0 - smoothstep(fadeMax * 0.72, fadeMax, distCam)) * select(1.0, smoothstep(0.04, 0.25, slopeGrass), isNeedle < 0.5);
   let taper = pow(max(1.0 - t * 0.96, 0.015), 0.75);
   let plumeSwell = 1.0 + isPlume * smoothstep(0.62, 0.80, t) * (1.0 - smoothstep(0.88, 1.0, t)) * 1.4;
   let halfW = wBase * taper * plumeSwell * fade;
 
-  let wt = u.cam.w * u.params.z;
+  let wt = u.cam.w * u.terrainOff.z;
   let g1 = sin(root.x * 0.16 + root.z * 0.12 - wt * 2.4 + seed * 1.8);
   let g2 = cos(root.x * 0.38 - root.z * 0.30 - wt * 4.1 + seed * 5.7) * 0.40;
-  let gust = g1 + g2;
+  let gust = (g1 + g2) * (0.55 + 0.45 * u.terrainOff.z);
 
   let cY = cos(yaw); let sY = sin(yaw);
   let right = vec3f(cY, 0.0, -sY);
   let fwd = vec3f(sY, 0.0, cY);
   let windDir = normalize(vec3f(0.94, 0.0, 0.34));
 
-  let bendG = (0.24 + 0.18 * gust) * h * (0.45 * t * t + 0.55 * t * t * t);
+  let bendG = (0.22 * u.terrainOff.z + 0.16 * gust) * h * (0.45 * t * t + 0.55 * t * t * t);
   let bendN = (0.04 + 0.06 * gust) * h * t;
   let bend = select(bendG, bendN, isNeedle > 0.5);
 
-  let droopG = t * t * t * (0.15 + 0.07 * max(gust, 0.0));
+  let droopG = t * t * t * (0.14 + 0.07 * max(gust, 0.0));
   let yGrass = h * (t - droopG);
   let nLift = 0.08 + 0.30 * fract(abs(seed) * 13.7);
   let yNeedle = h * t * nLift;
@@ -513,19 +635,17 @@ struct VOut {
   let skyLight = pal.skyHor * 0.38 + pal.skyTop * 0.30;
   let dirLight = pal.sunCol * 0.25 * max(lightDir.y, 0.15) * smoothstep(0.05, 0.35, u.tod.z);
 
-  // Pine needle rosettes: real shaded pine green reacting cleanly to day/sunset/moonlight
   if (seed < 0.0) {
     let pineBase = pal.grassLush * vec3f(0.45, 0.65, 0.52);
-    let tip = (0.35 + 0.65 * t) * (vec3f(0.22) + skyLight * 0.4 + dirLight * 0.55);
+    let nightMin = mix(0.03, 0.22, min(pal.sunAmb, 1.0));
+    let tip = (0.35 + 0.65 * t) * (vec3f(nightMin) + skyLight * 0.4 + dirLight * 0.55);
     return vec4f(pineBase * tip, 1.0);
   }
 
-  // Root-to-tip Ambient Occlusion + natural lush vs dry olive straw variation
   let ao = mix(0.20, 1.0, smoothstep(0.0, 0.44, t));
   let isDry = smoothstep(0.35, 0.90, fract(seed * 27.3));
   let bladeTint = mix(pal.grassLush, pal.grassDry, isDry * 0.52);
 
-  // Sunlit subsurface translucency & waxy sky specular sheen on wind-bent blades
   let back = pow(max(dot(-V, lightDir), 0.0), 2.4);
   let sunSheen = pow(max(dot(normalize(vec3f(0.0, 1.0, 0.0) + lightDir), V), 0.0), 6.0) * 0.18 * pal.sunAmb;
   let nightDim = smoothstep(0.05, 0.35, pal.sunAmb);
@@ -537,7 +657,7 @@ struct VOut {
 
   let dist = length(in.wPos - u.cam.xyz);
   let fogCol = mix(pal.skyHor, pal.mistCol, 0.45);
-  let fog = (1.0 - exp(-max(dist - 22.0, 0.0) * 0.0046)) * 0.65;
+  let fog = (1.0 - exp(-max(dist - 22.0, 0.0) * mix(0.0024, 0.0052, pal.mistAmt))) * 0.65;
   col = mix(col, fogCol, fog);
   return vec4f(col, 1.0);
 }
@@ -580,12 +700,12 @@ struct BIn {
 }
 `;
 
-// ---------------------------------------------------------------- Drifting Embers / Pollen / Fireflies
+// ---------------------------------------------------------------- Infinite Wrapping Motes / Fireflies / Embers
 const W_EMBER = W_COMMON + /*wgsl*/`
 @group(0) @binding(0) var<uniform> u: U;
 
 struct EIn {
-  @location(0) posSz: vec4f, // xyz = base pos, w = size
+  @location(0) posSz: vec4f, // xyz = base tile pos, w = size
   @location(1) info: vec4f,  // x = phase, y = speed, z = bright, w = unused
 };
 
@@ -598,13 +718,11 @@ struct VOut {
 @vertex fn vs(e: EIn, @builtin(vertex_index) vid: u32) -> VOut {
   let sx = f32(i32(vid & 1u) * 2 - 1);
   let sy = f32(i32(vid >> 1u) * 2 - 1);
-  let t = u.cam.w * e.info.y * u.params.z + e.info.x;
-  let driftX = fract((e.posSz.x + t * 2.2 + 45.0) / 90.0) * 90.0 - 45.0;
-  let pos = vec3f(
-    driftX,
-    e.posSz.y + sin(t * 1.4 + e.info.x) * 0.45,
-    e.posSz.z + cos(t * 1.1) * 0.6
-  );
+  let t = u.cam.w * e.info.y * u.terrainOff.z + e.info.x;
+  let span = 90.0;
+  let wx = u.cam.x + (fract((e.posSz.x + t * 2.2 - u.cam.x) / span + 0.5) * span - 0.5 * span);
+  let wz = u.cam.z + (fract((e.posSz.z + cos(t * 1.1) * 0.8 - u.cam.z) / span + 0.5) * span - 0.5 * span);
+  let pos = vec3f(wx, terrainY(wx, wz) + e.posSz.y + sin(t * 1.4 + e.info.x) * 0.4, wz);
   let wPos = pos + u.camRight.xyz * (sx * e.posSz.w) + u.camUp.xyz * (sy * e.posSz.w);
   let twk = 0.55 + 0.45 * sin(t * 3.1 + e.info.x * 5.0);
   let pal = samplePalette(u.tod.y);
