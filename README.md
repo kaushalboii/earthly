@@ -17,7 +17,7 @@ Everything is made by code: zero external textures, zero external 3D models, pro
 |---|---|
 | ![Morning daylight across the misty hills](.github/screenshots/morning.jpg) | ![Midday clear daylight with green hills and endless grass](.github/screenshots/midday.jpg) |
 | ![Golden evening sunset lighting the windswept meadow](.github/screenshots/evening-sunset.jpg) | ![Starry night sky with cratered full moon and cool moonlight](.github/screenshots/night-moon.jpg) |
-| ![Articulated Samurai profile with conical Kasa hat, Obi belt, and katana](.github/screenshots/samurai-profile.jpg) | ![Low worm's-eye view showing Moyogi bonsai pine and full Samurai silhouette](.github/screenshots/samurai-low.jpg) |
+| ![Articulated Samurai profile with conical Kasa hat, Obi belt, and katana](.github/screenshots/samurai-profile.jpg) | ![Natural multi-jointed Samurai walking stride across endless grass](.github/screenshots/samurai-walk.jpg) |
 
 ## What's in the scene
 
@@ -73,7 +73,8 @@ Every version and every push to `main` is archived on **[GitHub Releases](https:
 
 | Release | Edition |
 |---|---|
-| `v4.5.0` | **Procedural Samurai Rebuild & Infinite Horizon** — reverted external Mizu model back to pure procedural world (`~84 kB`), rebuilt full anatomical Samurai body (seated conical Kasa hat, natural shoulders, Obi belt, pleated Hakama, planted sandals, waist-slung curved Katana) while keeping infinite GPU roaming and real-time 24h climates |
+| `v4.6.0` | **Crisp Native HiDPI, Diagonal-Katana Samurai & Natural Locomotion** — eliminated dynamic pixel downscaling blur (`W = DW, H = DH`), added HDR clarity filter & sharper rocky mountain crags, aligned first-website conical-Kasa & diagonal-katana Samurai silhouette with multi-jointed knee/hip/elbow locomotion |
+| `v4.5.0` | **Procedural Samurai Rebuild & Infinite Horizon** — reverted external Mizu model back to pure procedural world (`~84 kB`), rebuilt full anatomical Samurai body while keeping infinite GPU roaming and real-time 24h climates |
 | `v4.4.0` | **Mizu & Infinite Horizon Roaming** — Mizu 3D sculpt experiment with infinite GPU-snapped mountain terrain & real-time climate progression |
 | `v4.3.0` | **Real-Time Clock, Favicon & Natural Outdoor Rendering** — live local clock default, inline SVG favicon, Rayleigh sky/clouds, natural Sun/Moon scale & PBR mountain/grass/Ronin lighting |
 | `v4.2.0` | **24-Hour Living Horizon** — 24h palette cycle, button-free shortcuts, `C` camera angle switcher, manual Ronin control, aligned Kasa cap & *Moyogi* bonsai pine |

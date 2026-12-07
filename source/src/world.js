@@ -36,103 +36,94 @@ function buildTerrainMesh() {
   return { vb, ib, ni: ib.length };
 }
 
-// Sculpted human-proportioned Samurai / Ronin centered at (0, 0, 0), soles grounded at y = 0, facing +Z
+// First-website iconic Ronin Samurai aligned properly: wide Kasa hat, matte flowing Haori cloak (zero cap ring),
+// articulated striding Hakama legs & arms, and crisp shoulder-to-hip diagonal Katana & Tsuba.
 function buildRonin() {
   const m = new MeshBuilder();
 
-  // 1. Wide woven-bamboo Kasa conical hat (seated cleanly over brow/cranium, finial top knob, dark inner rim)
+  // 1. Classic wide woven-bamboo Kasa conical hat (r = 0.49m, centered & seated cleanly over brow)
   m.lathe(0, 1.60, 0.015, [
-    [0.001,  0.235, 0],
-    [0.018,  0.228, 0],
-    [0.025,  0.208, 0],
-    [0.016,  0.194, 0],
-    [0.115,  0.128, 0],
-    [0.245,  0.040, 0],
-    [0.375, -0.044, 0],
-    [0.425, -0.078, 0],
-    [0.430, -0.085, 0],
-    [0.405, -0.088, 0],
-    [0.335, -0.072, 0],
-    [0.145, -0.010, 0],
-    [0.001,  0.032, 0],
-  ], 56, 1, 0.05, 0.0, 1.0, 1.02, 0.018, 30);
+    [0.001,  0.245, 0],
+    [0.022,  0.236, 0],
+    [0.030,  0.215, 0],
+    [0.020,  0.200, 0],
+    [0.135,  0.132, 0],
+    [0.285,  0.042, 0],
+    [0.435, -0.044, 0],
+    [0.490, -0.078, 0],
+    [0.495, -0.086, 0],
+    [0.465, -0.090, 0],
+    [0.375, -0.070, 0],
+    [0.160, -0.008, 0],
+    [0.001,  0.036, 0],
+  ], 56, 1, 0.055, 0.0, 1.0, 1.02, 0.018, 30);
 
-  // 2. Anatomical Head, Jaw/Chin, Hair Topknot & Neck (mat = 8) seamlessly entering kimono collar
+  // 2. Sculpted Head & Neck tucked cleanly inside hat cavity & high kimono collar (mat = 8)
   m.lathe(0, 0, 0.015, [
     [0.001, 1.68, 0],
-    [0.068, 1.63, 0],
-    [0.078, 1.56, 0],
-    [0.074, 1.50, 0],
-    [0.058, 1.44, 0],
-    [0.052, 1.38, 0],
-    [0.072, 1.34, 0],
-    [0.001, 1.30, 0],
+    [0.072, 1.62, 0],
+    [0.080, 1.55, 0],
+    [0.072, 1.49, 0],
+    [0.056, 1.44, 0],
+    [0.048, 1.39, 0],
+    [0.001, 1.37, 0],
   ], 24, 8, 0.0, 0.0, 0.88, 1.04);
 
-  // 3. Structured Samurai Torso (collar, tapered natural shoulders, athletic chest, cinched Obi waist & split mid-thigh haori coat)
+  // 3. Flowing Haori Cloak & Kimono Torso (mat = 2, clean tunic hem at y=0.72 with dark downward seam, zero grey bottom cap)
   m.lathe(0, 0, 0, [
-    [0.068, 1.43, 0.00], // layered neck lapel
-    [0.148, 1.38, 0.00], // natural shoulder slope
-    [0.180, 1.31, 0.01], // deltoids / chest
-    [0.166, 1.18, 0.02], // ribcage taper
-    [0.138, 1.04, 0.03], // narrow waist above belt
-    [0.158, 1.01, 0.04], // broad Obi sash top
-    [0.160, 0.93, 0.05], // Obi sash bottom
-    [0.154, 0.89, 0.08], // hip belt line
-    [0.184, 0.80, 0.22], // flared haori tails over hips
-    [0.194, 0.72, 0.34], // crisp mid-thigh hem cleanly framing pleated hakama legs
-    [0.155, 0.69, 0.30],
-    [0.001, 0.70, 0.18],
-  ], 40, 2, 0.0, 0.0, 1.08, 0.76, 0.014, 12);
+    [0.068, 1.44, 0.00], // high kimono collar wrapping neck cleanly
+    [0.178, 1.39, 0.02], // natural cloak shoulders
+    [0.210, 1.28, 0.10], // chest drape
+    [0.188, 1.05, 0.20], // cinched waist
+    [0.205, 0.94, 0.25], // obi sash contour
+    [0.215, 0.80, 0.36], // upper haori coat flare
+    [0.220, 0.72, 0.44], // clean tunic hem
+    [0.185, 0.71, 0.30], // downward-facing shadow seam (no bright inner disk)
+    [0.001, 0.71, 0.15],
+  ], 40, 2, 0.0, 0.0, 1.08, 0.78, 0.012, 12);
 
-  // 4. Articulated Left & Right Kimono Sleeves (mat = 6) + Hands (mat = 6, |mask| = 2.0) rooted inside shoulder sockets
-  // Camera-facing hip arm (-X): smooth shoulder slope & relaxed elbow poised behind katana tsuba
+  // 4. Emerging Kimono Sleeves & Hands (mat = 6, rooted smoothly inside cloak shoulders)
   m.tube([
-    [-0.140, 1.32,  0.00, 0.056],
-    [-0.198, 1.22, -0.01, 0.070],
-    [-0.212, 1.12,  0.01, 0.068],
-    [-0.196, 1.04,  0.09, 0.046],
-    [-0.178, 0.98,  0.17, 0.030],
-  ], 14, 6, -1.0, -1.0);
-  m.limb(-0.178, 0.98, 0.165, -0.176, 0.96, 0.225, 0.028, 0.022, 10, 6, -2.0);
+    [-0.165, 1.33,  0.02, 0.058],
+    [-0.205, 1.18,  0.04, 0.065],
+    [-0.210, 1.04,  0.11, 0.050],
+    [-0.192, 0.96,  0.18, 0.030],
+  ], 12, 6, -1.0, -1.0);
+  m.limb(-0.192, 0.96, 0.175, -0.188, 0.94, 0.235, 0.027, 0.021, 10, 6, -2.0);
 
-  // Opposite arm (+X): hangs relaxed alongside right thigh, swinging opposite stride
   m.tube([
-    [0.140, 1.32,  0.00, 0.056],
-    [0.198, 1.22, -0.01, 0.068],
-    [0.212, 1.10,  0.00, 0.064],
-    [0.205, 0.97,  0.03, 0.042],
-    [0.196, 0.88,  0.06, 0.028],
-  ], 14, 6, 1.0, 1.0);
-  m.limb(0.196, 0.88, 0.06, 0.192, 0.81, 0.075, 0.027, 0.021, 10, 6, 2.0);
+    [0.165, 1.33,  0.02, 0.058],
+    [0.205, 1.18,  0.02, 0.065],
+    [0.208, 1.02,  0.05, 0.048],
+    [0.198, 0.88,  0.09, 0.028],
+  ], 12, 6, 1.0, 1.0);
+  m.limb(0.198, 0.88, 0.09, 0.194, 0.81, 0.105, 0.026, 0.020, 10, 6, 2.0);
 
-  // 5. Two Articulated Pleated Hakama Trousers + Tied Kyahan Shin Wraps + Waraji Sandals (mat = 4)
+  // 5. Articulated Striding Hakama Legs, Tied Calf Wraps & Sandals visible below the flowing cloak (mat = 4)
   for (const side of [-1, 1]) {
-    const sx = side * 0.096;
+    const sx = side * 0.098;
     const mask = side < 0 ? 1.0 : -1.0;
+    const zOff = side < 0 ? 0.025 : -0.025;
     m.tube([
-      [sx, 0.94,  0.00, 0.112], // hip joint tucked cleanly inside haori skirt
-      [sx, 0.72,  0.01, 0.122], // broad pleated hakama thigh
-      [sx, 0.50,  0.02, 0.102], // knee drape
-      [sx, 0.36,  0.00, 0.058], // gathered shin tie
-      [sx, 0.18, -0.01, 0.046], // calf wrap (kyahan)
-      [sx, 0.06,  0.00, 0.038], // ankle
-      [sx, 0.026, 0.08, 0.038], // heel-arch
-      [sx, 0.020, 0.16, 0.028], // waraji sandal planted cleanly on earth
+      [sx, 0.94,  0.00 + zOff * 0.2, 0.112],
+      [sx, 0.72,  0.02 + zOff * 0.5, 0.122],
+      [sx, 0.50,  0.035 + zOff * 0.8, 0.102],
+      [sx, 0.36,  0.01 + zOff,       0.054],
+      [sx, 0.18, -0.01 + zOff,       0.045],
+      [sx, 0.06,  0.00 + zOff,       0.038],
+      [sx, 0.026, 0.08 + zOff,       0.038],
+      [sx, 0.020, 0.16 + zOff,       0.028],
     ], 14, 4, mask, mask);
   }
 
-  // 6. Single Clean Curved Katana at Waist Obi (mat = 9, angled naturally through belt curving cleanly backward)
-  const katana = [
-    [-0.165, 1.01,  0.22, 0.014], // tsuka hilt pommel near left wrist
-    [-0.170, 0.97,  0.10, 0.015], // tsuba handguard
-    [-0.172, 0.94, -0.08, 0.016], // tucked cleanly through waist belt
-    [-0.168, 0.91, -0.34, 0.015], // lacquered saya curve
-    [-0.162, 0.88, -0.58, 0.012],
-    [-0.155, 0.85, -0.74, 0.006], // tapered kojiri scabbard tip behind hip
-  ];
-  m.tube(katana, 10, 9, 0, 0);
-  m.limb(-0.170, 0.975, 0.115, -0.170, 0.968, 0.088, 0.040, 0.040, 16, 9, 0);
+  // 6. Iconic Diagonal Katana along Left Shoulder-to-Hip Plane (mat = 9, concentric Tsuba, zero chest clipping)
+  m.tube([
+    [-0.175, 1.46, -0.28, 0.014], // hilt pommel rising behind left shoulder
+    [-0.185, 1.37, -0.18, 0.015], // tsuba guard seat
+    [-0.195, 1.13,  0.08, 0.016], // scabbard passing cleanly outside hip
+    [-0.192, 0.87,  0.34, 0.012], // tapered scabbard tip
+  ], 12, 9, 0, 0);
+  m.limb(-0.184, 1.377, -0.188, -0.186, 1.363, -0.172, 0.048, 0.048, 16, 9, 0); // circular Tsuba perpendicular to blade
 
   return m.build();
 }
@@ -185,7 +176,7 @@ function buildProps() {
   }
 
   drawBranch([
-    [tx + 0.18, ty,        tz,        0.36],
+    [tx + 0.18, ty, tz, 0.36],
     [tx - 0.65, ty + 0.72, tz - 0.08, 0.25],
     [tx - 0.25, ty + 1.52, tz + 0.08, 0.19],
     [tx + 0.78, ty + 2.32, tz - 0.04, 0.145],

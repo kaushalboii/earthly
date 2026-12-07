@@ -229,8 +229,8 @@ const R = {
   yaw: 1.15,
   vx: 0,
   vz: 0,
-  walkPhase: 0,
-  walkBlend: 0,
+  walkPhase: qs.has('walk') ? Number(qs.get('walk')) : 0,
+  walkBlend: qs.has('walk') ? 1 : 0,
 };
 
 const F = new Float64Array(16);
@@ -281,9 +281,9 @@ function selectAngle(idx, snap = false) {
   }
 }
 
-// ---------------------------------------------------------------- resize & MSAA render targets
+// ---------------------------------------------------------------- resize & MSAA render targets (crisp native HiDPI, no blurry downscale)
 let W = 0, H = 0, DW = 0, DH = 0;
-let pix = savedPix || 1920 * 1080, det = savedDet || 1.0;
+const det = [1.0, 0.85, 0.7][LV];
 let tMsaa, vMsaa, tHdr, vHdr, tDepth, vDepth, tBlm = [], vBlm = [];
 let bgDown = [], bgUp = [], bgPost;
 let passScene, bloomPass = [], passPost;
@@ -346,9 +346,8 @@ function resize() {
   if (qw > 0 && qh > 0) {
     W = qw; H = qh;
   } else {
-    const sc = Math.min(1, Math.sqrt(Math.min(pix, DW * DH) / (DW * DH)));
-    W = Math.max(64, Math.round(DW * sc));
-    H = Math.max(64, Math.round(DH * sc));
+    W = DW;
+    H = DH;
   }
   canvas.width = W; canvas.height = H;
   ctx.configure({ device, format: FMT, usage: TU.RENDER_ATTACHMENT | TU.COPY_SRC, alphaMode: 'opaque' });
@@ -449,10 +448,11 @@ const climateWind = (hr) => {
 
   const cel = updateCelestial(hours);
   const cw = climateWind(hours);
-  UB[36] = 1.02; UB[37] = mix(0.16, 0.10, cel.dayLight); UB[38] = 1.0; UB[39] = cel.dayLight;
+  UB[36] = 1.04; UB[37] = mix(0.10, 0.05, cel.dayLight); UB[38] = 1.0; UB[39] = cel.dayLight;
   UB[40] = R.x; UB[41] = R.y; UB[42] = R.z; UB[43] = R.yaw;
   UB[44] = hours / 24.0; UB[45] = hours; UB[46] = cel.sunVis; UB[47] = cel.moonVis;
-  UB[48] = R.walkPhase; UB[49] = R.walkBlend; UB[50] = sin(F[TIME] * 1.4); UB[51] = 0;
+  const slopeFwd = terrainY(R.x + sin(R.yaw) * 0.6, R.z + cos(R.yaw) * 0.6) - terrainY(R.x, R.z);
+  UB[48] = R.walkPhase; UB[49] = R.walkBlend; UB[50] = sin(F[TIME] * 1.4); UB[51] = clamp(slopeFwd, -0.35, 0.35);
   UB[56] = round(cx / TERRAIN_STEP) * TERRAIN_STEP;
   UB[57] = round(cz / TERRAIN_STEP) * TERRAIN_STEP;
   UB[58] = cw;
@@ -617,28 +617,9 @@ function frame(now) {
     hours = (hours + DAY_SPEED * dt) % 24;
   }
 
-  if (!qs.get('w') && dtr < 1000) {
-    dynT += dtr; dynN++;
-    if (dynT > 900) {
-      const avg = dynT / dynN;
-      const g = dynGN ? dynG / dynGN : 0;
-      let k = 1;
-      if (g) { if (g > 13.8 || g < 9.0) k = 11.5 / g; }
-      else if (avg > 17.8) k = 15.0 / avg;
-      else if (avg < 12.2) k = 14.5 / avg;
-      k = clamp(k, 0.55, 1.45);
-      const area = DW * DH, top = min(PIXMAX, area), mid = max(top * 0.5, PIXMIN);
-      const prev = pix + det;
-      if (k < 1 ? pix > mid || det <= DETMIN : pix < mid || det >= 1) {
-        const end = k < 1 ? (det > DETMIN ? mid : PIXMIN) : det < 1 ? mid : top;
-        pix = k < 1 ? max(end, pix * k) : min(end, pix * k);
-      } else {
-        det = clamp(det * sqrt(k), DETMIN, 1.0);
-      }
-      if (abs(prev - (pix + det)) > 1e-3) keep('earthly_ronin', [LV, pix < top ? pix | 0 : 0, det]);
-      dynT = dynN = dynG = dynGN = 0;
-      resize();
-    }
+  // Native HiDPI kept crisp cleanly; only GPU timestamps sampled when available
+  if (0) {
+    dynT += dtr;
   }
 
   // Mouse look smoothing
@@ -694,7 +675,8 @@ function frame(now) {
       R.yaw += wrapAngle(targetYaw - R.yaw) * (1 - exp(-dt * 9.5));
       R.walkPhase += rSpeed * dt * 1.45;
     }
-    R.walkBlend += (clamp(rSpeed / 3.0, 0, 1) - R.walkBlend) * (1 - exp(-dt * 10.0));
+    const targetBlend = qs.has('walk') ? 1 : clamp(rSpeed / 3.0, 0, 1);
+    R.walkBlend += (targetBlend - R.walkBlend) * (1 - exp(-dt * 12.0));
     R.x += R.vx * dt;
     R.z += R.vz * dt;
     R.y = terrainY(R.x, R.z) - 0.03;
@@ -769,7 +751,7 @@ addEventListener('keydown', (e) => {
           info.className = hud ? 'on' : '';
           if (hud) { hT = 1; hN = 0; }
         }
-        else if (e.code === 'KeyP') { keep('earthly_ronin', (LV + 2) % 3); location.reload(); }
+        else if (e.code === 'KeyP') { keep('earthly_lv', (LV + 2) % 3); location.reload(); }
         else if (e.code === 'KeyR') {
           R.x = -1.4; R.z = -11.5; R.y = terrainY(R.x, R.z) - 0.05; R.yaw = 1.15; R.vx = R.vz = 0;
           selectAngle(0, false);

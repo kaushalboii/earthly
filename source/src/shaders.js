@@ -354,6 +354,14 @@ fn rotNX(n: vec3f, ang: f32) -> vec3f {
   let c = cos(ang); let s = sin(ang);
   return vec3f(n.x, n.y * c - n.z * s, n.y * s + n.z * c);
 }
+fn rotY(p: vec3f, ang: f32) -> vec3f {
+  let c = cos(ang); let s = sin(ang);
+  return vec3f(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
+}
+fn rotNY(n: vec3f, ang: f32) -> vec3f {
+  let c = cos(ang); let s = sin(ang);
+  return vec3f(n.x * c + n.z * s, n.y, -n.x * s + n.z * c);
+}
 
 @vertex fn vs(v: VIn) -> VOut {
   var p = v.pos;
@@ -369,42 +377,73 @@ fn rotNX(n: vec3f, ang: f32) -> vec3f {
     p = vec3f(wx, terrainY(wx, wz), wz);
     n = terrainN(wx, wz);
   } else if (mat == 1 || mat == 2 || mat == 4 || mat == 6 || mat == 8 || mat == 9) {
-    // Articulated Samurai animation synced directly to manual user walking (walkBlend = 0 when idle)
+    // Natural multi-jointed Samurai locomotion + living wind & breathing presence
     let walkPhase = u.roninAnim.x;
     let walkBlend = u.roninAnim.y;
     let breath = u.roninAnim.z;
+    let windStr = u.terrainOff.z;
+    let sinP = sin(walkPhase);
+    let cosP = cos(walkPhase);
 
-    let bob = (abs(sin(walkPhase)) * 0.036) * walkBlend + breath * 0.005;
-    let hipSway = sin(walkPhase) * 0.016 * walkBlend;
+    let bob = (abs(sinP) * 0.038) * walkBlend + breath * 0.006 * (1.0 - walkBlend);
+    let hipSway = sinP * 0.018 * walkBlend + sin(wt * 0.72) * 0.008 * (1.0 - walkBlend) * smoothstep(0.45, 1.35, p.y);
+    let idleScan = sin(wt * 0.45) * 0.08 * (1.0 - walkBlend);
+    let walkLean = (0.065 * walkBlend + u.roninAnim.w * 0.14) * smoothstep(0.88, 1.45, p.y);
+    let torsoTwist = -sinP * 0.085 * walkBlend * smoothstep(0.90, 1.40, p.y);
 
     if (mat == 4) {
-      // Articulated hip-pivoted hakama stride legs (pivoted at y=0.94, zero rubber stretch)
-      let ang = select(sin(walkPhase), -sin(walkPhase), mask < 0.0) * 0.44 * walkBlend;
-      p = rotX(p, 0.94, ang);
-      n = rotNX(n, ang);
-      let lift = max(select(sin(walkPhase), -sin(walkPhase), mask < 0.0), 0.0) * walkBlend;
-      p.y += lift * 0.042 * clamp(1.0 - p.y / 0.55, 0.0, 1.0);
+      // Multi-jointed leg: knee flex (y < 0.52), ankle lift, then hip swing around y=0.94
+      let side = select(1.0, -1.0, mask < 0.0);
+      let kWeight = smoothstep(0.55, 0.41, p.y);
+      let kneeAng = (max(-side * sinP, 0.0) * 0.56 + max(side * sinP, 0.0) * 0.16) * walkBlend * kWeight;
+      p = rotX(p, 0.49, kneeAng);
+      n = rotNX(n, kneeAng);
+
+      let hipAng = side * sinP * 0.42 * walkBlend;
+      p = rotX(p, 0.94, hipAng);
+      n = rotNX(n, hipAng);
+      let lift = max(side * sinP, 0.0) * walkBlend;
+      p.y += lift * 0.045 * smoothstep(0.62, 0.10, p.y);
     } else if (mat == 6) {
-      // Shoulder-pivoted kimono sleeves & hands (right arm swings opposite stride; left stays poised beside sword hilt)
+      // Articulated shoulder swing + natural elbow flexion + breeze sway
       let isLeft = mask < 0.0;
-      let sideScale = select(0.40, 0.14, isLeft);
-      let ang = select(-sin(walkPhase), sin(walkPhase), isLeft) * sideScale * walkBlend;
-      p = rotX(p, 1.36, ang);
-      n = rotNX(n, ang);
-      let cuff = clamp((1.36 - p.y) / 0.48, 0.0, 1.0);
-      p.x += sin(wt * 2.5 + p.y * 4.0) * 0.010 * cuff;
-    } else if (mat == 2 && mask > 0.01) {
-      let w1 = sin(p.y * 5.0 + p.z * 3.8 - wt * 3.2);
-      let w2 = cos(p.y * 9.0 - p.x * 4.5 - wt * 4.8) * 0.35;
-      p.z -= (0.015 + 0.07 * walkBlend + 0.030 * (w1 + w2)) * mask;
-      p.x += (0.020 * w1 + 0.016 * w2) * mask + hipSway * (1.0 - mask * 0.4);
-    } else if (mat == 8) {
-      p.x += hipSway * 0.35;
+      let sideScale = select(0.40, 0.18, isLeft);
+      let armAng = select(-sinP, sinP, isLeft) * sideScale * walkBlend;
+      let elWeight = smoothstep(1.16, 1.02, p.y);
+      let elAng = -max(armAng, 0.0) * 0.55 * elWeight;
+      p = rotX(p, 1.12, elAng);
+      n = rotNX(n, elAng);
+      p = rotX(p, 1.32, armAng);
+      n = rotNX(n, armAng);
+      let cuff = clamp((1.34 - p.y) / 0.50, 0.0, 1.0);
+      p.x += sin(wt * 2.5 + p.y * 4.0) * 0.012 * windStr * cuff;
+      p = rotY(p, torsoTwist); n = rotNY(n, torsoTwist);
+      p = rotX(p, 0.94, walkLean); n = rotNX(n, walkLean);
+    } else if (mat == 2) {
+      // Breathing chest expansion, spine counter-twist & dynamic wind/stride haori flutter
+      p.z += breath * 0.008 * smoothstep(1.05, 1.36, p.y);
+      if (mask > 0.01) {
+        let w1 = sin(p.y * 5.2 + p.z * 3.8 - wt * 3.2);
+        let w2 = cos(p.y * 9.0 - p.x * 4.5 - wt * 4.8) * 0.35;
+        p.z -= (0.014 + 0.075 * walkBlend + 0.032 * (w1 + w2) * windStr) * mask;
+        p.x += (0.022 * w1 + 0.016 * w2) * windStr * mask;
+      }
+      p = rotY(p, torsoTwist); n = rotNY(n, torsoTwist);
+      p = rotX(p, 0.94, walkLean); n = rotNX(n, walkLean);
+      p.x += hipSway * (1.0 - mask * 0.45);
+    } else if (mat == 8 || mat == 1) {
+      // Head & Kasa hat calmly look across the horizon while idle and counterbalance stride
+      p = rotY(p, idleScan + torsoTwist * 0.35);
+      n = rotNY(n, idleScan + torsoTwist * 0.35);
+      p = rotX(p, 0.94, walkLean);
+      n = rotNX(n, walkLean);
+      p.x += hipSway * 0.45;
     } else if (mat == 9) {
+      p = rotY(p, torsoTwist * 0.45);
+      n = rotNY(n, torsoTwist * 0.45);
+      p = rotX(p, 0.94, walkLean * 0.5);
+      n = rotNX(n, walkLean * 0.5);
       p.x += hipSway * 0.85;
-    } else if (mat == 1) {
-      // Kasa hat stays centered & level over head with gentle stride poise
-      p.x += hipSway * 0.35;
     }
     p.y += bob;
 
@@ -443,28 +482,29 @@ fn rotNX(n: vec3f, ang: f32) -> vec3f {
   let minAmb = mix(0.024, 0.15, min(pal.sunAmb, 1.0));
 
   if (mat == 0) {
-    // Infinite landscape topography: rich meadow loam under grass -> forested/rocky alpine peaks
+    // Infinite landscape topography: crisp strata rock crags & meadow loam without muddy fog blur
     let rockTex = fbm2(in.wPos.xz * 0.09, 4);
-    let fineTex = fbm2(in.wPos.xz * 0.38, 3);
+    let fineTex = fbm2(in.wPos.xz * 0.48, 3);
+    let crispCrag = fbm2(vec2f(in.wPos.x * 0.22, in.wPos.y * 0.65), 3);
     let slope = clamp(1.0 - n.y, 0.0, 1.0);
-    let rockMask = smoothstep(0.18, 0.44, slope + (rockTex - 0.5) * 0.24 + smoothstep(22.0, 56.0, in.wPos.y) * 0.35);
+    let rockMask = smoothstep(0.16, 0.40, slope + (rockTex - 0.5) * 0.24 + smoothstep(20.0, 52.0, in.wPos.y) * 0.35);
 
-    let mtnAlbedo = mix(pal.mtnForest * (0.8 + 0.4 * rockTex), pal.mtnRock * (0.75 + 0.5 * fineTex), rockMask);
-    let mtnLit = mtnAlbedo * (0.48 + 0.90 * ndl + 0.24 * (0.5 + 0.5 * n.y));
+    let mtnAlbedo = mix(pal.mtnForest * (0.76 + 0.48 * rockTex), pal.mtnRock * (0.70 + 0.42 * fineTex + 0.26 * crispCrag), rockMask);
+    let mtnLit = mtnAlbedo * (0.44 + 0.96 * ndl + 0.22 * (0.5 + 0.5 * n.y));
     let soilCol = pal.grassLush * vec3f(0.45, 0.38, 0.28) * (0.65 + 0.35 * fineTex);
 
-    let nearMask = max(smoothstep(22.0, 48.0, dist), smoothstep(0.18, 0.38, slope));
+    let nearMask = max(smoothstep(24.0, 52.0, dist), smoothstep(0.18, 0.38, slope));
     var col = mix(soilCol, mtnLit, nearMask);
 
-    // Time-of-day atmospheric aerial haze + morning/night valley mist
-    let fogCol = mix(pal.skyHor, pal.mistCol, 0.45);
-    let hazeRate = mix(0.0022, 0.0052, pal.mistAmt);
-    let haze = 1.0 - exp(-max(dist - 28.0, 0.0) * hazeRate);
-    col = mix(col, fogCol, haze * mix(0.55, 0.85, pal.mistAmt));
+    // Subtle aerial perspective keeping distant mountain crags crisp
+    let fogCol = mix(pal.skyHor, pal.mistCol, 0.35);
+    let hazeRate = mix(0.0015, 0.0034, pal.mistAmt);
+    let haze = 1.0 - exp(-max(dist - 42.0, 0.0) * hazeRate);
+    col = mix(col, fogCol, haze * mix(0.28, 0.58, pal.mistAmt));
 
-    let mistBand = smoothstep(14.0, -4.0, in.wPos.y) * smoothstep(26.0, 75.0, dist) * (1.0 - smoothstep(175.0, 275.0, dist));
+    let mistBand = smoothstep(10.0, -4.0, in.wPos.y) * smoothstep(38.0, 88.0, dist) * (1.0 - smoothstep(175.0, 275.0, dist));
     let mistTex = fbm2(in.wPos.xz * 0.020 - vec2f(u.cam.w * 0.09, 0.0), 3);
-    col = mix(col, pal.mistCol, mistBand * (0.20 + 0.45 * mistTex) * pal.mistAmt);
+    col = mix(col, pal.mistCol, mistBand * (0.14 + 0.30 * mistTex) * pal.mistAmt);
     return vec4f(col, 1.0);
   }
 
@@ -484,15 +524,16 @@ fn rotNX(n: vec3f, ang: f32) -> vec3f {
   var albedo = vec3f(0.026, 0.032, 0.048);
   var specAmt = 0.05;
   if (mat == 1) {
-    // Woven bamboo Kasa hat with warm reed weave & dark central finial knot
+    // Woven bamboo Kasa hat with warm outer straw ribs & deep shadowed inner underside
     let weave = 0.84 + 0.26 * sin(atan2(in.lPos.z - 0.015, in.lPos.x) * 30.0);
     let isKnot = smoothstep(0.05, 0.02, length(in.lPos.xz - vec2f(0.0, 0.015))) * smoothstep(1.76, 1.80, in.lPos.y);
-    let underShade = smoothstep(-0.35, 0.15, n.y);
-    albedo = mix(vec3f(0.140, 0.098, 0.054) * weave, vec3f(0.055, 0.038, 0.025), isKnot) * mix(0.45, 1.0, underShade);
-    specAmt = 0.08;
+    let topMask = smoothstep(-0.12, 0.25, n.y);
+    let topCol = mix(vec3f(0.145, 0.100, 0.054) * weave, vec3f(0.048, 0.034, 0.022), isKnot);
+    albedo = mix(vec3f(0.036, 0.024, 0.016), topCol, topMask);
+    specAmt = 0.08 * topMask;
   } else if (mat == 8) {
     // Hair cranium under hat vs warm natural skin on jaw/face/neck
-    let hairMask = smoothstep(1.53, 1.60, in.lPos.y) + smoothstep(0.02, -0.04, in.lPos.z) * smoothstep(1.42, 1.50, in.lPos.y);
+    let hairMask = smoothstep(1.52, 1.59, in.lPos.y) + smoothstep(0.02, -0.04, in.lPos.z) * smoothstep(1.42, 1.50, in.lPos.y);
     albedo = mix(vec3f(0.165, 0.112, 0.082), vec3f(0.020, 0.018, 0.022), clamp(hairMask, 0.0, 1.0));
     specAmt = 0.03;
   } else if (mat == 6 && abs(in.data.y) > 1.5) {
@@ -500,10 +541,10 @@ fn rotNX(n: vec3f, ang: f32) -> vec3f {
     albedo = vec3f(0.160, 0.108, 0.078);
     specAmt = 0.03;
   } else if (mat == 9) {
-    // Lacquered dark scabbard, wrapped hilt, and subtle steel tsuba guard
-    let isTsuba = smoothstep(0.022, 0.042, abs(in.lPos.x + 0.180)) + step(0.025, abs(in.lPos.z - 0.11));
-    albedo = mix(vec3f(0.045, 0.046, 0.056), vec3f(0.024, 0.024, 0.030), clamp(isTsuba, 0.0, 1.0));
-    specAmt = 0.34;
+    // Lacquered dark diagonal katana scabbard, cord hilt, and circular tsuba guard
+    let isTsuba = step(-0.22, in.lPos.z) * step(in.lPos.z, -0.15) * step(1.32, in.lPos.y);
+    albedo = mix(vec3f(0.024, 0.024, 0.030), vec3f(0.068, 0.062, 0.054), isTsuba);
+    specAmt = 0.38;
   } else if (mat == 2 && in.lPos.y >= 0.92 && in.lPos.y <= 1.02) {
     // Woven deep burgundy/slate silk Obi sash
     albedo = vec3f(0.068, 0.026, 0.028);
@@ -519,7 +560,8 @@ fn rotNX(n: vec3f, ang: f32) -> vec3f {
 
   let H = normalize(lightDir + V);
   let spec = pow(max(dot(n, H), 0.0), 28.0) * specAmt * pal.sunAmb;
-  let rim = pal.haloCol * pow(1.0 - clamp(abs(dot(n, V)), 0.0, 1.0), 6.0) * (0.04 + 0.16 * pow(max(dot(-V, lightDir), 0.0), 2.5));
+  let rimUp = smoothstep(-0.20, 0.35, n.y);
+  let rim = pal.haloCol * pow(1.0 - clamp(abs(dot(n, V)), 0.0, 1.0), 6.0) * (0.03 + 0.14 * pow(max(dot(-V, lightDir), 0.0), 2.5)) * rimUp;
   return vec4f(albedo * (vec3f(minAmb) + totalLight * 1.15) + pal.sunCol * spec * 0.25 + rim, 1.0);
 }
 `;
@@ -642,8 +684,8 @@ struct VOut {
   var col = (bladeTint * (mix(0.25, 0.55, nightDim) + 0.75 * pal.sunAmb + skyLight * 0.45) + sunSheen + sss + plumeGlow) * ao;
 
   let dist = length(in.wPos - u.cam.xyz);
-  let fogCol = mix(pal.skyHor, pal.mistCol, 0.45);
-  let fog = (1.0 - exp(-max(dist - 22.0, 0.0) * mix(0.0024, 0.0052, pal.mistAmt))) * 0.65;
+  let fogCol = mix(pal.skyHor, pal.mistCol, 0.35);
+  let fog = (1.0 - exp(-max(dist - 34.0, 0.0) * mix(0.0018, 0.0036, pal.mistAmt))) * 0.45;
   col = mix(col, fogCol, fog);
   return vec4f(col, 1.0);
 }
@@ -810,11 +852,17 @@ fn agx(c: vec3f) -> vec3f {
 }
 
 @fragment fn fsPost(in: VSOut) -> @location(0) vec4f {
+  let tx = 1.0 / vec2f(textureDimensions(tSrc));
   let hdr = textureSampleLevel(tSrc, sLin, in.uv, 0.0).rgb;
+  let n0 = textureSampleLevel(tSrc, sLin, in.uv + vec2f( tx.x, 0.0), 0.0).rgb;
+  let n1 = textureSampleLevel(tSrc, sLin, in.uv + vec2f(-tx.x, 0.0), 0.0).rgb;
+  let n2 = textureSampleLevel(tSrc, sLin, in.uv + vec2f(0.0,  tx.y), 0.0).rgb;
+  let n3 = textureSampleLevel(tSrc, sLin, in.uv + vec2f(0.0, -tx.y), 0.0).rgb;
+  let sharp = max(vec3f(0.0), hdr + (hdr * 4.0 - n0 - n1 - n2 - n3) * 0.16);
   let blm = textureSampleLevel(tAux, sLin, in.uv, 0.0).rgb;
-  let col = (hdr + blm * u.params.y) * u.params.x;
+  let col = (sharp + blm * u.params.y) * u.params.x;
   let q = in.uv - 0.5;
-  let vig = 1.0 - dot(q, q) * 0.16;
+  let vig = 1.0 - dot(q, q) * 0.14;
   var mapped = agx(col * vig);
   mapped += (h12(in.pos.xy) - 0.5) / 255.0;
   return vec4f(mapped, 1.0);
