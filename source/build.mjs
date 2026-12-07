@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const FILES = ['quality.js', 'math.js', 'shaders.js', 'mizu.js', 'world.js', 'audio.js', 'main.js'];
+const FILES = ['quality.js', 'math.js', 'shaders.js', 'world.js', 'audio.js', 'main.js'];
 const readable = process.argv.includes('--readable');
 
 let js = FILES.map((f) => readFileSync(path.join(here, 'src', f), 'utf8')).join('\n');

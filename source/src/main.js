@@ -95,12 +95,11 @@ const pSky = device.createRenderPipeline({
 });
 
 const vbSolidLayout = {
-  arrayStride: 36,
+  arrayStride: 32,
   attributes: [
     { shaderLocation: 0, offset: 0, format: 'float32x3' },
     { shaderLocation: 1, offset: 12, format: 'float32x3' },
     { shaderLocation: 2, offset: 24, format: 'float32x2' },
-    { shaderLocation: 3, offset: 32, format: 'unorm8x4' },
   ],
 };
 const pSolid = device.createRenderPipeline({
@@ -169,10 +168,10 @@ const pUp = postPipe('fsUp', HDR, true);
 const pPost = postPipe('fsPost', FMT);
 
 // ---------------------------------------------------------------- build procedural world
-await say('Loading Mizu & sculpting Moyogi bonsai…', 0.48, 360);
+await say('Sculpting samurai & Moyogi bonsai…', 0.48, 360);
 const terr = buildTerrainMesh();
 const props = buildProps();
-const ronin = await loadMizuMesh();
+const ronin = buildRonin();
 const vbTerr = buf(terr.vb, BU.VERTEX), ibTerr = buf(terr.ib, BU.INDEX);
 const vbProps = buf(props.vb, BU.VERTEX), ibProps = buf(props.ib, BU.INDEX);
 const vbRonin = buf(ronin.vb, BU.VERTEX), ibRonin = buf(ronin.ib, BU.INDEX);

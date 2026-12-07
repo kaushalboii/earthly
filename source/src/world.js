@@ -1,5 +1,5 @@
 // ============================================================================
-// procedural world: infinite terrain grid, articulated Ronin, Moyogi bonsai, wrapping grass
+// procedural world: infinite terrain grid, articulated Samurai, Moyogi bonsai, wrapping grass
 // ============================================================================
 const TERRAIN_STEP = 2.6;
 const TILE_HI = 52;
@@ -12,7 +12,7 @@ function buildTerrainMesh() {
   const halfX = (NX * TERRAIN_STEP) * 0.5;
   const halfZ = (NZ * TERRAIN_STEP) * 0.5;
   const nv = (NX + 1) * (NZ + 1);
-  const vb = new Float32Array(nv * 9);
+  const vb = new Float32Array(nv * 8);
   const ib = new Uint32Array(NX * NZ * 6);
 
   let vi = 0;
@@ -22,7 +22,7 @@ function buildTerrainMesh() {
       const x = -halfX + ix * TERRAIN_STEP;
       vb[vi++] = x; vb[vi++] = 0; vb[vi++] = z;
       vb[vi++] = 0; vb[vi++] = 1; vb[vi++] = 0;
-      vb[vi++] = 0; vb[vi++] = 0; vb[vi++] = 0;
+      vb[vi++] = 0; vb[vi++] = 0;
     }
   }
   let ii = 0, row = NX + 1;
@@ -34,6 +34,107 @@ function buildTerrainMesh() {
     }
   }
   return { vb, ib, ni: ib.length };
+}
+
+// Sculpted human-proportioned Samurai / Ronin centered at (0, 0, 0), soles grounded at y = 0, facing +Z
+function buildRonin() {
+  const m = new MeshBuilder();
+
+  // 1. Wide woven-bamboo Kasa conical hat (seated cleanly over brow/cranium, finial top knob, dark inner rim)
+  m.lathe(0, 1.60, 0.015, [
+    [0.001,  0.235, 0],
+    [0.018,  0.228, 0],
+    [0.025,  0.208, 0],
+    [0.016,  0.194, 0],
+    [0.115,  0.128, 0],
+    [0.245,  0.040, 0],
+    [0.375, -0.044, 0],
+    [0.425, -0.078, 0],
+    [0.430, -0.085, 0],
+    [0.405, -0.088, 0],
+    [0.335, -0.072, 0],
+    [0.145, -0.010, 0],
+    [0.001,  0.032, 0],
+  ], 56, 1, 0.05, 0.0, 1.0, 1.02, 0.018, 30);
+
+  // 2. Anatomical Head, Jaw/Chin, Hair Topknot & Neck (mat = 8) seamlessly entering kimono collar
+  m.lathe(0, 0, 0.015, [
+    [0.001, 1.68, 0],
+    [0.068, 1.63, 0],
+    [0.078, 1.56, 0],
+    [0.074, 1.50, 0],
+    [0.058, 1.44, 0],
+    [0.052, 1.38, 0],
+    [0.072, 1.34, 0],
+    [0.001, 1.30, 0],
+  ], 24, 8, 0.0, 0.0, 0.88, 1.04);
+
+  // 3. Structured Samurai Torso (collar, tapered natural shoulders, athletic chest, cinched Obi waist & split mid-thigh haori coat)
+  m.lathe(0, 0, 0, [
+    [0.068, 1.43, 0.00], // layered neck lapel
+    [0.148, 1.38, 0.00], // natural shoulder slope
+    [0.180, 1.31, 0.01], // deltoids / chest
+    [0.166, 1.18, 0.02], // ribcage taper
+    [0.138, 1.04, 0.03], // narrow waist above belt
+    [0.158, 1.01, 0.04], // broad Obi sash top
+    [0.160, 0.93, 0.05], // Obi sash bottom
+    [0.154, 0.89, 0.08], // hip belt line
+    [0.184, 0.80, 0.22], // flared haori tails over hips
+    [0.194, 0.72, 0.34], // crisp mid-thigh hem cleanly framing pleated hakama legs
+    [0.155, 0.69, 0.30],
+    [0.001, 0.70, 0.18],
+  ], 40, 2, 0.0, 0.0, 1.08, 0.76, 0.014, 12);
+
+  // 4. Articulated Left & Right Kimono Sleeves (mat = 6) + Hands (mat = 6, |mask| = 2.0) rooted inside shoulder sockets
+  // Camera-facing hip arm (-X): smooth shoulder slope & relaxed elbow poised behind katana tsuba
+  m.tube([
+    [-0.140, 1.32,  0.00, 0.056],
+    [-0.198, 1.22, -0.01, 0.070],
+    [-0.212, 1.12,  0.01, 0.068],
+    [-0.196, 1.04,  0.09, 0.046],
+    [-0.178, 0.98,  0.17, 0.030],
+  ], 14, 6, -1.0, -1.0);
+  m.limb(-0.178, 0.98, 0.165, -0.176, 0.96, 0.225, 0.028, 0.022, 10, 6, -2.0);
+
+  // Opposite arm (+X): hangs relaxed alongside right thigh, swinging opposite stride
+  m.tube([
+    [0.140, 1.32,  0.00, 0.056],
+    [0.198, 1.22, -0.01, 0.068],
+    [0.212, 1.10,  0.00, 0.064],
+    [0.205, 0.97,  0.03, 0.042],
+    [0.196, 0.88,  0.06, 0.028],
+  ], 14, 6, 1.0, 1.0);
+  m.limb(0.196, 0.88, 0.06, 0.192, 0.81, 0.075, 0.027, 0.021, 10, 6, 2.0);
+
+  // 5. Two Articulated Pleated Hakama Trousers + Tied Kyahan Shin Wraps + Waraji Sandals (mat = 4)
+  for (const side of [-1, 1]) {
+    const sx = side * 0.096;
+    const mask = side < 0 ? 1.0 : -1.0;
+    m.tube([
+      [sx, 0.94,  0.00, 0.112], // hip joint tucked cleanly inside haori skirt
+      [sx, 0.72,  0.01, 0.122], // broad pleated hakama thigh
+      [sx, 0.50,  0.02, 0.102], // knee drape
+      [sx, 0.36,  0.00, 0.058], // gathered shin tie
+      [sx, 0.18, -0.01, 0.046], // calf wrap (kyahan)
+      [sx, 0.06,  0.00, 0.038], // ankle
+      [sx, 0.026, 0.08, 0.038], // heel-arch
+      [sx, 0.020, 0.16, 0.028], // waraji sandal planted cleanly on earth
+    ], 14, 4, mask, mask);
+  }
+
+  // 6. Single Clean Curved Katana at Waist Obi (mat = 9, angled naturally through belt curving cleanly backward)
+  const katana = [
+    [-0.165, 1.01,  0.22, 0.014], // tsuka hilt pommel near left wrist
+    [-0.170, 0.97,  0.10, 0.015], // tsuba handguard
+    [-0.172, 0.94, -0.08, 0.016], // tucked cleanly through waist belt
+    [-0.168, 0.91, -0.34, 0.015], // lacquered saya curve
+    [-0.162, 0.88, -0.58, 0.012],
+    [-0.155, 0.85, -0.74, 0.006], // tapered kojiri scabbard tip behind hip
+  ];
+  m.tube(katana, 10, 9, 0, 0);
+  m.limb(-0.170, 0.975, 0.115, -0.170, 0.968, 0.088, 0.040, 0.040, 16, 9, 0);
+
+  return m.build();
 }
 
 function getBonsaiPads() {

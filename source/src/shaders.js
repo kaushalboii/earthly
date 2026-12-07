@@ -334,8 +334,7 @@ const W_SOLID = W_COMMON + /*wgsl*/`
 struct VIn {
   @location(0) pos: vec3f,
   @location(1) norm: vec3f,
-  @location(2) data: vec2f, // x = matId (0=terrain, 3=bark, 5=foliage, 7=Mizu vertex-colored sculpt), y = mask
-  @location(3) col: vec4f,
+  @location(2) data: vec2f, // x = matId (0=terrain, 1=Kasa hat, 2=kimono/Obi, 3=bark, 4=hakama, 5=foliage, 6=sleeves/hands, 8=head, 9=katana), y = mask
 };
 
 struct VOut {
@@ -344,7 +343,6 @@ struct VOut {
   @location(1) norm: vec3f,
   @location(2) data: vec2f,
   @location(3) lPos: vec3f,
-  @location(4) vCol: vec3f,
 };
 
 fn rotX(p: vec3f, pivY: f32, ang: f32) -> vec3f {
@@ -370,54 +368,43 @@ fn rotNX(n: vec3f, ang: f32) -> vec3f {
     let wz = p.z + u.terrainOff.y;
     p = vec3f(wx, terrainY(wx, wz), wz);
     n = terrainN(wx, wz);
-  } else if (mat == 7 || mat == 1 || mat == 2 || mat == 4 || mat == 6) {
-    // Mizu 3D sculpt & Ronin animation synced directly to manual user movement (walkBlend = 0 when idle)
+  } else if (mat == 1 || mat == 2 || mat == 4 || mat == 6 || mat == 8 || mat == 9) {
+    // Articulated Samurai animation synced directly to manual user walking (walkBlend = 0 when idle)
     let walkPhase = u.roninAnim.x;
     let walkBlend = u.roninAnim.y;
     let breath = u.roninAnim.z;
 
-    let bob = (abs(sin(walkPhase)) * 0.040) * walkBlend + breath * 0.006;
-    let hipSway = sin(walkPhase) * 0.018 * walkBlend;
+    let bob = (abs(sin(walkPhase)) * 0.036) * walkBlend + breath * 0.005;
+    let hipSway = sin(walkPhase) * 0.016 * walkBlend;
 
-    if (mat == 7) {
-      // Split left/right foot & boot stride cleanly around hip y=0.88 without distorting hat/upper body
-      let footMask = smoothstep(0.58, 0.06, p.y) * walkBlend;
-      let side = select(-1.0, 1.0, p.x >= 0.0);
-      let legAng = side * sin(walkPhase) * 0.36 * footMask;
-      p = rotX(p, 0.88, legAng);
-      n = rotNX(n, legAng);
-      p.y += max(side * sin(walkPhase), 0.0) * 0.045 * footMask;
-      // Gentle wind/motion flutter on Mizu's lower cloak hem
-      if (mask > 0.01) {
-        let wave = sin(p.y * 5.0 + p.z * 4.0 - wt * 3.0) + 0.4 * cos(p.y * 9.0 - wt * 4.6);
-        p.z -= (0.02 + 0.09 * walkBlend + 0.032 * wave) * mask * u.terrainOff.z;
-        p.x += (0.024 * wave) * mask * u.terrainOff.z;
-      }
-      p.x += hipSway * smoothstep(0.55, 1.35, p.y);
-    } else if (mat == 4) {
-      // Articulated hip-pivoted hakama stride legs (strictly rigid thigh length, zero rubber stretch)
-      let ang = select(sin(walkPhase), -sin(walkPhase), mask < 0.0) * 0.46 * walkBlend;
-      p = rotX(p, 0.93, ang);
+    if (mat == 4) {
+      // Articulated hip-pivoted hakama stride legs (pivoted at y=0.94, zero rubber stretch)
+      let ang = select(sin(walkPhase), -sin(walkPhase), mask < 0.0) * 0.44 * walkBlend;
+      p = rotX(p, 0.94, ang);
       n = rotNX(n, ang);
       let lift = max(select(sin(walkPhase), -sin(walkPhase), mask < 0.0), 0.0) * walkBlend;
-      p.y += lift * 0.045 * clamp(1.0 - p.y / 0.55, 0.0, 1.0);
+      p.y += lift * 0.042 * clamp(1.0 - p.y / 0.55, 0.0, 1.0);
     } else if (mat == 6) {
-      // Shoulder-pivoted kimono sleeves (right swings opposite stride; left stays poised beside sword hilt)
+      // Shoulder-pivoted kimono sleeves & hands (right arm swings opposite stride; left stays poised beside sword hilt)
       let isLeft = mask < 0.0;
-      let sideScale = select(0.42, 0.16, isLeft);
+      let sideScale = select(0.40, 0.14, isLeft);
       let ang = select(-sin(walkPhase), sin(walkPhase), isLeft) * sideScale * walkBlend;
-      p = rotX(p, 1.38, ang);
+      p = rotX(p, 1.36, ang);
       n = rotNX(n, ang);
       let cuff = clamp((1.36 - p.y) / 0.48, 0.0, 1.0);
-      p.x += sin(wt * 2.6 + p.y * 4.0) * 0.012 * cuff;
+      p.x += sin(wt * 2.5 + p.y * 4.0) * 0.010 * cuff;
     } else if (mat == 2 && mask > 0.01) {
       let w1 = sin(p.y * 5.0 + p.z * 3.8 - wt * 3.2);
       let w2 = cos(p.y * 9.0 - p.x * 4.5 - wt * 4.8) * 0.35;
-      p.z -= (0.02 + 0.08 * walkBlend + 0.035 * (w1 + w2)) * mask;
-      p.x += (0.025 * w1 + 0.02 * w2) * mask + hipSway * (1.0 - mask * 0.5);
+      p.z -= (0.015 + 0.07 * walkBlend + 0.030 * (w1 + w2)) * mask;
+      p.x += (0.020 * w1 + 0.016 * w2) * mask + hipSway * (1.0 - mask * 0.4);
+    } else if (mat == 8) {
+      p.x += hipSway * 0.35;
+    } else if (mat == 9) {
+      p.x += hipSway * 0.85;
     } else if (mat == 1) {
-      // Subtle natural hip lean with stride while keeping head & hat centered & level
-      p.x += hipSway * smoothstep(0.65, 1.38, p.y);
+      // Kasa hat stays centered & level over head with gentle stride poise
+      p.x += hipSway * 0.35;
     }
     p.y += bob;
 
@@ -438,7 +425,6 @@ fn rotNX(n: vec3f, ang: f32) -> vec3f {
   o.norm = n;
   o.data = v.data;
   o.lPos = v.pos;
-  o.vCol = v.col.rgb;
   return o;
 }
 
@@ -494,40 +480,40 @@ fn rotNX(n: vec3f, ang: f32) -> vec3f {
     return vec4f(albedo * (vec3f(minAmb * 1.2) + totalLight) * topShade, 1.0);
   }
 
-  if (mat == 7) {
-    // Mizu (The Blue Eye Samurai): full sculpted vertex colors shaded cleanly with outdoor light & atmosphere
-    let albedo = in.vCol * 0.42;
-    let H = normalize(lightDir + V);
-    let spec = pow(max(dot(n, H), 0.0), 24.0) * 0.08 * pal.sunAmb;
-    let rim = pal.haloCol * pow(1.0 - clamp(abs(dot(n, V)), 0.0, 1.0), 6.0) * (0.04 + 0.16 * pow(max(dot(-V, lightDir), 0.0), 2.5));
-    return vec4f(albedo * (vec3f(minAmb) + totalLight * 1.15) + pal.sunCol * spec * 0.25 + rim, 1.0);
-  }
-
-  // Articulated Samurai materials: bamboo Kasa hat, indigo kimono, Obi, hakama, shin ties, lacquered katana
-  var albedo = vec3f(0.024, 0.028, 0.042);
+  // Articulated Samurai materials: bamboo Kasa hat (1), kimono/Obi (2), hakama/shin ties/sandals (4), sleeves/hands (6), head/hair (8), lacquered katana (9)
+  var albedo = vec3f(0.026, 0.032, 0.048);
   var specAmt = 0.05;
-  if (mat == 1 && in.lPos.y > 1.55 && length(in.lPos.xz) > 0.088) {
-    let weave = 0.85 + 0.25 * sin(atan2(in.lPos.z, in.lPos.x) * 28.0);
-    albedo = vec3f(0.125, 0.088, 0.050) * weave;
+  if (mat == 1) {
+    // Woven bamboo Kasa hat with warm reed weave & dark central finial knot
+    let weave = 0.84 + 0.26 * sin(atan2(in.lPos.z - 0.015, in.lPos.x) * 30.0);
+    let isKnot = smoothstep(0.05, 0.02, length(in.lPos.xz - vec2f(0.0, 0.015))) * smoothstep(1.76, 1.80, in.lPos.y);
+    let underShade = smoothstep(-0.35, 0.15, n.y);
+    albedo = mix(vec3f(0.140, 0.098, 0.054) * weave, vec3f(0.055, 0.038, 0.025), isKnot) * mix(0.45, 1.0, underShade);
     specAmt = 0.08;
-  } else if (mat == 1 && in.lPos.y > 1.55) {
-    // Finial top knob of bamboo Kasa hat
-    albedo = vec3f(0.085, 0.058, 0.036);
-    specAmt = 0.08;
-  } else if (mat == 1 && abs(in.lPos.x) > 0.16 && in.lPos.y < 1.12) {
-    // Hip katana lacquer saya & tsuba handguard
-    albedo = vec3f(0.038, 0.038, 0.046);
-    specAmt = 0.32;
-  } else if (mat == 1 && in.lPos.y > 1.38 && in.lPos.y <= 1.54) {
-    // Sun-kissed skin / wrapped neck cloth
-    albedo = vec3f(0.095, 0.068, 0.055);
+  } else if (mat == 8) {
+    // Hair cranium under hat vs warm natural skin on jaw/face/neck
+    let hairMask = smoothstep(1.53, 1.60, in.lPos.y) + smoothstep(0.02, -0.04, in.lPos.z) * smoothstep(1.42, 1.50, in.lPos.y);
+    albedo = mix(vec3f(0.165, 0.112, 0.082), vec3f(0.020, 0.018, 0.022), clamp(hairMask, 0.0, 1.0));
     specAmt = 0.03;
+  } else if (mat == 6 && abs(in.data.y) > 1.5) {
+    // Articulated left/right hands emerging from kimono sleeves
+    albedo = vec3f(0.160, 0.108, 0.078);
+    specAmt = 0.03;
+  } else if (mat == 9) {
+    // Lacquered dark scabbard, wrapped hilt, and subtle steel tsuba guard
+    let isTsuba = smoothstep(0.022, 0.042, abs(in.lPos.x + 0.180)) + step(0.025, abs(in.lPos.z - 0.11));
+    albedo = mix(vec3f(0.045, 0.046, 0.056), vec3f(0.024, 0.024, 0.030), clamp(isTsuba, 0.0, 1.0));
+    specAmt = 0.34;
   } else if (mat == 2 && in.lPos.y >= 0.92 && in.lPos.y <= 1.02) {
-    // Subtle dark burgundy/slate silk Obi belt contrast
-    albedo = vec3f(0.055, 0.022, 0.026);
-    specAmt = 0.08;
+    // Woven deep burgundy/slate silk Obi sash
+    albedo = vec3f(0.068, 0.026, 0.028);
+    specAmt = 0.09;
   } else if (mat == 4) {
-    albedo = vec3f(0.020, 0.022, 0.030);
+    // Dark pleated hakama, tied calf wraps (kyahan), and woven waraji sandals
+    let isShin = smoothstep(0.38, 0.32, in.lPos.y);
+    let isSandal = smoothstep(0.065, 0.035, in.lPos.y);
+    albedo = mix(vec3f(0.022, 0.025, 0.036), vec3f(0.034, 0.032, 0.038), isShin);
+    albedo = mix(albedo, vec3f(0.085, 0.062, 0.038), isSandal);
     specAmt = 0.05;
   }
 

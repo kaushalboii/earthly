@@ -91,16 +91,16 @@ function terrainN(x, z) {
 }
 
 // ---------------------------------------------------------------- Procedural Mesh Builder
-// Vertex layout (36 bytes / 9 floats): px, py, pz, nx, ny, nz, matId, cloakMask, rgba
+// Vertex layout (32 bytes / 8 floats): px, py, pz, nx, ny, nz, matId, mask
 class MeshBuilder {
   constructor() {
     this.v = [];
     this.i = [];
   }
-  get nv() { return this.v.length / 9; }
+  get nv() { return this.v.length / 8; }
   addVert(x, y, z, nx, ny, nz, mat, mask = 0) {
     const idx = this.nv;
-    this.v.push(x, y, z, nx, ny, nz, mat, mask, 0);
+    this.v.push(x, y, z, nx, ny, nz, mat, mask);
     return idx;
   }
   tri(a, b, c) { this.i.push(a, b, c); }
