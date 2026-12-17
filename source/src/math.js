@@ -1,242 +1,187 @@
 // ============================================================================
-// math, noise, terrain heightfield, and procedural mesh builders
+// Math, procedural noise, rolling meadow topography, and 3D matrix helpers
 // ============================================================================
-const { sin, cos, sqrt, min, max, abs, floor, ceil, PI, pow, atan2, hypot, exp, round } = Math;
+const { sin, cos, sqrt, abs, min, max, pow, exp, floor, ceil, PI, atan2, tan, hypot } = Math;
 const TAU = PI * 2;
-
-let _seed = 20261204;
-const rseed = (s) => { _seed = (20261204 + Math.imul(s, 7919)) | 0; };
-const rnd = () => {
-  _seed = (_seed + 0x6D2B79F5) | 0;
-  let t = Math.imul(_seed ^ (_seed >>> 15), 1 | _seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const smoothstep = (e0, e1, x) => {
+  const t = clamp((x - e0) / (e1 - e0), 0, 1);
+  return t * t * (3 - 2 * t);
 };
-const rr = (a, b) => a + (b - a) * rnd();
-const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
-const mix = (a, b, t) => a + (b - a) * t;
-const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
-const fract = (v) => v - floor(v);
-const h12 = (x, z) => {
-  let qx = fract(x * 123.34), qy = fract(z * 456.21);
-  const d = qx * (qx + 45.32) + qy * (qy + 45.32);
-  qx += d; qy += d;
-  return fract(qx * qy);
-};
-const vnoise2 = (x, z) => {
+// Seeded PRNG (mulberry32)
+function mkRng(seed = 1337) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rr = (rng, lo, hi) => lo + rng() * (hi - lo);
+
+// Smooth value noise + FBM
+function hash2(ix, iz) {
+  const h = sin(ix * 127.1 + iz * 311.7) * 43758.5453123;
+  return h - floor(h);
+}
+function noise2(x, z) {
   const ix = floor(x), iz = floor(z);
-  let fx = x - ix, fz = z - iz;
-  fx = fx * fx * (3 - 2 * fx); fz = fz * fz * (3 - 2 * fz);
-  return mix(
-    mix(h12(ix, iz), h12(ix + 1, iz), fx),
-    mix(h12(ix, iz + 1), h12(ix + 1, iz + 1), fx),
-    fz
-  );
-};
-const fbm2 = (x, z, oct = 4) => {
-  let a = 0.5, s = 0, norm = 0;
+  const fx = x - ix, fz = z - iz;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uz = fz * fz * (3 - 2 * fz);
+  const a = hash2(ix, iz), b = hash2(ix + 1, iz);
+  const c = hash2(ix, iz + 1), d = hash2(ix + 1, iz + 1);
+  return lerp(lerp(a, b, ux), lerp(c, d, ux), uz);
+}
+function fbm2(x, z, oct = 4) {
+  let v = 0, amp = 0.5, freq = 1;
   for (let i = 0; i < oct; i++) {
-    s += a * vnoise2(x, z);
-    norm += a;
-    const nx = x * 1.6 + z * 1.2 + 13.7;
-    const nz = -x * 1.2 + z * 1.6 + 29.3;
-    x = nx; z = nz; a *= 0.5;
+    v += amp * (noise2(x * freq, z * freq) * 2 - 1);
+    freq *= 2.03;
+    amp *= 0.5;
   }
-  return s / norm;
-};
-const ridge2 = (x, z, oct = 4) => {
-  let a = 0.5, s = 0, norm = 0;
-  for (let i = 0; i < oct; i++) {
-    const v = 1.0 - abs(vnoise2(x, z) * 2.0 - 1.0);
-    s += a * v * v;
-    norm += a;
-    const nx = x * 1.65 + z * 1.15 + 11.7;
-    const nz = -x * 1.15 + z * 1.65 + 23.3;
-    x = nx; z = nz; a *= 0.5;
-  }
-  return s / norm;
-};
+  return v;
+}
 
-// Infinite continuous terrain heightfield (mirrored identically on GPU in W_COMMON):
-// - Undulating endless grassy hills & distant ranges everywhere you roam
-// - Foreground meadow ridge, hollow mist valley, and signature massif at z ~ -245
+// Golden-hour pastoral rolling meadow heightfield
+// Foreground cozy slope (-4..-36), gentle mid-ridge (-40..-85), distant sunlit hills (-90..-220)
 function terrainY(x, z) {
-  const worldRoll = (fbm2(x * 0.0085 + 7.1, z * 0.0085 + 3.4, 3) - 0.5) * 14.0;
-  const fgRoll = (fbm2(x * 0.024 + 2.1, z * 0.024 - 1.4, 3) - 0.5) * 2.2;
-  const micro = (vnoise2(x * 0.16, z * 0.16) - 0.5) * 0.22;
-  const roninMound = exp(-pow(hypot(x + 2.4, z + 11.5) / 16.0, 2.0)) * 0.95;
-  const valleyDip = -9.0 * sstep(-22, -65, z) * (1.0 - sstep(-145, -210, z));
+  // Foreground gentle rolling bowl so sheep & grass feel nested in a lush hill
+  const gentleRoll =
+    sin(x * 0.082 + 0.4) * cos(z * 0.075 - 0.3) * 1.15 +
+    fbm2(x * 0.036 + 2.1, z * 0.036 - 1.4, 3) * 1.65;
 
-  const mz = (z + 245.0) / 72.0;
-  const zMask = exp(-mz * mz);
-  const mx = (x + 115.0) / 195.0;
-  const xShape = x < -115.0 ? exp(-pow(mx * 1.4, 2.0)) : exp(-pow(mx * 0.88, 2.0));
-  const crag = ridge2(x * 0.011 + 4.3, z * 0.011 - 2.1, 6);
-  const subCrag = ridge2(x * 0.032 - 1.7, z * 0.032 + 5.1, 4);
-  const mtnDetail = 0.68 + 0.32 * crag + 0.12 * subCrag;
-  const mountain = 96.0 * zMask * xShape * mtnDetail;
+  // Soft rising crest around z = -22..-42 and gentle side framing hills
+  const sideRise = pow(clamp(abs(x) / 52, 0, 1.5), 1.85) * 4.2;
+  const midBowl = smoothstep(-6, -34, z) * 1.6 - smoothstep(-34, -56, z) * 1.1;
 
-  const farHills = max(0, ridge2(x * 0.0045 - 9.2, z * 0.0045 + 6.3, 4) - 0.38) * 62.0 * sstep(220, 420, hypot(x, z));
-  const startBlend = 1.0 - sstep(25, 110, hypot(x, z + 10));
-  return worldRoll * (1.0 - startBlend * 0.85) + (fgRoll + micro) * (0.4 + 0.6 * startBlend) + roninMound + valleyDip + mountain + farHills;
+  // Distant painterly hills rising behind the meadow
+  const farFactor = smoothstep(-48, -145, z);
+  const farHills =
+    farFactor *
+    (5.5 +
+      fbm2(x * 0.018 - 4.3, z * 0.022 + 3.1, 4) * 9.5 +
+      sin(x * 0.035 + 1.1) * 2.6);
+
+  // Keep camera stand area (x~0, z~4) gently level
+  const camFlatten = 1 - smoothstep(0, 12, hypot(x, z - 4)) * 0.45;
+  return (gentleRoll * camFlatten + midBowl + sideRise) + farHills;
 }
 
-function terrainN(x, z) {
-  const e = 0.5;
-  const hx = terrainY(x - e, z) - terrainY(x + e, z);
-  const hz = terrainY(x, z - e) - terrainY(x, z + e);
-  const l = hypot(hx, 2 * e, hz) || 1;
-  return [hx / l, (2 * e) / l, hz / l];
+function terrainN(x, z, out = [0, 1, 0]) {
+  const e = 0.25;
+  const hL = terrainY(x - e, z);
+  const hR = terrainY(x + e, z);
+  const hD = terrainY(x, z - e);
+  const hU = terrainY(x, z + e);
+  const nx = hL - hR;
+  const ny = 2 * e;
+  const nz = hD - hU;
+  const inv = 1 / hypot(nx, ny, nz);
+  out[0] = nx * inv;
+  out[1] = ny * inv;
+  out[2] = nz * inv;
+  return out;
 }
 
-// ---------------------------------------------------------------- Procedural Mesh Builder
-// Vertex layout (32 bytes / 8 floats): px, py, pz, nx, ny, nz, matId, mask
-class MeshBuilder {
-  constructor() {
-    this.v = [];
-    this.i = [];
+// 4x4 column-major matrix math
+function mat4Identity(m = new Float32Array(16)) {
+  m.fill(0);
+  m[0] = m[5] = m[10] = m[15] = 1;
+  return m;
+}
+function mat4Perspective(fovRad, aspect, near, far, out = new Float32Array(16)) {
+  const f = 1 / tan(fovRad * 0.5);
+  const nf = 1 / (near - far);
+  out.fill(0);
+  out[0] = f / aspect;
+  out[5] = f;
+  out[10] = (far + near) * nf;
+  out[11] = -1;
+  out[14] = 2 * far * near * nf;
+  return out;
+}
+function mat4LookAt(eye, target, up, out = new Float32Array(16)) {
+  let zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
+  let len = hypot(zx, zy, zz) || 1;
+  zx /= len; zy /= len; zz /= len;
+  let xx = up[1] * zz - up[2] * zy;
+  let xy = up[2] * zx - up[0] * zz;
+  let xz = up[0] * zy - up[1] * zx;
+  len = hypot(xx, xy, xz) || 1;
+  xx /= len; xy /= len; xz /= len;
+  const yx = zy * xz - zz * xy;
+  const yy = zz * xx - zx * xz;
+  const yz = zx * xy - zy * xx;
+  out[0] = xx; out[1] = yx; out[2] = zx; out[3] = 0;
+  out[4] = xy; out[5] = yy; out[6] = zy; out[7] = 0;
+  out[8] = xz; out[9] = yz; out[10] = zz; out[11] = 0;
+  out[12] = -(xx * eye[0] + xy * eye[1] + xz * eye[2]);
+  out[13] = -(yx * eye[0] + yy * eye[1] + yz * eye[2]);
+  out[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
+  out[15] = 1;
+  return out;
+}
+function mat4Mul(a, b, out = new Float32Array(16)) {
+  for (let c = 0; c < 4; c++) {
+    const b0 = b[c * 4], b1 = b[c * 4 + 1], b2 = b[c * 4 + 2], b3 = b[c * 4 + 3];
+    out[c * 4] = a[0] * b0 + a[4] * b1 + a[8] * b2 + a[12] * b3;
+    out[c * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9] * b2 + a[13] * b3;
+    out[c * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+    out[c * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
   }
-  get nv() { return this.v.length / 8; }
-  addVert(x, y, z, nx, ny, nz, mat, mask = 0) {
-    const idx = this.nv;
-    this.v.push(x, y, z, nx, ny, nz, mat, mask);
-    return idx;
-  }
-  tri(a, b, c) { this.i.push(a, b, c); }
-  quad(a, b, c, d) { this.i.push(a, b, c, a, c, d); }
+  return out;
+}
+function mat4Invert(m, out = new Float32Array(16)) {
+  const m00 = m[0], m01 = m[1], m02 = m[2], m03 = m[3];
+  const m10 = m[4], m11 = m[5], m12 = m[6], m13 = m[7];
+  const m20 = m[8], m21 = m[9], m22 = m[10], m23 = m[11];
+  const m30 = m[12], m31 = m[13], m32 = m[14], m33 = m[15];
+  const b00 = m00 * m11 - m01 * m10, b01 = m00 * m12 - m02 * m10;
+  const b02 = m00 * m13 - m03 * m10, b03 = m01 * m12 - m02 * m11;
+  const b04 = m01 * m13 - m03 * m11, b05 = m02 * m13 - m03 * m12;
+  const b06 = m20 * m31 - m21 * m30, b07 = m20 * m32 - m22 * m30;
+  const b08 = m20 * m33 - m23 * m30, b09 = m21 * m32 - m22 * m31;
+  const b10 = m21 * m33 - m23 * m31, b11 = m22 * m33 - m23 * m32;
+  let det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
+  if (!det) return null;
+  det = 1 / det;
+  out[0] = (m11 * b11 - m12 * b10 + m13 * b09) * det;
+  out[1] = (m02 * b10 - m01 * b11 - m03 * b09) * det;
+  out[2] = (m31 * b05 - m32 * b04 + m33 * b03) * det;
+  out[3] = (m22 * b04 - m21 * b05 - m23 * b03) * det;
+  out[4] = (m12 * b08 - m10 * b11 - m13 * b07) * det;
+  out[5] = (m00 * b11 - m02 * b08 + m03 * b07) * det;
+  out[6] = (m32 * b02 - m30 * b05 - m33 * b01) * det;
+  out[7] = (m20 * b05 - m22 * b02 + m23 * b01) * det;
+  out[8] = (m10 * b10 - m11 * b08 + m13 * b06) * det;
+  out[9] = (m01 * b08 - m00 * b10 - m03 * b06) * det;
+  out[10] = (m30 * b04 - m31 * b02 + m33 * b00) * det;
+  out[11] = (m21 * b02 - m20 * b04 - m23 * b00) * det;
+  out[12] = (m11 * b07 - m10 * b09 - m12 * b06) * det;
+  out[13] = (m00 * b09 - m01 * b07 + m02 * b06) * det;
+  out[14] = (m31 * b01 - m30 * b03 - m32 * b00) * det;
+  out[15] = (m20 * b03 - m21 * b01 + m22 * b00) * det;
+  return out;
+}
 
-  // Smooth lathe surface from profile points [radius, y, mask] around local +Y (with optional radial ribs)
-  lathe(cx, cy, cz, pts, seg, mat, tiltX = 0, tiltZ = 0, scaleX = 1, scaleZ = 1, ribAmp = 0, ribCount = 24) {
-    const cX = cos(tiltX), sX = sin(tiltX), cZ = cos(tiltZ), sZ = sin(tiltZ);
-    const xf = (x, y, z, isDir) => {
-      const y1 = y * cX - z * sX, z1 = y * sX + z * cX;
-      const x2 = x * cZ - y1 * sZ, y2 = x * sZ + y1 * cZ;
-      return isDir ? [x2, y2, z1] : [cx + x2, cy + y2, cz + z1];
-    };
-    const base = this.nv;
-    for (let ip = 0; ip < pts.length; ip++) {
-      const [r, y, mask = 0] = pts[ip];
-      const pPrev = pts[max(0, ip - 1)];
-      const pNext = pts[min(pts.length - 1, ip + 1)];
-      const dr = pNext[0] - pPrev[0], dy = pNext[1] - pPrev[1];
-      const nl = hypot(dy, -dr) || 1;
-      const nr = dy / nl, ny = -dr / nl;
-      for (let s = 0; s <= seg; s++) {
-        const a = (s / seg) * TAU;
-        const ca = cos(a), sa = sin(a);
-        const rib = ribAmp > 0 ? 1.0 + ribAmp * cos(a * ribCount) * min(r * 3.0, 1.0) : 1.0;
-        const px = r * rib * ca * scaleX, pz = r * rib * sa * scaleZ;
-        const p = xf(px, y, pz, false);
-        const n = xf(nr * ca, ny, nr * sa, true);
-        const len = hypot(n[0], n[1], n[2]) || 1;
-        this.addVert(p[0], p[1], p[2], n[0] / len, n[1] / len, n[2] / len, mat, mask);
-      }
-    }
-    const row = seg + 1;
-    for (let ip = 0; ip < pts.length - 1; ip++) {
-      for (let s = 0; s < seg; s++) {
-        const a = base + ip * row + s;
-        this.quad(a, a + row, a + row + 1, a + 1);
-      }
-    }
-  }
+function unprojectPoint(ndcX, ndcY, ndcZ, invVP, out = [0, 0, 0]) {
+  const x = invVP[0] * ndcX + invVP[4] * ndcY + invVP[8] * ndcZ + invVP[12];
+  const y = invVP[1] * ndcX + invVP[5] * ndcY + invVP[9] * ndcZ + invVP[13];
+  const z = invVP[2] * ndcX + invVP[6] * ndcY + invVP[10] * ndcZ + invVP[14];
+  const w = invVP[3] * ndcX + invVP[7] * ndcY + invVP[11] * ndcZ + invVP[15] || 1;
+  out[0] = x / w; out[1] = y / w; out[2] = z / w;
+  return out;
+}
 
-  // Organic flattened lumpy pine foliage cloud cushion for Japanese Niwaki bonsai tiers
-  cloudPad(cx, cy, cz, rx, ry, rz, mat, mask, latSeg = 10, lonSeg = 18) {
-    const base = this.nv;
-    for (let j = 0; j <= latSeg; j++) {
-      const v = j / latSeg;
-      const phi = (v - 0.5) * PI;
-      const cp = cos(phi), sp = sin(phi);
-      const flatY = sp < 0 ? sp * 0.42 : sp * 1.08;
-      for (let i = 0; i <= lonSeg; i++) {
-        const u = i / lonSeg;
-        const th = u * TAU;
-        const ct = cos(th), st = sin(th);
-        const bx = cp * ct, bz = cp * st;
-        const lump = 0.82 + 0.32 * fbm2(cx * 0.7 + bx * 2.2, cz * 0.7 + bz * 2.2, 3);
-        const px = cx + bx * rx * lump;
-        const py = cy + flatY * ry * (0.86 + 0.28 * lump);
-        const pz = cz + bz * rz * lump;
-        const nl = hypot(bx / rx, flatY / ry, bz / rz) || 1;
-        this.addVert(px, py, pz, (bx / rx) / nl, (flatY / ry) / nl, (bz / rz) / nl, mat, mask);
-      }
-    }
-    const row = lonSeg + 1;
-    for (let j = 0; j < latSeg; j++) {
-      for (let i = 0; i < lonSeg; i++) {
-        const a = base + j * row + i;
-        this.quad(a, a + row, a + row + 1, a + 1);
-      }
-    }
-  }
-
-  // Tapered cylinder / branch segment between two 3D points
-  limb(ax, ay, az, bx, by, bz, r0, r1, seg, mat, mask = 0) {
-    let dx = bx - ax, dy = by - ay, dz = bz - az;
-    const len = hypot(dx, dy, dz) || 1;
-    dx /= len; dy /= len; dz /= len;
-    const ax0 = abs(dy) < 0.9 ? 0 : 1, ay0 = abs(dy) < 0.9 ? 1 : 0, az0 = 0;
-    let rx = ay0 * dz - az0 * dy, ry = az0 * dx - ax0 * dz, rz = ax0 * dy - ay0 * dx;
-    const rl = hypot(rx, ry, rz) || 1; rx /= rl; ry /= rl; rz /= rl;
-    const ux = dy * rz - dz * ry, uy = dz * rx - dx * rz, uz = dx * ry - dy * rx;
-    const base = this.nv;
-    for (let s = 0; s <= 1; s++) {
-      const r = s ? r1 : r0;
-      const px = s ? bx : ax, py = s ? by : ay, pz = s ? bz : az;
-      for (let i = 0; i <= seg; i++) {
-        const a = (i / seg) * TAU, ca = cos(a), sa = sin(a);
-        const nx = rx * ca + ux * sa, ny = ry * ca + uy * sa, nz = rz * ca + uz * sa;
-        this.addVert(px + nx * r, py + ny * r, pz + nz * r, nx, ny, nz, mat, mask);
-      }
-    }
-    const row = seg + 1;
-    for (let i = 0; i < seg; i++) this.quad(base + i, base + i + 1, base + row + i + 1, base + row + i);
-  }
-
-  // Seamless continuous parallel-transport spline tube (zero creases along curved bonsai trunks)
-  tube(pts, seg, mat, mask0 = 0, mask1 = 1) {
-    const n = pts.length;
-    if (n < 2) return;
-    const base = this.nv;
-    let rx = 1, ry = 0, rz = 0;
-    for (let i = 0; i < n; i++) {
-      const pPrev = pts[max(0, i - 1)], pNext = pts[min(n - 1, i + 1)];
-      let tx = pNext[0] - pPrev[0], ty = pNext[1] - pPrev[1], tz = pNext[2] - pPrev[2];
-      const tl = hypot(tx, ty, tz) || 1;
-      tx /= tl; ty /= tl; tz /= tl;
-      if (i === 0) {
-        const ax0 = abs(ty) < 0.9 ? 0 : 1, ay0 = abs(ty) < 0.9 ? 1 : 0;
-        rx = ay0 * tz; ry = -ax0 * tz; rz = ax0 * ty - ay0 * tx;
-      } else {
-        const d = rx * tx + ry * ty + rz * tz;
-        rx -= d * tx; ry -= d * ty; rz -= d * tz;
-      }
-      const rl = hypot(rx, ry, rz) || 1; rx /= rl; ry /= rl; rz /= rl;
-      const ux = ty * rz - tz * ry, uy = tz * rx - tx * rz, uz = tx * ry - ty * rx;
-      const r = pts[i][3], msk = mix(mask0, mask1, i / (n - 1));
-      const [px, py, pz] = pts[i];
-      for (let s = 0; s <= seg; s++) {
-        const a = (s / seg) * TAU, ca = cos(a), sa = sin(a);
-        const nx = rx * ca + ux * sa, ny = ry * ca + uy * sa, nz = rz * ca + uz * sa;
-        this.addVert(px + nx * r, py + ny * r, pz + nz * r, nx, ny, nz, mat, msk);
-      }
-    }
-    const row = seg + 1;
-    for (let i = 0; i < n - 1; i++) {
-      for (let s = 0; s < seg; s++) {
-        const a = base + i * row + s;
-        this.quad(a, a + 1, a + row + 1, a + row);
-      }
-    }
-  }
-
-  build() {
-    return {
-      vb: new Float32Array(this.v),
-      ib: new Uint32Array(this.i),
-      ni: this.i.length,
-    };
-  }
+function projectPoint(p, vp, out = [0, 0, 0]) {
+  const w = vp[3] * p[0] + vp[7] * p[1] + vp[11] * p[2] + vp[15];
+  if (w <= 0.001) { out[0] = 0; out[1] = 0; out[2] = -1; return out; }
+  out[0] = (vp[0] * p[0] + vp[4] * p[1] + vp[8] * p[2] + vp[12]) / w;
+  out[1] = (vp[1] * p[0] + vp[5] * p[1] + vp[9] * p[2] + vp[13]) / w;
+  out[2] = (vp[2] * p[0] + vp[6] * p[1] + vp[10] * p[2] + vp[14]) / w;
+  return out;
 }

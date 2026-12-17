@@ -8,21 +8,22 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const FILES = ['quality.js', 'math.js', 'shaders.js', 'world.js', 'audio.js', 'main.js'];
+const FILES = ['math.js', 'audio.js', 'shaders.js', 'world.js', 'main.js'];
 const readable = process.argv.includes('--readable');
 
 let js = FILES.map((f) => readFileSync(path.join(here, 'src', f), 'utf8')).join('\n');
 const tpl = readFileSync(path.join(here, 'template.html'), 'utf8');
 const wrap = (body) =>
-  `(async()=>{${body}\n})().catch(e=>{console.error(e);document.body.className='l e';document.getElementById('s').textContent=(e.cause?'':'Failed to start: ')+e.message});`;
+  `(() => {\n${body}\n})();`;
 
-function minWgsl(src) {
+function minGlsl(src) {
   return src
-    .replace(/\/\*[\s\S]*?\*\//g, ' ')
-    .replace(/\/\/[^\n]*/g, ' ')
-    .replace(/\s+/g, ' ')
-    .replace(/ ?([{}()[\],;:=+\-*\/<>&|!%@]) ?/g, '$1')
-    .trim();
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/[^\n]*/g, '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .join('\n');
 }
 
 function findEsbuild() {
@@ -36,10 +37,10 @@ let html;
 if (readable) {
   html = tpl.replace('/*SCRIPT*/', () => wrap(js));
 } else {
-  js = js.replace(/\/\*wgsl\*\/`([^`]*)`/g, (_, w) => {
+  js = js.replace(/\/\*glsl\*\/`([^`]*)`/g, (_, g) => {
     const parts = [];
-    const masked = w.replace(/\$\{[^}]*\}/g, (m) => `__P${parts.push(m) - 1}__`);
-    const out = minWgsl(masked).replace(/__P(\d+)__/g, (_, i) => parts[Number(i)]);
+    const masked = g.replace(/\$\{[^}]*\}/g, (m) => `__P${parts.push(m) - 1}__`);
+    const out = minGlsl(masked).replace(/__P(\d+)__/g, (_, i) => parts[Number(i)]);
     return '`' + out + '`';
   });
   const esbuild = findEsbuild();

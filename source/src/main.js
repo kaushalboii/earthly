@@ -1,804 +1,830 @@
 // ============================================================================
-// WebGPU renderer, 24h cycle, manual Ronin control, C-angle switcher, shortcut HUD
+// Woolgathering — WebGL2 Renderer, Camera, Picking, Controls & Render Loop
 // ============================================================================
-const $ = (id) => document.getElementById(id);
-const canvas = $('c'), info = $('i'), body = document.body;
-const qs = new URLSearchParams(location.search);
+const canvas = document.getElementById('scene');
+const fallback = document.getElementById('fallback');
+const hintEl = document.getElementById('hint');
+const controlsEl = document.getElementById('controls');
 
-let loaded = 0, dead = false;
-const say = (m, to, ms) => {
-  if (!dead) $('s').textContent = m;
-  const a = $('b').animate({ transform: [`scaleX(${loaded})`, `scaleX(${to})`] }, { duration: ms, fill: 'forwards', easing: 'cubic-bezier(.3,.5,.5,1)' });
-  loaded = to;
-  return new Promise((r) => { a.ready.then(() => setTimeout(r)); setTimeout(r, document.hidden ? 0 : 650); });
-};
-const fail = (m) => { throw new Error(m, { cause: 1 }); };
-
-if (!navigator.gpu) fail('This scene needs WebGPU. Try Chrome or Edge on desktop.');
-const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
-if (!adapter) fail('No WebGPU adapter found.');
-
-const hasTS = adapter.features.has('timestamp-query');
-const device = await adapter.requestDevice({ requiredFeatures: hasTS ? ['timestamp-query'] : [] });
-device.addEventListener('uncapturederror', (e) => {
-  console.error('GPU error:', e.error.message);
-  try { fetch('/__log', { method: 'POST', body: 'GPU: ' + e.error.message }).catch(() => {}); } catch {}
+const gl = canvas.getContext('webgl2', {
+  antialias: true,
+  alpha: false,
+  powerPreference: 'high-performance',
 });
-device.lost.then((l) => {
-  if (l.reason === 'destroyed') return;
-  if (LV < 2) { keep('earthly_ronin', LV + 1); location.reload(); }
-  dead = true; body.className = 'l e';
-  $('s').textContent = 'The graphics device was lost. Reload the page to try again.';
-});
-
-const ctx = canvas.getContext('webgpu');
-const FMT = navigator.gpu.getPreferredCanvasFormat();
-const Q = device.queue, HDR = 'rgba16float', DEPTH = 'depth32float';
-const TU = GPUTextureUsage, BU = GPUBufferUsage, SS = GPUShaderStage;
-
-async function mod(code, label) {
-  const m = device.createShaderModule({ code, label });
-  const ci = await m.getCompilationInfo();
-  for (const msg of ci.messages) {
-    if (msg.type === 'error') {
-      const line = code.split('\n')[msg.lineNum - 1] || '';
-      console.error(`[${label}] ${msg.lineNum}:${msg.linePos} ${msg.message}\n${line}`);
-    }
-  }
-  return m;
+if (!gl) {
+  fallback.hidden = false;
+  throw new Error('WebGL2 not available');
 }
-const buf = (data, usage) => {
-  const b = device.createBuffer({ size: (data.byteLength + 3) & ~3, usage: usage | BU.COPY_DST });
-  Q.writeBuffer(b, 0, data.buffer || data, data.byteOffset || 0, data.byteLength);
+
+const isCoarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+const MAX_DPR = isCoarse ? 1.5 : 2.0;
+const GRASS_COUNT = isCoarse ? 80000 : 135000;
+
+// ---- Shader & VAO Helpers --------------------------------------------------
+function compileShader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    throw new Error('Shader error: ' + gl.getShaderInfoLog(s) + '\n' + src.slice(0, 300));
+  }
+  return s;
+}
+function makeProgram(vsSrc, fsSrc) {
+  const p = gl.createProgram();
+  const vs = compileShader(gl.VERTEX_SHADER, vsSrc);
+  const fs = compileShader(gl.FRAGMENT_SHADER, fsSrc);
+  gl.attachShader(p, vs);
+  gl.attachShader(p, fs);
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    throw new Error('Program link error: ' + gl.getProgramInfoLog(p));
+  }
+  gl.deleteShader(vs);
+  gl.deleteShader(fs);
+  const u = {};
+  const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) {
+    const info = gl.getActiveUniform(p, i);
+    u[info.name] = gl.getUniformLocation(p, info.name);
+  }
+  return { p, u };
+}
+function makeBuffer(data, usage = gl.STATIC_DRAW, target = gl.ARRAY_BUFFER) {
+  const b = gl.createBuffer();
+  gl.bindBuffer(target, b);
+  gl.bufferData(target, data, usage);
   return b;
-};
-const tex = (w, h, format, usage, samples = 1) =>
-  device.createTexture({ size: [max(1, w), max(1, h), 1], format, usage, sampleCount: samples });
+}
 
-// ---------------------------------------------------------------- static layouts & pipelines
-const sLin = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
-const U_FLOATS = 60; // 240 bytes matching WGSL U
-const UB = new Float32Array(U_FLOATS);
-const ubo = device.createBuffer({ size: U_FLOATS * 4, usage: BU.UNIFORM | BU.COPY_DST });
+// ---- Programs --------------------------------------------------------------
+const progSky = makeProgram(SKY_VS, SKY_FS);
+const progField = makeProgram(FIELD_VS, FIELD_FS);
+const progTerrain = makeProgram(TERRAIN_VS, TERRAIN_FS);
+const progGrass = makeProgram(GRASS_VS, GRASS_FS);
+const progPuff = makeProgram(PUFF_VS, PUFF_FS);
+const progBody = makeProgram(BODY_VS, BODY_FS);
 
-const VF = SS.VERTEX | SS.FRAGMENT;
-const bglScene = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: VF, buffer: {} }] });
-const bgScene = device.createBindGroup({ layout: bglScene, entries: [{ binding: 0, resource: { buffer: ubo } }] });
-const plScene = device.createPipelineLayout({ bindGroupLayouts: [bglScene] });
+// ---- Dynamic Shadow/Grass-Push Field FBO -----------------------------------
+const FIELD_RES = 128;
+const fieldTex = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D, fieldTex);
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, FIELD_RES, FIELD_RES, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
-const bglPost = device.createBindGroupLayout({
-  entries: [
-    { binding: 0, visibility: SS.FRAGMENT, buffer: {} },
-    { binding: 1, visibility: SS.FRAGMENT, texture: {} },
-    { binding: 2, visibility: SS.FRAGMENT, texture: {} },
-    { binding: 3, visibility: SS.FRAGMENT, sampler: {} },
-  ],
-});
-const plPost = device.createPipelineLayout({ bindGroupLayouts: [bglPost] });
+const fieldFbo = gl.createFramebuffer();
+gl.bindFramebuffer(gl.FRAMEBUFFER, fieldFbo);
+gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fieldTex, 0);
+gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
-await say('Compiling 24-hour atmosphere shaders…', 0.22, 260);
-const [mSky, mSolid, mGrass, mBird, mEmber, mPost] = await Promise.all([
-  mod(W_SKY, 'sky'),
-  mod(W_SOLID, 'solid'),
-  mod(W_GRASS, 'grass'),
-  mod(W_BIRD, 'bird'),
-  mod(W_EMBER, 'ember'),
-  mod(W_POST, 'post'),
+const MAX_SPLATS = 128;
+const splatData = new Float32Array(MAX_SPLATS * 4);
+const pushData = new Float32Array(MAX_SPLATS * 2);
+const vaoField = gl.createVertexArray();
+gl.bindVertexArray(vaoField);
+const vbFieldQuad = makeBuffer(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]));
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+const vbSplat = makeBuffer(splatData.byteLength, gl.DYNAMIC_DRAW);
+gl.enableVertexAttribArray(1);
+gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0);
+gl.vertexAttribDivisor(1, 1);
+const vbPush = makeBuffer(pushData.byteLength, gl.DYNAMIC_DRAW);
+gl.enableVertexAttribArray(2);
+gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0);
+gl.vertexAttribDivisor(2, 1);
+
+// ---- Static World Geometry VAOs --------------------------------------------
+const vaoSky = gl.createVertexArray();
+
+const terrainGeo = buildTerrainGeometry();
+const vaoTerrain = gl.createVertexArray();
+gl.bindVertexArray(vaoTerrain);
+makeBuffer(terrainGeo.verts);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+gl.enableVertexAttribArray(1);
+gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+makeBuffer(terrainGeo.indices, gl.STATIC_DRAW, gl.ELEMENT_ARRAY_BUFFER);
+
+const bladeGeo = buildGrassBladeGeometry();
+const grassInst = buildGrassInstances(GRASS_COUNT);
+const vaoGrass = gl.createVertexArray();
+gl.bindVertexArray(vaoGrass);
+makeBuffer(bladeGeo.verts);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+makeBuffer(bladeGeo.indices, gl.STATIC_DRAW, gl.ELEMENT_ARRAY_BUFFER);
+makeBuffer(grassInst.posArr);
+gl.enableVertexAttribArray(1);
+gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0);
+gl.vertexAttribDivisor(1, 1);
+makeBuffer(grassInst.miscArr);
+gl.enableVertexAttribArray(2);
+gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0);
+gl.vertexAttribDivisor(2, 1);
+
+const sphereGeo = buildSphereGeometry(12, 18);
+const MAX_PUFFS = 2600;
+const puffCenterData = new Float32Array(MAX_PUFFS * 4);
+const puffParamData = new Float32Array(MAX_PUFFS * 4);
+
+const vaoPuff = gl.createVertexArray();
+gl.bindVertexArray(vaoPuff);
+makeBuffer(sphereGeo.verts);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+gl.enableVertexAttribArray(1);
+gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+makeBuffer(sphereGeo.indices, gl.STATIC_DRAW, gl.ELEMENT_ARRAY_BUFFER);
+const vbPuffCenter = makeBuffer(puffCenterData.byteLength, gl.DYNAMIC_DRAW);
+gl.enableVertexAttribArray(2);
+gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0);
+gl.vertexAttribDivisor(2, 1);
+const vbPuffParam = makeBuffer(puffParamData.byteLength, gl.DYNAMIC_DRAW);
+gl.enableVertexAttribArray(3);
+gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0);
+gl.vertexAttribDivisor(3, 1);
+
+// Body parts VAO (sheep faces/ears/legs/eyes, tree trunks) & Heart VAO
+const MAX_BODIES = 1200;
+const bodyMatData = new Float32Array(MAX_BODIES * 16);
+
+function makeInstancedBodyVAO(geo) {
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  makeBuffer(geo.verts);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+  makeBuffer(geo.indices, gl.STATIC_DRAW, gl.ELEMENT_ARRAY_BUFFER);
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbBodyInst);
+  for (let i = 0; i < 4; i++) {
+    gl.enableVertexAttribArray(2 + i);
+    gl.vertexAttribPointer(2 + i, 4, gl.FLOAT, false, 64, i * 16);
+    gl.vertexAttribDivisor(2 + i, 1);
+  }
+  return vao;
+}
+const vbBodyInst = makeBuffer(bodyMatData.byteLength, gl.DYNAMIC_DRAW);
+const vaoBodySphere = makeInstancedBodyVAO(sphereGeo);
+const heartGeo = buildHeartGeometry();
+const vaoHeart = makeInstancedBodyVAO(heartGeo);
+gl.bindVertexArray(null);
+
+// ---- Scene State & Distant Trees -------------------------------------------
+const world = new WoolWorld();
+const trees = buildDistantTrees();
+
+// ---- Floating Controls (Sound & Gyro) --------------------------------------
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function mkIcon(paths) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('width', '18');
+  svg.setAttribute('height', '18');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.8');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const d of paths) {
+    const p = document.createElementNS(SVG_NS, 'path');
+    p.setAttribute('d', d);
+    svg.append(p);
+  }
+  return svg;
+}
+
+const iconSoundOn = mkIcon([
+  'M11 5L6 9H2v6h4l5 4V5z',
+  'M15.54 8.46a5 5 0 0 1 0 7.07',
+  'M19.07 4.93a10 10 0 0 1 0 14.14',
+]);
+const iconSoundOff = mkIcon([
+  'M11 5L6 9H2v6h4l5 4V5z',
+  'M22 9l-6 6',
+  'M16 9l6 6',
+]);
+const iconGyro = mkIcon([
+  'M12 2a10 10 0 1 0 10 10',
+  'M12 6a6 6 0 1 0 6 6',
+  'M12 12h8',
 ]);
 
-const pSky = device.createRenderPipeline({
-  layout: plScene,
-  vertex: { module: mSky, entryPoint: 'vs' },
-  fragment: { module: mSky, entryPoint: 'fs', targets: [{ format: HDR }] },
-  depthStencil: { format: DEPTH, depthWriteEnabled: false, depthCompare: 'greater-equal' },
-  multisample: { count: AA },
+const soundBtn = document.createElement('button');
+soundBtn.type = 'button';
+soundBtn.className = 'floating-icon-btn sound-toggle';
+soundBtn.title = 'Toggle sound (M)';
+const soundSpan = document.createElement('span');
+soundSpan.className = 'sound-toggle-icon';
+soundBtn.append(soundSpan);
+soundBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+soundBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  AudioEngine.toggleMute();
+});
+AudioEngine.onStateChange(({ ready, active }) => {
+  const on = ready && active;
+  soundSpan.replaceChildren(on ? iconSoundOn : iconSoundOff);
+  soundBtn.setAttribute('aria-pressed', String(on));
+  soundBtn.setAttribute('aria-label', on ? 'Mute sound' : 'Enable sound');
 });
 
-const vbSolidLayout = {
-  arrayStride: 32,
-  attributes: [
-    { shaderLocation: 0, offset: 0, format: 'float32x3' },
-    { shaderLocation: 1, offset: 12, format: 'float32x3' },
-    { shaderLocation: 2, offset: 24, format: 'float32x2' },
-  ],
-};
-const pSolid = device.createRenderPipeline({
-  layout: plScene,
-  vertex: { module: mSolid, entryPoint: 'vs', buffers: [vbSolidLayout] },
-  fragment: { module: mSolid, entryPoint: 'fs', targets: [{ format: HDR }] },
-  primitive: { topology: 'triangle-list', cullMode: 'back' },
-  depthStencil: { format: DEPTH, depthWriteEnabled: true, depthCompare: 'greater' },
-  multisample: { count: AA },
-});
-const pProps = device.createRenderPipeline({
-  layout: plScene,
-  vertex: { module: mSolid, entryPoint: 'vs', buffers: [vbSolidLayout] },
-  fragment: { module: mSolid, entryPoint: 'fs', targets: [{ format: HDR }] },
-  primitive: { topology: 'triangle-list', cullMode: 'none' },
-  depthStencil: { format: DEPTH, depthWriteEnabled: true, depthCompare: 'greater' },
-  multisample: { count: AA },
-});
-
-const ibInstLayout = {
-  arrayStride: 32,
-  stepMode: 'instance',
-  attributes: [
-    { shaderLocation: 0, offset: 0, format: 'float32x4' },
-    { shaderLocation: 1, offset: 16, format: 'float32x4' },
-  ],
-};
-const grassPipe = (rows) => device.createRenderPipeline({
-  layout: plScene,
-  vertex: { module: mGrass, entryPoint: 'vs', buffers: [ibInstLayout], constants: { ROWS: rows } },
-  fragment: { module: mGrass, entryPoint: 'fs', targets: [{ format: HDR }] },
-  primitive: { topology: 'triangle-strip', cullMode: 'none' },
-  depthStencil: { format: DEPTH, depthWriteEnabled: true, depthCompare: 'greater' },
-  multisample: { count: AA },
-});
-const pGrassHi = grassPipe(8);
-const pGrassLo = grassPipe(4);
-
-const pBird = device.createRenderPipeline({
-  layout: plScene,
-  vertex: { module: mBird, entryPoint: 'vs', buffers: [ibInstLayout] },
-  fragment: { module: mBird, entryPoint: 'fs', targets: [{ format: HDR }] },
-  primitive: { topology: 'triangle-list', cullMode: 'none' },
-  depthStencil: { format: DEPTH, depthWriteEnabled: true, depthCompare: 'greater' },
-  multisample: { count: AA },
-});
-
-const ADD = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'one', dstFactor: 'one' } };
-const pEmber = device.createRenderPipeline({
-  layout: plScene,
-  vertex: { module: mEmber, entryPoint: 'vs', buffers: [ibInstLayout] },
-  fragment: { module: mEmber, entryPoint: 'fs', targets: [{ format: HDR, blend: ADD }] },
-  primitive: { topology: 'triangle-strip', cullMode: 'none' },
-  depthStencil: { format: DEPTH, depthWriteEnabled: false, depthCompare: 'greater' },
-  multisample: { count: AA },
-});
-
-const postPipe = (entry, format, add = false) => device.createRenderPipeline({
-  layout: plPost,
-  vertex: { module: mPost, entryPoint: 'vs' },
-  fragment: { module: mPost, entryPoint: entry, targets: [{ format, blend: add ? ADD : undefined }] },
-});
-const pDown0 = postPipe('fsDown0', HDR);
-const pDown = postPipe('fsDown', HDR);
-const pUp = postPipe('fsUp', HDR, true);
-const pPost = postPipe('fsPost', FMT);
-
-// ---------------------------------------------------------------- build procedural world
-await say('Sculpting samurai & Moyogi bonsai…', 0.48, 360);
-const terr = buildTerrainMesh();
-const props = buildProps();
-const ronin = buildRonin();
-const vbTerr = buf(terr.vb, BU.VERTEX), ibTerr = buf(terr.ib, BU.INDEX);
-const vbProps = buf(props.vb, BU.VERTEX), ibProps = buf(props.ib, BU.INDEX);
-const vbRonin = buf(ronin.vb, BU.VERTEX), ibRonin = buf(ronin.ib, BU.INDEX);
-
-await say('Growing endless grass & bonsai…', 0.78, 520);
-const world = makeWorld();
-const ibGrassHi = buf(world.grassHi, BU.VERTEX);
-const ibGrassLo = buf(world.grassLo, BU.VERTEX);
-const ibNeedles = buf(world.needles, BU.VERTEX);
-const ibBirds = buf(world.birds, BU.VERTEX);
-const ibEmbers = buf(world.embers, BU.VERTEX);
-
-// ---------------------------------------------------------------- real-world time & 24h cycle + Camera Angles (cycled with C)
-const SUN_RAD = 0.072;
-const MOON_RAD = 0.048;
-const DAY_SPEED = 0.28; // timelapse hours per second (~85s full 24h cycle)
-const nowRealHours = () => {
-  const d = new Date();
-  return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600 + d.getMilliseconds() / 3600000;
-};
-let realTimeClock = !qs.has('hour') && qs.get('pause') !== '1';
-let hours = qs.has('hour') ? ((Number(qs.get('hour')) % 24) + 24) % 24 : nowRealHours();
-let timePaused = qs.get('pause') === '1';
-
-const phaseName = (h) => {
-  if (h >= 21.5 || h < 4.5) return 'Night';
-  if (h < 7.2) return 'Dawn';
-  if (h < 11.2) return 'Morning';
-  if (h < 14.5) return 'Midday';
-  if (h < 17.2) return 'Afternoon';
-  if (h < 19.3) return 'Evening Sunset';
-  return 'Twilight Moonrise';
-};
-
-const ANGLES = [
-  { name: 'Epic Horizon',       dist: 8.6,  relYaw:  0.18, pit:  0.03, targetY: 1.32, fov: 46, chase: false },
-  { name: 'Samurai Follow',     dist: 4.5,  relYaw:  0.16, pit: -0.09, targetY: 1.38, fov: 50, chase: true  },
-  { name: 'Blade & Hat Profile',dist: 3.5,  relYaw:  0.26, pit:  0.03, targetY: 1.30, fov: 44, chase: false },
-  { name: 'Meadow Worm’s-Eye',  dist: 4.6,  relYaw: -0.48, pit:  0.14, targetY: 1.46, fov: 50, chase: false },
-  { name: 'Bonsai Sanctuary',   dist: 0,    eye: [-16.2, -10.8], look: [-3.0, -16.8], targetY: 1.6, fov: 46, chase: false },
-  { name: 'Skyline Overlook',   dist: 24.5, relYaw: -0.52, pit: -0.26, targetY: 1.20, fov: 52, chase: false },
-];
-
-let camIdx = clamp((Number(qs.get('pose')) || 1) - 1, 0, ANGLES.length - 1);
-let orbitYaw = 0, orbitPit = 0, zoomMul = 1.0, fovNow = 46;
-let freeFly = false;
-
-// Ronin manual state (zero automatic movement, infinite free roaming anywhere across hills & peaks)
-const initRx = qs.has('rx') ? Number(qs.get('rx')) : -1.4;
-const initRz = qs.has('rz') ? Number(qs.get('rz')) : -11.5;
-const R = {
-  x: initRx,
-  z: initRz,
-  y: terrainY(initRx, initRz) - 0.03,
-  yaw: 1.15,
-  vx: 0,
-  vz: 0,
-  walkPhase: qs.has('walk') ? Number(qs.get('walk')) : 0,
-  walkBlend: qs.has('walk') ? 1 : 0,
-};
-
-const F = new Float64Array(16);
-const CX = 0, CY = 1, CZ = 2, YAW = 3, PIT = 4, VX = 5, VY = 6, VZ = 7, TIME = 8, LAST = 9, GPU = 10;
-
-function angleCamGoal(idx) {
-  const a = ANGLES[idx];
-  if (a.eye) {
-    const ey = terrainY(a.eye[0], a.eye[1]) + 1.5;
-    const lx = mix(a.look[0], R.x, 0.25), lz = mix(a.look[1], R.z, 0.25);
-    const ly = terrainY(lx, lz) + 2.4;
-    const dx = lx - a.eye[0], dy = ly - ey, dz = lz - a.eye[1];
-    const yaw = atan2(dx, -dz) + orbitYaw;
-    const pit = clamp(atan2(dy, hypot(dx, dz)) + orbitPit, -1.35, 1.35);
-    return { cx: a.eye[0], cy: ey, cz: a.eye[1], yaw, pit, fov: a.fov };
+let gyroEnabled = false, gyroBaseBeta = null, gyroBaseGamma = null;
+let gyroX = 0, gyroY = 0;
+const gyroBtn = document.createElement('button');
+gyroBtn.type = 'button';
+gyroBtn.className = 'floating-icon-btn gyro-toggle is-hidden';
+gyroBtn.title = 'Toggle motion parallax';
+gyroBtn.setAttribute('aria-label', 'Toggle motion parallax');
+gyroBtn.append(iconGyro);
+if (isCoarse && typeof DeviceOrientationEvent !== 'undefined') {
+  gyroBtn.classList.remove('is-hidden');
+}
+function onDeviceOrient(e) {
+  if (!gyroEnabled || e.beta == null || e.gamma == null) return;
+  if (gyroBaseBeta === null) { gyroBaseBeta = e.beta; gyroBaseGamma = e.gamma; }
+  gyroX = clamp((e.gamma - gyroBaseGamma) / 28, -1, 1);
+  gyroY = clamp((e.beta - gyroBaseBeta) / 24, -1, 1);
+}
+gyroBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+gyroBtn.addEventListener('click', async (e) => {
+  e.stopPropagation();
+  if (!gyroEnabled && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    try {
+      const res = await DeviceOrientationEvent.requestPermission();
+      if (res !== 'granted') return;
+    } catch { return; }
   }
-  const baseYaw = (a.chase ? PI - R.yaw : 0) + a.relYaw + orbitYaw;
-  const pit = clamp(a.pit + orbitPit, -1.35, 1.35);
-  const d = a.dist * zoomMul;
-  const tx = R.x, ty = R.y + a.targetY, tz = R.z;
-  const cp = cos(pit), sp = sin(pit), sy = sin(baseYaw), cy = cos(baseYaw);
-  const fx = sy * cp, fy = sp, fz = -cy * cp;
-  const cx = tx - fx * d;
-  const cz = tz - fz * d;
-  let cyPos = ty - fy * d;
-  const pad = idx === 3 ? 0.42 : 1.25;
-  let minGround = max(terrainY(cx, cz), terrainY(cx + cy * 1.2, cz + sy * 1.2), terrainY(cx - cy * 1.2, cz - sy * 1.2)) + pad;
-  for (const s of [0.15, 0.35, 0.55, 0.75, 0.90]) {
-    const reqY = terrainY(mix(cx, tx, s), mix(cz, tz, s)) + pad;
-    if (reqY > minGround) minGround = reqY;
-  }
-  let outPit = pit;
-  if (cyPos < minGround) {
-    cyPos = minGround;
-    outPit = clamp(atan2(ty - cyPos, hypot(tx - cx, tz - cz)), -1.35, 1.35);
-  }
-  return { cx, cy: cyPos, cz, yaw: baseYaw, pit: outPit, fov: a.fov };
+  gyroEnabled = !gyroEnabled;
+  gyroBaseBeta = null;
+  gyroBaseGamma = null;
+  if (gyroEnabled) window.addEventListener('deviceorientation', onDeviceOrient);
+  else { window.removeEventListener('deviceorientation', onDeviceOrient); gyroX = 0; gyroY = 0; }
+  gyroBtn.classList.toggle('is-on', gyroEnabled);
+});
+
+controlsEl.append(gyroBtn, soundBtn);
+
+// Subtle whisper prompt until first cloud pull
+const hintShowTimer = setTimeout(() => {
+  if (!world.hasPulledOnce) hintEl.classList.add('show');
+}, 1500);
+function dismissHint() {
+  clearTimeout(hintShowTimer);
+  hintEl.classList.remove('show');
 }
 
-function selectAngle(idx, snap = false) {
-  camIdx = ((idx % ANGLES.length) + ANGLES.length) % ANGLES.length;
-  freeFly = false;
-  orbitYaw = 0; orbitPit = 0; zoomMul = 1.0;
-  if (snap) {
-    const g = angleCamGoal(camIdx);
-    F[CX] = g.cx; F[CY] = g.cy; F[CZ] = g.cz;
-    F[YAW] = g.yaw; F[PIT] = g.pit; fovNow = g.fov;
-  }
+// ---- Camera & Pointer Picking ----------------------------------------------
+const camBasePos = [0, terrainY(0, 4.6) + 1.48, 4.6];
+const camBaseTarget = [0, terrainY(0, -18) + 2.75, -18];
+const camPos = [...camBasePos];
+const camTarget = [...camBaseTarget];
+const V = new Float32Array(16), P = new Float32Array(16);
+const VP = new Float32Array(16), INV_VP = new Float32Array(16);
+
+let ndcX = 0, ndcY = 0, lastPtrX = 0, lastPtrY = 0;
+let parX = 0, parY = 0;
+let pokeX = 0, pokeZ = -12, pokeStrength = 0;
+
+function pointerRay(clientX, clientY) {
+  const r = canvas.getBoundingClientRect();
+  ndcX = ((clientX - r.left) / r.width) * 2 - 1;
+  ndcY = 1 - ((clientY - r.top) / r.height) * 2;
+  const nearW = unprojectPoint(ndcX, ndcY, -1, INV_VP);
+  const farW = unprojectPoint(ndcX, ndcY, 1, INV_VP);
+  const dx = farW[0] - nearW[0], dy = farW[1] - nearW[1], dz = farW[2] - nearW[2];
+  const inv = 1 / (hypot(dx, dy, dz) || 1);
+  return { o: nearW, d: [dx * inv, dy * inv, dz * inv] };
 }
 
-// ---------------------------------------------------------------- resize & MSAA render targets (crisp native HiDPI, no blurry downscale)
-let W = 0, H = 0, DW = 0, DH = 0;
-const det = [1.0, 0.85, 0.7][LV];
-let tMsaa, vMsaa, tHdr, vHdr, tDepth, vDepth, tBlm = [], vBlm = [];
-let bgDown = [], bgUp = [], bgPost;
-let passScene, bloomPass = [], passPost;
-const colorAtt = (view, clear, resolveTarget) => ({
-  view, resolveTarget, loadOp: clear ? 'clear' : 'load', storeOp: 'store', clearValue: [0, 0, 0, 0],
+function updateCursorClass() {
+  canvas.classList.toggle('grabbing', Boolean(world.drag));
+  canvas.classList.toggle('can-grab', !world.drag && Boolean(world.hoverCloud));
+  canvas.classList.toggle('can-pet', !world.drag && !world.hoverCloud && Boolean(world.hoverSheep));
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  AudioEngine.unlock();
+  lastPtrX = e.clientX; lastPtrY = e.clientY;
+  const { o, d } = pointerRay(e.clientX, e.clientY);
+  const cloudHit = world.hitTestCloud(o, d);
+  if (cloudHit) {
+    world.startCloudDrag(cloudHit, o, d);
+    dismissHint();
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
+    updateCursorClass();
+    return;
+  }
+  const sheepHit = world.hitTestSheep(o, d);
+  if (sheepHit) {
+    world.pressedSheep = sheepHit;
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
+  }
 });
 
-function makePostBG(srcV, auxV) {
-  return device.createBindGroup({
-    layout: bglPost,
-    entries: [
-      { binding: 0, resource: { buffer: ubo } },
-      { binding: 1, resource: srcV },
-      { binding: 2, resource: auxV },
-      { binding: 3, resource: sLin },
-    ],
-  });
-}
+canvas.addEventListener('pointermove', (e) => {
+  const { o, d } = pointerRay(e.clientX, e.clientY);
+  const movePx = hypot(e.clientX - lastPtrX, e.clientY - lastPtrY);
+  lastPtrX = e.clientX; lastPtrY = e.clientY;
 
-function rebuildTargets() {
-  if (tHdr) { tHdr.destroy(); tDepth.destroy(); if (tMsaa) tMsaa.destroy(); tBlm.forEach((t) => t.destroy()); }
-  tHdr = tex(W, H, HDR, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING);
-  vHdr = tHdr.createView();
-  tDepth = tex(W, H, DEPTH, TU.RENDER_ATTACHMENT, AA);
-  vDepth = tDepth.createView();
-  if (AA > 1) {
-    tMsaa = tex(W, H, HDR, TU.RENDER_ATTACHMENT, AA);
-    vMsaa = tMsaa.createView();
+  // Approximate intersection with meadow grass for subtle cursor breeze
+  if (d[1] < -0.02) {
+    const tGround = (terrainY(0, -14) - o[1]) / d[1];
+    if (tGround > 2 && tGround < 45) {
+      pokeX = o[0] + d[0] * tGround;
+      pokeZ = o[2] + d[2] * tGround;
+      pokeStrength = min(1, pokeStrength + movePx * 0.035);
+    }
   }
 
-  tBlm = []; vBlm = [];
-  let bw = max(2, W >> 1), bh = max(2, H >> 1);
-  for (let i = 0; i < 5; i++) {
-    const bt = tex(bw, bh, HDR, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING);
-    tBlm.push(bt);
-    vBlm.push(bt.createView());
-    bw = max(2, bw >> 1); bh = max(2, bh >> 1);
+  if (world.drag) {
+    world.updateCloudDrag(o, d);
+    updateCursorClass();
+    return;
   }
-  bgDown = [makePostBG(vHdr, vHdr)];
-  for (let i = 0; i < 4; i++) bgDown.push(makePostBG(vBlm[i], vHdr));
-  bgUp = [];
-  for (let i = 0; i < 4; i++) bgUp.push(makePostBG(vBlm[4 - i], vHdr));
-  bgPost = makePostBG(vHdr, vBlm[0]);
 
-  passScene = {
-    colorAttachments: [AA > 1 ? colorAtt(vMsaa, true, vHdr) : colorAtt(vHdr, true)],
-    depthStencilAttachment: { view: vDepth, depthLoadOp: 'clear', depthStoreOp: 'discard', depthClearValue: 0 },
-  };
-  bloomPass = [];
-  for (let i = 0; i < 5; i++) bloomPass.push({ colorAttachments: [colorAtt(vBlm[i], true)] });
-  for (let i = 0; i < 4; i++) bloomPass.push({ colorAttachments: [colorAtt(vBlm[3 - i], false)] });
-  passPost = { colorAttachments: [colorAtt(undefined, false)] };
+  if (world.pressedSheep) return;
+
+  const ch = world.hitTestCloud(o, d);
+  world.hoverCloud = ch ? ch.cloud : null;
+  if (!ch) {
+    const sh = world.hitTestSheep(o, d);
+    world.hoverSheep = sh;
+    if (sh && movePx > 1.5) {
+      AudioEngine.unlock();
+      world.petSheep(sh, clamp(movePx / 28, 0.1, 1.4));
+    }
+  } else {
+    world.hoverSheep = null;
+  }
+  updateCursorClass();
+});
+
+function releasePointer(e) {
+  if (world.drag) world.endCloudDrag();
+  world.pressedSheep = null;
+  try { if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId); } catch {}
+  updateCursorClass();
+}
+canvas.addEventListener('pointerup', releasePointer);
+canvas.addEventListener('pointercancel', releasePointer);
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'm' || e.key === 'M') AudioEngine.toggleMute();
+});
+
+// ---- Instance Buffer Packing Helpers ---------------------------------------
+let puffCount = 0;
+function pushPuff(x, y, z, r, seed, type, condense, highlight) {
+  if (puffCount >= MAX_PUFFS) return;
+  const i = puffCount * 4;
+  puffCenterData[i] = x; puffCenterData[i + 1] = y; puffCenterData[i + 2] = z; puffCenterData[i + 3] = r;
+  puffParamData[i] = seed; puffParamData[i + 1] = type; puffParamData[i + 2] = condense; puffParamData[i + 3] = highlight;
+  puffCount++;
 }
 
+let bodyCount = 0;
+function pushBody(px, py, pz, yaw, pitch, roll, sx, sy, sz, cr, cg, cb, alpha = 1.0) {
+  if (bodyCount >= MAX_BODIES) return;
+  const cy = cos(yaw), syaw = sin(yaw);
+  const cp = cos(pitch), sp = sin(pitch);
+  const crl = cos(roll), srl = sin(roll);
+
+  // R = Ry(yaw) * Rx(pitch) * Rz(roll)
+  const r00 = cy * crl + syaw * sp * srl;
+  const r10 = cp * srl;
+  const r20 = -syaw * crl + cy * sp * srl;
+
+  const r01 = -cy * srl + syaw * sp * crl;
+  const r11 = cp * crl;
+  const r21 = syaw * srl + cy * sp * crl;
+
+  const r02 = syaw * cp;
+  const r12 = -sp;
+  const r22 = cy * cp;
+
+  const i = bodyCount * 16;
+  bodyMatData[i] = r00 * sx; bodyMatData[i + 1] = r10 * sx; bodyMatData[i + 2] = r20 * sx; bodyMatData[i + 3] = cr;
+  bodyMatData[i + 4] = r01 * sy; bodyMatData[i + 5] = r11 * sy; bodyMatData[i + 6] = r21 * sy; bodyMatData[i + 7] = cg;
+  bodyMatData[i + 8] = r02 * sz; bodyMatData[i + 9] = r12 * sz; bodyMatData[i + 10] = r22 * sz; bodyMatData[i + 11] = cb;
+  bodyMatData[i + 12] = px; bodyMatData[i + 13] = py; bodyMatData[i + 14] = pz; bodyMatData[i + 15] = alpha;
+  bodyCount++;
+}
+
+function appendSheepAnatomy(x, y, z, yaw, sc, walkPhase, grazeDip, lookYaw, appear, inflate, squashY) {
+  if (appear <= 0.02) return;
+  const aScale = appear;
+  const swell = 1.0 + inflate * 0.65;
+  const syBody = squashY * swell * aScale;
+  const sxzBody = (1.0 / sqrt(squashY)) * swell * aScale;
+  const lift = inflate * 1.15 * sc;
+  const cy = cos(yaw), sy = sin(yaw);
+  const bx = x, by = y + lift, bz = z;
+
+  const localToWorld = (lx, ly, lz) => [
+    bx + (cy * lx + sy * lz) * sxzBody * sc,
+    by + ly * syBody * sc,
+    bz + (-sy * lx + cy * lz) * sxzBody * sc,
+  ];
+
+  const darkR = 0.16, darkG = 0.12, darkB = 0.10;
+  const eyeR = 0.02, eyeG = 0.02, eyeB = 0.025;
+
+  // 4 stubby legs with cute trot cycle
+  const legOffsets = [
+    [-0.14, 0.12, 0.18, 0],
+    [0.14, 0.12, 0.18, PI],
+    [-0.14, 0.12, -0.18, PI],
+    [0.14, 0.12, -0.18, 0],
+  ];
+  for (const [lx, ly, lz, ph] of legOffsets) {
+    const swing = (sin(walkPhase + ph) * 0.45 + sin(inflate * 8 + ph) * inflate * 0.55) * aScale;
+    const [wx, wy, wz] = localToWorld(lx, ly * (1 - inflate * 0.25), lz);
+    pushBody(wx, wy, wz, yaw, swing, 0, 0.052 * sc * aScale, 0.13 * sc * aScale, 0.052 * sc * aScale, darkR, darkG, darkB, 1.0);
+  }
+
+  // Head + Snout + Floppy Ears + Glossy Eyes (dip down while grazing)
+  const headPitch = grazeDip * 0.62 - inflate * 0.2;
+  const headYaw = yaw + lookYaw * (1 - grazeDip * 0.7);
+  const hcy = cos(headYaw), hsy = sin(headYaw);
+  const headY = lerp(0.45, 0.27, grazeDip) + inflate * 0.12;
+  const headZ = lerp(0.39, 0.47, grazeDip);
+  const [hx, hy, hz] = localToWorld(0, headY, headZ);
+
+  pushBody(hx, hy, hz, headYaw, headPitch, 0, 0.135 * sc * aScale, 0.125 * sc * aScale, 0.16 * sc * aScale, darkR, darkG, darkB, 1.0);
+  // Forehead wool cap
+  pushPuff(hx, hy + 0.095 * sc * aScale, hz - hcy * 0.02 * sc, 0.11 * sc * aScale, 4.2, 1.0, appear, 0);
+
+  // Two floppy ears
+  for (const side of [-1, 1]) {
+    const ex = hx + hcy * side * 0.14 * sc * aScale;
+    const ey = hy + 0.02 * sc * aScale;
+    const ez = hz - hsy * side * 0.14 * sc * aScale;
+    pushBody(ex, ey, ez, headYaw, headPitch * 0.5, side * 0.65, 0.085 * sc * aScale, 0.036 * sc * aScale, 0.048 * sc * aScale, darkR * 1.1, darkG * 1.1, darkB * 1.1, 1.0);
+  }
+
+  // Two glossy dark eyes
+  for (const side of [-1, 1]) {
+    const fwd = 0.115 * sc * aScale;
+    const out = side * 0.078 * sc * aScale;
+    const ex = hx + hsy * fwd + hcy * out;
+    const ey = hy + (0.032 - grazeDip * 0.03) * sc * aScale;
+    const ez = hz + hcy * fwd - hsy * out;
+    pushBody(ex, ey, ez, headYaw, headPitch, 0, 0.022 * sc * aScale, 0.024 * sc * aScale, 0.022 * sc * aScale, eyeR, eyeG, eyeB, 1.0);
+  }
+}
+
+// ---- Resize Handler --------------------------------------------------------
+let viewW = 1, viewH = 1;
 function resize() {
-  const dpr = Math.min(devicePixelRatio || 1, 2);
-  DW = Math.max(1, Math.round(innerWidth * dpr));
-  DH = Math.max(1, Math.round(innerHeight * dpr));
-  const qw = Number(qs.get('w')), qh = Number(qs.get('h'));
-  if (qw > 0 && qh > 0) {
-    W = qw; H = qh;
-  } else {
-    W = DW;
-    H = DH;
-  }
-  canvas.width = W; canvas.height = H;
-  ctx.configure({ device, format: FMT, usage: TU.RENDER_ATTACHMENT | TU.COPY_SRC, alphaMode: 'opaque' });
-  rebuildTargets();
-}
-
-// ---------------------------------------------------------------- GPU timestamp queries & frustum culling
-const qSet = hasTS ? device.createQuerySet({ type: 'timestamp', count: 2 }) : null;
-const qResolve = hasTS ? device.createBuffer({ size: 16, usage: BU.QUERY_RESOLVE | BU.COPY_SRC }) : null;
-const qRead = hasTS ? device.createBuffer({ size: 16, usage: BU.MAP_READ | BU.COPY_DST }) : null;
-let qPending = false, dynT = 0, dynN = 0, dynG = 0, dynGN = 0;
-
-const planes = new Float32Array(24);
-function extractPlanes(vp) {
-  for (let i = 0; i < 4; i++) {
-    planes[i] = vp[i * 4 + 3] + vp[i * 4];
-    planes[4 + i] = vp[i * 4 + 3] - vp[i * 4];
-    planes[8 + i] = vp[i * 4 + 3] + vp[i * 4 + 1];
-    planes[12 + i] = vp[i * 4 + 3] - vp[i * 4 + 1];
-    planes[16 + i] = vp[i * 4 + 2];
-    planes[20 + i] = vp[i * 4 + 3] - vp[i * 4 + 2];
+  const dpr = min(window.devicePixelRatio || 1, MAX_DPR);
+  const w = max(1, floor(window.innerWidth * dpr));
+  const h = max(1, floor(window.innerHeight * dpr));
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+    viewW = w;
+    viewH = h;
   }
 }
-function cellVisible(cx, cz, loY, hiY, rPad) {
-  const cy = (loY + hiY) * 0.5, ry = (hiY - loY) * 0.5 + 1.0;
-  for (let p = 0; p < 6; p++) {
-    const a = planes[p * 4], b = planes[p * 4 + 1], c = planes[p * 4 + 2], d = planes[p * 4 + 3];
-    if (a * cx + b * cy + c * cz + d < -(abs(a) * rPad + abs(b) * ry + abs(c) * rPad)) return false;
-  }
-  return true;
-}
-
-// ---------------------------------------------------------------- celestial sun & moon arcs over 24 hours
-function updateCelestial(hr) {
-  // Natural solar path: Dawn horizon (05:15) -> high sunlit sky (12:30, ~44 deg) -> Evening sunset ridge (18:30)
-  const su = clamp((hr - 5.2) / 13.6, 0, 1);
-  const sunEl = 0.04 + sin(su * PI) * 0.72;
-  const sunAz = mix(-0.34, 0.22, su);
-  const sdx = sin(sunAz) * cos(sunEl), sdy = sin(sunEl), sdz = -cos(sunAz) * cos(sunEl);
-  const sl = hypot(sdx, sdy, sdz) || 1;
-  UB[32] = sdx / sl; UB[33] = sdy / sl; UB[34] = sdz / sl; UB[35] = SUN_RAD;
-
-  // Natural nocturnal Moon path rising gracefully over the evening/night ridge
-  const mHr = hr < 12 ? hr + 24 : hr;
-  const mu = clamp((mHr - 19.0) / 10.4, 0, 1);
-  const moonEl = 0.14 + sin(mu * PI) * 0.34;
-  const moonAz = mix(0.08, 0.28, mu);
-  const mdx = sin(moonAz) * cos(moonEl), mdy = sin(moonEl), mdz = -cos(moonAz) * cos(moonEl);
-  const ml = hypot(mdx, mdy, mdz) || 1;
-  UB[52] = mdx / ml; UB[53] = mdy / ml; UB[54] = mdz / ml; UB[55] = MOON_RAD;
-
-  const sunVis = sstep(4.9, 5.6, hr) * (1.0 - sstep(18.5, 19.2, hr));
-  const moonVis = sstep(18.8, 19.8, mHr) * (1.0 - sstep(28.5, 29.6, mHr));
-  const dayLight = sunVis * (0.18 + 0.82 * sin(su * PI));
-  return { sunVis, moonVis, dayLight };
-}
-
-// ---------------------------------------------------------------- render frame
-const submitList = [null];
-let frameIdx = 0;
-let shotName = qs.get('shot') || '';
-let shotTaken = false;
-
-function render() {
-  const yaw = F[YAW], pit = F[PIT];
-  const cp = cos(pit), sp = sin(pit), sy = sin(yaw), cy = cos(yaw);
-  const fx = sy * cp, fy = sp, fz = -cy * cp;
-  const rx = cy, ry = 0, rz = sy;
-  const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
-
-  const aspect = W / H;
-  const tanHalf = Math.tan(fovNow * (PI / 360));
-  const f = 1.0 / tanHalf;
-  const near = 0.15;
-
-  const cx = F[CX], cyPos = F[CY], cz = F[CZ];
-  const tx = -(rx * cx + ry * cyPos + rz * cz);
-  const ty = -(ux * cx + uy * cyPos + uz * cz);
-  const tz = (fx * cx + fy * cyPos + fz * cz);
-
-  const sx = f / aspect;
-  UB[0] = rx * sx; UB[4] = ry * sx; UB[8]  = rz * sx; UB[12] = tx * sx;
-  UB[1] = ux * f;  UB[5] = uy * f;  UB[9]  = uz * f;  UB[13] = ty * f;
-  UB[2] = 0;       UB[6] = 0;       UB[10] = 0;       UB[14] = near;
-  UB[3] = fx;      UB[7] = fy;      UB[11] = fz;      UB[15] = -tz;
-
-  const drawDist = 72.0 * det;
-  UB[16] = cx; UB[17] = cyPos; UB[18] = cz; UB[19] = F[TIME];
-  UB[20] = fx; UB[21] = fy;    UB[22] = fz; UB[23] = tanHalf;
-  UB[24] = rx; UB[25] = ry;    UB[26] = rz; UB[27] = aspect;
-  UB[28] = ux; UB[29] = uy;    UB[30] = uz; UB[31] = drawDist;
-
-const climateWind = (hr) => {
-  const h = ((hr % 24) + 24) % 24;
-  // Calm crisp dawn/night (~0.55) -> rising morning breeze (~0.85) -> gusty sunny afternoon/sunset (~1.42)
-  return 0.88 - 0.34 * cos((h - 4.0) * (TAU / 24)) + 0.18 * sin((h - 12.0) * (TAU / 12));
-};
-
-  const cel = updateCelestial(hours);
-  const cw = climateWind(hours);
-  UB[36] = 1.04; UB[37] = mix(0.10, 0.05, cel.dayLight); UB[38] = 1.0; UB[39] = cel.dayLight;
-  UB[40] = R.x; UB[41] = R.y; UB[42] = R.z; UB[43] = R.yaw;
-  UB[44] = hours / 24.0; UB[45] = hours; UB[46] = cel.sunVis; UB[47] = cel.moonVis;
-  const slopeFwd = terrainY(R.x + sin(R.yaw) * 0.6, R.z + cos(R.yaw) * 0.6) - terrainY(R.x, R.z);
-  UB[48] = R.walkPhase; UB[49] = R.walkBlend; UB[50] = sin(F[TIME] * 1.4); UB[51] = clamp(slopeFwd, -0.35, 0.35);
-  UB[56] = round(cx / TERRAIN_STEP) * TERRAIN_STEP;
-  UB[57] = round(cz / TERRAIN_STEP) * TERRAIN_STEP;
-  UB[58] = cw;
-  UB[59] = 0;
-
-  Q.writeBuffer(ubo, 0, UB);
-  extractPlanes(UB);
-
-  const enc = device.createCommandEncoder();
-  const doTS = hasTS && !qPending && (frameIdx & 7) === 0;
-  if (doTS) {
-    passScene.timestampWrites = { querySet: qSet, beginningOfPassWriteIndex: 0 };
-    passPost.timestampWrites = { querySet: qSet, endOfPassWriteIndex: 1 };
-  } else {
-    passScene.timestampWrites = undefined;
-    passPost.timestampWrites = undefined;
-  }
-
-  let rp = enc.beginRenderPass(passScene);
-  rp.setBindGroup(0, bgScene);
-  rp.setPipeline(pSolid);
-  rp.setVertexBuffer(0, vbTerr); rp.setIndexBuffer(ibTerr, 'uint32');
-  rp.drawIndexed(terr.ni);
-  rp.setVertexBuffer(0, vbRonin); rp.setIndexBuffer(ibRonin, 'uint32');
-  rp.drawIndexed(ronin.ni);
-
-  rp.setPipeline(pProps);
-  rp.setVertexBuffer(0, vbProps); rp.setIndexBuffer(ibProps, 'uint32');
-  rp.drawIndexed(props.ni);
-
-  // Infinite toroidal wrapping grass around viewer + static Moyogi bonsai pine needle rosettes
-  rp.setPipeline(pGrassHi);
-  rp.setVertexBuffer(0, ibGrassHi);
-  rp.draw(18, world.nHi);
-
-  rp.setPipeline(pGrassLo);
-  rp.setVertexBuffer(0, ibGrassLo);
-  rp.draw(10, world.nLo);
-  if (world.nNeedles) {
-    rp.setVertexBuffer(0, ibNeedles);
-    rp.draw(10, world.nNeedles);
-  }
-
-  rp.setPipeline(pBird);
-  rp.setVertexBuffer(0, ibBirds);
-  rp.draw(6, world.nBirds);
-
-  rp.setPipeline(pSky);
-  rp.draw(3);
-
-  if (world.nEmbers) {
-    rp.setPipeline(pEmber);
-    rp.setVertexBuffer(0, ibEmbers);
-    rp.draw(4, world.nEmbers);
-  }
-  rp.end();
-
-  for (let i = 0; i < 5; i++) {
-    rp = enc.beginRenderPass(bloomPass[i]);
-    rp.setPipeline(i === 0 ? pDown0 : pDown);
-    rp.setBindGroup(0, bgDown[i]);
-    rp.draw(3);
-    rp.end();
-  }
-  for (let i = 0; i < 4; i++) {
-    rp = enc.beginRenderPass(bloomPass[5 + i]);
-    rp.setPipeline(pUp);
-    rp.setBindGroup(0, bgUp[i]);
-    rp.draw(3);
-    rp.end();
-  }
-
-  const swapTex = ctx.getCurrentTexture();
-  passPost.colorAttachments[0].view = swapTex.createView();
-  rp = enc.beginRenderPass(passPost);
-  rp.setPipeline(pPost);
-  rp.setBindGroup(0, bgPost);
-  rp.draw(3);
-  rp.end();
-
-  if (doTS) {
-    enc.resolveQuerySet(qSet, 0, 2, qResolve, 0);
-    enc.copyBufferToBuffer(qResolve, 0, qRead, 0, 16);
-  }
-
-  let shotBuf = null, shotBpr = 0;
-  if (shotName && !shotTaken && frameIdx >= 8) {
-    shotTaken = true;
-    shotBpr = Math.ceil((W * 4) / 256) * 256;
-    shotBuf = device.createBuffer({ size: shotBpr * H, usage: BU.MAP_READ | BU.COPY_DST });
-    enc.copyTextureToBuffer({ texture: swapTex }, { buffer: shotBuf, bytesPerRow: shotBpr }, [W, H]);
-  }
-
-  submitList[0] = enc.finish();
-  Q.submit(submitList);
-
-  if (doTS) {
-    qPending = true;
-    qRead.mapAsync(GPUMapMode.READ).then(() => {
-      const t = new BigInt64Array(qRead.getMappedRange());
-      const ms = Number(t[1] - t[0]) * 1e-6;
-      qRead.unmap();
-      qPending = false;
-      if (ms > 0 && ms < 200) { F[GPU] = ms; dynG += ms; dynGN++; }
-    }, () => { qPending = false; });
-  }
-  if (shotBuf) saveShot(shotBuf, shotBpr);
-  frameIdx++;
-}
-
-async function saveShot(buf, bpr) {
-  await buf.mapAsync(GPUMapMode.READ);
-  const src = new Uint8Array(buf.getMappedRange());
-  const img = new ImageData(W, H);
-  const bgra = FMT === 'bgra8unorm';
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const s = y * bpr + x * 4, d = (y * W + x) * 4;
-      img.data[d] = src[s + (bgra ? 2 : 0)];
-      img.data[d + 1] = src[s + 1];
-      img.data[d + 2] = src[s + (bgra ? 0 : 2)];
-      img.data[d + 3] = 255;
-    }
-  }
-  buf.unmap();
-  buf.destroy();
-  const oc = new OffscreenCanvas(W, H);
-  oc.getContext('2d').putImageData(img, 0, 0);
-  const blob = await oc.convertToBlob({ type: 'image/png' });
-  await fetch('/__shot?name=' + encodeURIComponent(shotName), { method: 'POST', body: blob });
-  document.title = 'SHOT DONE';
-}
-
-// ---------------------------------------------------------------- controls & frame loop (zero UI buttons!)
-let kf = 0, kb = 0, kl = 0, kr = 0, ku = 0, kd = 0, ks = 0, tBack = 0, tFwd = 0;
-let mdx = 0, mdy = 0, lkx = 0, lky = 0, l2x = 0, l2y = 0;
-let hud = qs.get('hud') === '1', hN = 0, hT = 0;
-if (hud) info.className = 'on';
-
-const wrapAngle = (a) => ((a + PI) % TAU + TAU) % TAU - PI;
-const fmtClock = (hr) => {
-  const mTotal = Math.floor(((hr % 24 + 24) % 24) * 60);
-  const hh = String(Math.floor(mTotal / 60)).padStart(2, '0');
-  const mm = String(mTotal % 60).padStart(2, '0');
-  return `${hh}:${mm}`;
-};
-
-function frame(now) {
-  requestAnimationFrame(frame);
-  const dtr = now - F[LAST];
-  F[LAST] = now;
-  const dt = min(dtr / 1000, 0.1);
-  F[TIME] += dt;
-
-  // Sync live with local real-world clock OR run 24h timelapse + manual [ / ] time scrub
-  if (tFwd - tBack !== 0) {
-    realTimeClock = false;
-    hours = ((hours + (tFwd - tBack) * 2.4 * dt) % 24 + 24) % 24;
-  } else if (realTimeClock) {
-    hours = nowRealHours();
-  } else if (!timePaused) {
-    hours = (hours + DAY_SPEED * dt) % 24;
-  }
-
-  // Native HiDPI kept crisp cleanly; only GPU timestamps sampled when available
-  if (0) {
-    dynT += dtr;
-  }
-
-  // Mouse look smoothing
-  const kq = 1 - exp(-dt * 28);
-  lkx += mdx * 0.0022; lky += mdy * 0.0022; mdx = 0; mdy = 0;
-  const ax = lkx * kq, ay = lky * kq; lkx -= ax; lky -= ay; l2x += ax; l2y += ay;
-  const dyw = l2x * kq, dpt = l2y * kq; l2x -= dyw; l2y -= dpt;
-
-  const mf = kf - kb, mr = kr - kl, mu = ku - kd;
-
-  if (freeFly) {
-    // Free-Fly exploration camera
-    F[YAW] += dyw;
-    F[PIT] = clamp(F[PIT] - dpt, -1.52, 1.52);
-    const sp = ks ? 16 : 6.0;
-    const k = 1 - exp(-dt * 6.0);
-    const sy = sin(F[YAW]), cy = cos(F[YAW]), cp = cos(F[PIT]), spt = sin(F[PIT]);
-    const dirX = sy * cp * mf + cy * mr;
-    const dirY = spt * mf + mu;
-    const dirZ = -cy * cp * mf + sy * mr;
-    F[VX] += (dirX * sp - F[VX]) * k;
-    F[VY] += (dirY * sp - F[VY]) * k;
-    F[VZ] += (dirZ * sp - F[VZ]) * k;
-    // Infinite Free-Fly exploration camera anywhere across the world
-    F[CX] += F[VX] * dt;
-    F[CZ] += F[VZ] * dt;
-    const floorY = terrainY(F[CX], F[CZ]) + 0.9;
-    F[CY] = clamp(F[CY] + F[VY] * dt, floorY, 180);
-    R.walkBlend *= exp(-dt * 8.0);
-    R.vx *= exp(-dt * 8.0);
-    R.vz *= exp(-dt * 8.0);
-  } else {
-    // Manual Ronin control ONLY (camera orbits smoothly, WASD/Arrows move the Ronin infinitely!)
-    orbitYaw += dyw;
-    orbitPit = clamp(orbitPit - dpt, -0.75, 0.75);
-
-    const kR = 1 - exp(-dt * 9.0);
-    let moveX = sin(F[YAW]) * mf + cos(F[YAW]) * mr;
-    let moveZ = -cos(F[YAW]) * mf + sin(F[YAW]) * mr;
-    const mag = hypot(moveX, moveZ);
-    const targetSp = ks ? 8.8 : 3.8;
-    if (mag > 0.01) {
-      moveX /= mag; moveZ /= mag;
-      R.vx += (moveX * targetSp - R.vx) * kR;
-      R.vz += (moveZ * targetSp - R.vz) * kR;
-    } else {
-      R.vx += -R.vx * kR;
-      R.vz += -R.vz * kR;
-    }
-    const rSpeed = hypot(R.vx, R.vz);
-    if (rSpeed > 0.06) {
-      const targetYaw = atan2(R.vx, R.vz);
-      R.yaw += wrapAngle(targetYaw - R.yaw) * (1 - exp(-dt * 9.5));
-      R.walkPhase += rSpeed * dt * 1.45;
-    }
-    const targetBlend = qs.has('walk') ? 1 : clamp(rSpeed / 3.0, 0, 1);
-    R.walkBlend += (targetBlend - R.walkBlend) * (1 - exp(-dt * 12.0));
-    R.x += R.vx * dt;
-    R.z += R.vz * dt;
-    R.y = terrainY(R.x, R.z) - 0.03;
-
-    // Smooth camera glide to selected C angle framing the Ronin
-    const g = angleCamGoal(camIdx);
-    const kc = 1 - exp(-dt * 7.5);
-    F[CX] = mix(F[CX], g.cx, kc);
-    F[CY] = mix(F[CY], g.cy, kc);
-    F[CZ] = mix(F[CZ], g.cz, kc);
-    F[YAW] += wrapAngle(g.yaw - F[YAW]) * kc;
-    F[PIT] = mix(F[PIT], g.pit, kc);
-    fovNow = mix(fovNow, g.fov, kc);
-  }
-
-  if (tickAudio) tickAudio(clamp(hypot(R.vx, R.vz) / 8 + (freeFly ? hypot(F[VX], F[VZ]) / 12 : 0), 0, 1));
-  render();
-
-  if (hud) {
-    hN++; hT += dtr / 1000;
-    if (hT > 0.25) {
-      const qName = ['Low', 'Med', 'High'][LV];
-      const timeLabel = realTimeClock ? 'Real-Time Clock [T]' : timePaused ? 'Paused [Space]' : '24h Timelapse [T]';
-      info.textContent =
-        `${fmtClock(hours)} · ${phaseName(hours)} (${timeLabel})\n` +
-        `Camera [C]: ${camIdx + 1}/${ANGLES.length} ${ANGLES[camIdx].name}${freeFly ? ' · Free-Fly [F]' : ''}\n` +
-        `${(hN / hT).toFixed(0)} fps · GPU ${F[GPU].toFixed(2)} ms · ${W}x${H} · ${AA}x MSAA · ${qName} [P]\n` +
-        `WASD/Arrows Move Ronin · Shift Sprint · Mouse Look · Scroll Zoom\n` +
-        `C Angle (1-6) · T Real-Time / 24h · Space Pause · [ ] Scrub · 7-0 Presets · F Fly · M Audio · H HUD`;
-      hN = 0; hT = 0;
-    }
-  }
-}
-
-// ---------------------------------------------------------------- input shortcuts (zero buttons)
-const release = () => { kf = kb = kl = kr = ku = kd = ks = tBack = tFwd = 0; };
-const capture = () => {
-  sound();
-  const p = canvas.requestPointerLock?.({ unadjustedMovement: true });
-  if (p && p.catch) p.catch(() => canvas.requestPointerLock?.()).catch(() => {});
-};
-
-addEventListener('keydown', (e) => {
-  sound();
-  switch (e.code) {
-    case 'KeyW': case 'ArrowUp': kf = 1; break;
-    case 'KeyS': case 'ArrowDown': kb = 1; break;
-    case 'KeyA': case 'ArrowLeft': kl = 1; break;
-    case 'KeyD': case 'ArrowRight': kr = 1; break;
-    case 'KeyE': ku = 1; break;
-    case 'KeyQ': kd = 1; break;
-    case 'ShiftLeft': case 'ShiftRight': ks = 1; break;
-    case 'BracketLeft': tBack = 1; break;
-    case 'BracketRight': tFwd = 1; break;
-    default:
-      if (!e.repeat) {
-        if (e.code === 'KeyC') selectAngle(camIdx + 1, false);
-        else if (e.code >= 'Digit1' && e.code <= 'Digit6') selectAngle(e.code.charCodeAt(5) - 49, false);
-        else if (e.code === 'Digit7') { realTimeClock = false; hours = 5.75; }  // Dawn
-        else if (e.code === 'Digit8') { realTimeClock = false; hours = 12.5; }  // Midday
-        else if (e.code === 'Digit9') { realTimeClock = false; hours = 18.15; } // Evening Sunset
-        else if (e.code === 'Digit0') { realTimeClock = false; hours = 23.0; }  // Starry Night
-        else if (e.code === 'KeyT') {
-          realTimeClock = !realTimeClock;
-          if (realTimeClock) { hours = nowRealHours(); timePaused = false; }
-        }
-        else if (e.code === 'Space') { realTimeClock = false; timePaused = !timePaused; e.preventDefault(); }
-        else if (e.code === 'KeyF') freeFly = !freeFly;
-        else if (e.code === 'KeyM') mute();
-        else if (e.code === 'KeyH') {
-          hud = !hud;
-          info.className = hud ? 'on' : '';
-          if (hud) { hT = 1; hN = 0; }
-        }
-        else if (e.code === 'KeyP') { keep('earthly_lv', (LV + 2) % 3); location.reload(); }
-        else if (e.code === 'KeyR') {
-          R.x = -1.4; R.z = -11.5; R.y = terrainY(R.x, R.z) - 0.05; R.yaw = 1.15; R.vx = R.vz = 0;
-          selectAngle(0, false);
-        }
-      }
-  }
-});
-addEventListener('keyup', (e) => {
-  switch (e.code) {
-    case 'KeyW': case 'ArrowUp': kf = 0; break;
-    case 'KeyS': case 'ArrowDown': kb = 0; break;
-    case 'KeyA': case 'ArrowLeft': kl = 0; break;
-    case 'KeyD': case 'ArrowRight': kr = 0; break;
-    case 'KeyE': ku = 0; break;
-    case 'KeyQ': kd = 0; break;
-    case 'ShiftLeft': case 'ShiftRight': ks = 0; break;
-    case 'BracketLeft': tBack = 0; break;
-    case 'BracketRight': tFwd = 0; break;
-  }
-});
-
-canvas.addEventListener('click', capture);
-canvas.addEventListener('wheel', (e) => {
-  zoomMul = clamp(zoomMul * exp(e.deltaY * 0.001), 0.45, 2.2);
-}, { passive: true });
-addEventListener('mousemove', (e) => {
-  if (document.pointerLockElement === canvas || (e.buttons & 1)) {
-    mdx += e.movementX; mdy += e.movementY;
-  }
-});
-addEventListener('blur', release);
-addEventListener('resize', resize);
-document.addEventListener('pointerlockchange', () => {
-  if (!dead) body.className = document.pointerLockElement === canvas ? 'g p' : 'g';
-});
-
-// ---------------------------------------------------------------- boot directly into scene
-selectAngle(camIdx, true);
+window.addEventListener('resize', resize);
 resize();
 
-await say('Lighting the 24-hour horizon…', 0.96, 260);
-keep('earthlyRoninLoad', 1);
-addEventListener('pagehide', () => keep('earthlyRoninLoad', ''));
+// ---- Main Loop -------------------------------------------------------------
+let prevTime = performance.now();
+function frame(now) {
+  const dt = min(0.05, (now - prevTime) * 0.001);
+  prevTime = now;
+  const time = now * 0.001;
 
-render();
-await Q.onSubmittedWorkDone();
-setTimeout(keep, 10000, 'earthlyRoninLoad', '');
+  resize();
+  pokeStrength = max(0, pokeStrength - dt * 2.2);
 
-body.className = 'g';
-requestAnimationFrame((t) => { F[LAST] = t; requestAnimationFrame(frame); });
+  // Smooth pointer + gyro camera parallax
+  const targetParX = clamp(ndcX * 0.55 + gyroX * 0.85, -1, 1);
+  const targetParY = clamp(ndcY * 0.28 + gyroY * 0.55, -1, 1);
+  parX = lerp(parX, targetParX, clamp(dt * 4.5, 0, 1));
+  parY = lerp(parY, targetParY, clamp(dt * 4.5, 0, 1));
+
+  camPos[0] = camBasePos[0] + parX * 0.32;
+  camPos[1] = camBasePos[1] + parY * 0.14;
+  camTarget[0] = camBaseTarget[0] + parX * 1.45;
+  camTarget[1] = camBaseTarget[1] + parY * 0.72;
+
+  mat4Perspective((34 * PI) / 180, viewW / viewH, 0.1, 450, P);
+  mat4LookAt(camPos, camTarget, [0, 1, 0], V);
+  mat4Mul(P, V, VP);
+  mat4Invert(VP, INV_VP);
+
+  world.update(dt, time);
+  const gust = 0.5 + 0.5 * sin(time * 0.7);
+  AudioEngine.update(dt, gust);
+
+  // 1. Render dynamic ground shadow + grass-push field
+  let splatCount = 0;
+  const pushSplat = (x, z, r, str, px = 0, pz = 0) => {
+    if (splatCount >= MAX_SPLATS) return;
+    splatData[splatCount * 4] = x;
+    splatData[splatCount * 4 + 1] = z;
+    splatData[splatCount * 4 + 2] = r;
+    splatData[splatCount * 4 + 3] = str;
+    pushData[splatCount * 2] = px;
+    pushData[splatCount * 2 + 1] = pz;
+    splatCount++;
+  };
+  for (const s of world.sheep) {
+    const str = clamp(0.75 - s.inflate * 0.35, 0.25, 0.85);
+    pushSplat(s.x, s.z, (0.72 + s.inflate * 0.35) * s.scale, str, sin(s.yaw) * s.speed, cos(s.yaw) * s.speed);
+  }
+  for (const p of world.pieces) {
+    if (!p.snapBack) {
+      const u = clamp(p.t / p.dur, 0, 1);
+      pushSplat(p.x, p.z, 0.85 * p.scale, u * 0.55);
+    }
+  }
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fieldFbo);
+  gl.viewport(0, 0, FIELD_RES, FIELD_RES);
+  gl.clearColor(0, 0.5, 0.5, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  if (splatCount > 0) {
+    gl.disable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(progField.p);
+    gl.uniform4fv(progField.u.uFieldBounds, FIELD_BOUNDS);
+    gl.bindVertexArray(vaoField);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbSplat);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, splatData.subarray(0, splatCount * 4));
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbPush);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, pushData.subarray(0, splatCount * 2));
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, splatCount);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+  // 2. Pack opaque puffs (tree canopies + landed sheep wool) & bodies
+  puffCount = 0;
+  bodyCount = 0;
+
+  // Distant tree trunks & canopies
+  for (const tr of trees.trunks) {
+    pushBody(tr.x, tr.y, tr.z, tr.yaw, 0, 0, tr.sx, tr.sy, tr.sz, 0.14, 0.10, 0.07, 1.0);
+  }
+  for (const tp of trees.puffs) {
+    pushPuff(tp.x, tp.y, tp.z, tp.r, tp.seed, 2.0, 1.0, 0.0);
+  }
+
+  // Landed Sheep
+  for (const s of world.sheep) {
+    const sc = s.scale;
+    const swell = 1.0 + s.inflate * 0.85;
+    const syB = s.squashY * swell;
+    const sxzB = (1.0 / sqrt(s.squashY)) * swell;
+    const lift = s.inflate * 1.15 * sc;
+    const cy = cos(s.yaw), sy = sin(s.yaw);
+    const hl = max(s.petGlow * 0.6, world.hoverSheep === s ? 0.35 : 0);
+
+    for (let i = 0; i < WOOL_TEMPLATE.length; i++) {
+      const [ox, oy, oz, r] = WOOL_TEMPLATE[i];
+      const wx = s.x + (cy * ox + sy * oz) * sxzB * sc;
+      const wy = s.y + lift + oy * syB * sc;
+      const wz = s.z + (-sy * ox + cy * oz) * sxzB * sc;
+      pushPuff(wx, wy, wz, r * swell * sc, s.seed + i * 1.7, 1.0, 1.0, hl);
+    }
+    appendSheepAnatomy(s.x, s.y, s.z, s.yaw, sc, s.walkPhase, s.grazeDip, s.lookYaw, 1.0, s.inflate, s.squashY);
+  }
+
+  // Condensing falling pieces (appear progressively as wool/legs emerge)
+  for (const p of world.pieces) {
+    if (p.snapBack) continue;
+    const u = clamp(p.t / p.dur, 0, 1);
+    const cond = smoothstep(0.18, 0.92, u);
+    const appear = smoothstep(0.38, 0.92, u);
+    if (cond > 0.45) {
+      const cy = cos(p.yaw), sy = sin(p.yaw);
+      for (let i = 0; i < p.blobs.length; i++) {
+        const b = p.blobs[i];
+        const wx = p.x + lerp(b.cloudOx, cy * b.woolOx + sy * b.woolOz, cond);
+        const wy = p.y + lerp(b.cloudOy, b.woolOy, cond);
+        const wz = p.z + lerp(b.cloudOz, -sy * b.woolOx + cy * b.woolOz, cond);
+        const wr = lerp(b.cloudR, b.woolR, cond);
+        pushPuff(wx, wy, wz, wr, b.seed, 1.0, cond, 0.0);
+      }
+      appendSheepAnatomy(p.x, p.y, p.z, p.yaw, p.scale, u * 16, 0, 0, appear, 0, 1.0);
+    }
+  }
+  const opaquePuffCount = puffCount;
+
+  // Translucent puffs: sky clouds + active drag + early falling cloud pieces + pop puffs
+  const softPuffs = [];
+  const pushSoft = (x, y, z, r, seed, type, cond, hl) => {
+    const dx = x - camPos[0], dy = y - camPos[1], dz = z - camPos[2];
+    softPuffs.push({ x, y, z, r, seed, type, cond, hl, d2: dx * dx + dy * dy + dz * dz });
+  };
+
+  for (const cl of world.clouds) {
+    for (const pf of cl.puffs) {
+      pushSoft(cl.x + pf.ox + pf.pullX, cl.y + pf.oy + pf.pullY, cl.z + pf.oz + pf.pullZ, pf.r, pf.seed, 0.0, 0.0, cl.highlight);
+    }
+  }
+  if (world.drag) {
+    const d = world.drag;
+    const ax = d.cloud.x + d.anchorOffX, ay = d.cloud.y + d.anchorOffY, az = d.cloud.z + d.anchorOffZ;
+    // Elastic cloud tether stubs connecting cloud to pulled wool
+    for (let s = 1; s <= 4; s++) {
+      const f = s / 5;
+      pushSoft(lerp(ax, d.x, f), lerp(ay, d.y, f), lerp(az, d.z, f), lerp(0.82, 0.42, f) * (1 - d.pullNorm * 0.25), s * 3.1, 0.0, 0.0, 0.65);
+    }
+    for (const b of d.blobs) {
+      pushSoft(d.x + b.ox, d.y + b.oy, d.z + b.oz, b.r, b.seed, 1.0, 0.22, 0.6);
+    }
+  }
+  for (const p of world.pieces) {
+    const u = clamp(p.t / p.dur, 0, 1);
+    if (p.snapBack) {
+      for (const b of p.blobs) {
+        pushSoft(p.x + b.cloudOx * (1 - u), p.y + b.cloudOy * (1 - u), p.z + b.cloudOz * (1 - u), b.cloudR * (1 - u * 0.5), b.seed, 0.0, 0.0, 0.4);
+      }
+    } else {
+      const cond = smoothstep(0.18, 0.92, u);
+      if (cond <= 0.45) {
+        const cy = cos(p.yaw), sy = sin(p.yaw);
+        for (const b of p.blobs) {
+          const wx = p.x + lerp(b.cloudOx, cy * b.woolOx + sy * b.woolOz, cond);
+          const wy = p.y + lerp(b.cloudOy, b.woolOy, cond);
+          const wz = p.z + lerp(b.cloudOz, -sy * b.woolOx + cy * b.woolOz, cond);
+          const wr = lerp(b.cloudR, b.woolR, cond);
+          pushSoft(wx, wy, wz, wr, b.seed, 1.0, cond, 0.3);
+        }
+      }
+    }
+  }
+  for (const pt of world.particles) {
+    if (pt.kind === 'puff') {
+      const u = pt.age / pt.life;
+      pushSoft(pt.x, pt.y, pt.z, pt.scale * (1 + u * 0.7), pt.age * 5, 0.0, 0.0, (1 - u) * 0.35);
+    }
+  }
+
+  softPuffs.sort((a, b) => b.d2 - a.d2);
+  for (const sp of softPuffs) {
+    pushPuff(sp.x, sp.y, sp.z, sp.r, sp.seed, sp.type, sp.cond, sp.hl);
+  }
+
+  // Hearts packed at the end of bodyMatData
+  const opaqueBodyCount = bodyCount;
+  for (const pt of world.particles) {
+    if (pt.kind === 'heart') {
+      const u = pt.age / pt.life;
+      const sc = pt.scale * sin(min(1, u * 4) * PI * 0.5) * (1 - pow(u, 2.5) * 0.4);
+      const alpha = 1 - smoothstep(0.55, 1.0, u);
+      pushBody(pt.x, pt.y, pt.z, sin(pt.age * 3) * 0.25, 0, 0, sc, sc, sc, 0.98, 0.52, 0.48, alpha);
+    }
+  }
+  const heartCount = bodyCount - opaqueBodyCount;
+
+  // 3. Main Scene Pass
+  gl.viewport(0, 0, viewW, viewH);
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthFunc(gl.LESS);
+  gl.depthMask(true);
+  gl.disable(gl.BLEND);
+  gl.clearColor(0.72, 0.78, 0.91, 1.0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+  // 3a. Sky dome
+  gl.depthFunc(gl.LEQUAL);
+  gl.depthMask(false);
+  gl.useProgram(progSky.p);
+  gl.uniformMatrix4fv(progSky.u.uInvVP, false, INV_VP);
+  gl.uniform3fv(progSky.u.uCamPos, camPos);
+  gl.uniform3fv(progSky.u.uSunDir, SUN_DIR);
+  gl.uniform1f(progSky.u.uTime, time);
+  gl.bindVertexArray(vaoSky);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.depthMask(true);
+  gl.depthFunc(gl.LESS);
+
+  // 3b. Rolling Meadow Terrain
+  gl.enable(gl.CULL_FACE);
+  gl.useProgram(progTerrain.p);
+  gl.uniformMatrix4fv(progTerrain.u.uVP, false, VP);
+  gl.uniform3fv(progTerrain.u.uCamPos, camPos);
+  gl.uniform3fv(progTerrain.u.uSunDir, SUN_DIR);
+  gl.uniform3fv(progTerrain.u.uSunColor, SUN_COLOR);
+  gl.uniform3fv(progTerrain.u.uSkyAmbient, SKY_AMBIENT);
+  gl.uniform3fv(progTerrain.u.uGroundBounce, GROUND_BOUNCE);
+  gl.uniform4fv(progTerrain.u.uFieldBounds, FIELD_BOUNDS);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, fieldTex);
+  gl.uniform1i(progTerrain.u.uFieldTex, 0);
+  gl.bindVertexArray(vaoTerrain);
+  gl.drawElements(gl.TRIANGLES, terrainGeo.indices.length, gl.UNSIGNED_INT, 0);
+
+  // 3c. Wind-Rippled Instanced Grass & Wildflowers
+  gl.disable(gl.CULL_FACE);
+  gl.useProgram(progGrass.p);
+  gl.uniformMatrix4fv(progGrass.u.uVP, false, VP);
+  gl.uniform3fv(progGrass.u.uCamPos, camPos);
+  gl.uniform2fv(progGrass.u.uWindDir, WIND_DIR);
+  gl.uniform1f(progGrass.u.uTime, time);
+  gl.uniform3f(progGrass.u.uPoke, pokeX, pokeZ, pokeStrength);
+  gl.uniform3fv(progGrass.u.uSunDir, SUN_DIR);
+  gl.uniform3fv(progGrass.u.uSunColor, SUN_COLOR);
+  gl.uniform3fv(progGrass.u.uSkyAmbient, SKY_AMBIENT);
+  gl.uniform3fv(progGrass.u.uGroundBounce, GROUND_BOUNCE);
+  gl.uniform4fv(progGrass.u.uFieldBounds, FIELD_BOUNDS);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, fieldTex);
+  gl.uniform1i(progGrass.u.uFieldTex, 0);
+  gl.bindVertexArray(vaoGrass);
+  gl.drawElementsInstanced(gl.TRIANGLES, bladeGeo.indices.length, gl.UNSIGNED_SHORT, 0, grassInst.count);
+
+  // 3d. Opaque Bodies (tree trunks, sheep heads/ears/legs/eyes)
+  gl.enable(gl.CULL_FACE);
+  if (bodyCount > 0) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbBodyInst);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, bodyMatData.subarray(0, bodyCount * 16));
+  }
+  if (opaqueBodyCount > 0) {
+    gl.useProgram(progBody.p);
+    gl.uniformMatrix4fv(progBody.u.uVP, false, VP);
+    gl.uniform3fv(progBody.u.uCamPos, camPos);
+    gl.uniform3fv(progBody.u.uSunDir, SUN_DIR);
+    gl.uniform3fv(progBody.u.uSunColor, SUN_COLOR);
+    gl.uniform3fv(progBody.u.uSkyAmbient, SKY_AMBIENT);
+    gl.bindVertexArray(vaoBodySphere);
+    gl.drawElementsInstanced(gl.TRIANGLES, sphereGeo.indices.length, gl.UNSIGNED_SHORT, 0, opaqueBodyCount);
+  }
+
+  // 3e. Opaque Wool & Distant Tree Canopies
+  if (puffCount > 0) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbPuffCenter);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, puffCenterData.subarray(0, puffCount * 4));
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbPuffParam);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, puffParamData.subarray(0, puffCount * 4));
+  }
+  gl.useProgram(progPuff.p);
+  gl.uniformMatrix4fv(progPuff.u.uVP, false, VP);
+  gl.uniform3fv(progPuff.u.uCamPos, camPos);
+  gl.uniform3fv(progPuff.u.uSunDir, SUN_DIR);
+  gl.uniform3fv(progPuff.u.uSunColor, SUN_COLOR);
+  gl.uniform3fv(progPuff.u.uSkyAmbient, SKY_AMBIENT);
+  gl.uniform1f(progPuff.u.uTime, time);
+  gl.bindVertexArray(vaoPuff);
+  if (opaquePuffCount > 0) {
+    gl.drawElementsInstanced(gl.TRIANGLES, sphereGeo.indices.length, gl.UNSIGNED_SHORT, 0, opaquePuffCount);
+  }
+
+  // 3f. Soft Translucent Clouds & Condensing Wool
+  const softCount = puffCount - opaquePuffCount;
+  if (softCount > 0) {
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    // Offset instance attributes cleanly via base-instance rebind
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbPuffCenter);
+    gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, opaquePuffCount * 16);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbPuffParam);
+    gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, opaquePuffCount * 16);
+    gl.drawElementsInstanced(gl.TRIANGLES, sphereGeo.indices.length, gl.UNSIGNED_SHORT, 0, softCount);
+    // Restore attribute pointers to 0 for next frame
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbPuffCenter);
+    gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbPuffParam);
+    gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+  }
+
+  // 3g. Floating Petting Hearts
+  if (heartCount > 0) {
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    gl.useProgram(progBody.p);
+    gl.bindVertexArray(vaoHeart);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbBodyInst);
+    for (let i = 0; i < 4; i++) {
+      gl.vertexAttribPointer(2 + i, 4, gl.FLOAT, false, 64, opaqueBodyCount * 64 + i * 16);
+    }
+    gl.drawElementsInstanced(gl.TRIANGLES, heartGeo.indices.length, gl.UNSIGNED_SHORT, 0, heartCount);
+    for (let i = 0; i < 4; i++) {
+      gl.vertexAttribPointer(2 + i, 4, gl.FLOAT, false, 64, i * 16);
+    }
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+  }
+
+  requestAnimationFrame(frame);
+}
+
+requestAnimationFrame(frame);

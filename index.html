@@ -1,1487 +1,2698 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Earthly</title><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%231b3554'/%3E%3Cstop offset='1' stop-color='%23d95a2b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Ccircle cx='39' cy='25' r='13' fill='%23ff9d5c'/%3E%3Cpath d='M0 44 L18 33 L38 40 L64 31 L64 64 L0 64 Z' fill='%2310151c'/%3E%3Cpath d='M16 40 L26 32 L36 40 Z' fill='%23090c10'/%3E%3Crect x='23' y='40' width='6' height='12' rx='2' fill='%23090c10'/%3E%3Cpath d='M16 45 L37 33' stroke='%23090c10' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E"><style>
-*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html,body{width:100%;height:100%;overflow:hidden;background:#080b10;color:#f5ede8;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;user-select:none}
-#c{position:fixed;inset:0;width:100%;height:100%;display:block;transition:filter .45s ease}
-body.l #c{filter:blur(10px) brightness(.65)}
-body.g.p #c{cursor:none}
-#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:20;pointer-events:none;opacity:0;transition:opacity .45s}
-body.l #load{opacity:1;pointer-events:auto}
-#load h1{font-size:22px;letter-spacing:.42em;font-weight:300;text-transform:uppercase;color:#ffb498}
-#bar{width:260px;height:2px;background:rgba(255,150,115,.22);overflow:hidden;border-radius:2px}
-#b{width:100%;height:100%;background:linear-gradient(90deg,#cc381c,#ff9b6a);transform-origin:left;transform:scaleX(0)}
-#s{font-size:12px;letter-spacing:.08em;color:#e6c4b8;text-align:center;max-width:440px;line-height:1.5}
-body.e #bar{display:none}
-body.e #s{color:#ff9e9e;font-size:14px}
-#i{position:fixed;top:14px;left:16px;z-index:10;font:11.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:rgba(255,248,242,.92);text-shadow:0 1px 6px rgba(0,0,0,.95);pointer-events:none;white-space:pre;opacity:0;transition:opacity .25s}
-#i.on{opacity:1}
-</style></style></head><body class="l"><canvas id="c"></canvas><div id="load"><h1>Earthly</h1><div id="bar"><div id="b"></div></div><div id="s">Waking WebGPU…</div></div><div id="i"></div><script>(async()=>{// ============================================================================
-// quality presets and persistence (always crisp native DPR, zero blurry scaling)
+<!doctype html><html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" /><title>Woolgathering</title><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='sky' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%236c88cb'/%3E%3Cstop offset='0.58' stop-color='%23d7b3a9'/%3E%3Cstop offset='1' stop-color='%23f5c89e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23sky)'/%3E%3Cpath d='M0 46 Q20 39 40 44 T64 41 L64 64 L0 64 Z' fill='%23567827'/%3E%3Cg fill='%23fff8ee'%3E%3Ccircle cx='25' cy='31' r='8.5'/%3E%3Ccircle cx='34' cy='28' r='9.5'/%3E%3Ccircle cx='42' cy='32' r='7.5'/%3E%3Ccircle cx='32' cy='35' r='8'/%3E%3C/g%3E%3Ccircle cx='20' cy='33' r='4.3' fill='%232e2420'/%3E%3Cellipse cx='22.5' cy='30' rx='2.5' ry='1.3' transform='rotate(-22 22.5 30)' fill='%232e2420'/%3E%3C/svg%3E" /><meta name="description" content="A golden-hour meadow. Pull a piece off a cloud and it condenses into a sheep." /><style>
+:root{--ink:#fffaf0;--display:"Iowan Old Style","Palatino Linotype",Georgia,serif;color-scheme:light}
+html,body{height:100%;margin:0;background:#b9c6e8;color:var(--ink);overflow:hidden;font-family:var(--display);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:default}
+#scene.can-grab{cursor:grab}
+#scene.grabbing{cursor:grabbing}
+#scene.can-pet{cursor:pointer}
+.fallback{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-size:22px;line-height:1.3;background:linear-gradient(#6f8fd8,#f4cdb8)}
+.fallback[hidden]{display:none}
+.hint{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:12;pointer-events:none;font-size:15px;letter-spacing:.03em;color:rgba(255,250,240,.88);text-shadow:0 1px 10px rgba(20,14,10,.45);opacity:0;transition:opacity .9s ease}
+.hint.show{opacity:1}
+.floating-controls{position:fixed;right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;gap:10px;z-index:15;pointer-events:none}
+.floating-icon-btn{pointer-events:auto;width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;padding:0;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(20,22,26,.34);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:rgba(255,250,240,.9);opacity:.82;cursor:pointer;touch-action:manipulation;box-shadow:0 6px 20px rgba(0,0,0,.16);transition:background .18s ease,border-color .18s ease,transform .14s ease,opacity .18s ease}
+.floating-icon-btn:hover{background:rgba(20,22,26,.52);border-color:rgba(255,255,255,.34);opacity:1}
+.floating-icon-btn:active{transform:scale(.96)}
+.floating-icon-btn svg{display:block;flex-shrink:0}
+.sound-toggle-icon{display:inline-flex;align-items:center}
+.gyro-toggle.is-hidden{opacity:0;transform:scale(.9);pointer-events:none}
+.gyro-toggle.is-on{background:rgba(255,244,224,.28);border-color:rgba(255,250,240,.55);opacity:1}
+</style></style></head><body><canvas id="scene" aria-label="A meadow at golden hour with sheep, wind in the grass and clouds you can pull apart"></canvas><p class="fallback" id="fallback" hidden>This scene needs WebGL2. Open it in a current browser with hardware acceleration turned on.</p><p class="hint" id="hint">Pull a piece off a cloud</p><div class="floating-controls" id="controls"></div><script>(() => {
 // ============================================================================
-const mob = matchMedia('(pointer:coarse)').matches;
-const mem = navigator.deviceMemory || 8;
-const keep = (k, v) => { try { v === '' ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
-
-try { localStorage.removeItem('earthly_ronin'); } catch {}
-let LV = load('earthly_lv');
-if (LV !== 0 && LV !== 1 && LV !== 2) LV = mob ? (mem >= 8 ? 1 : 2) : (mem <= 4 ? 2 : 0);
-
-// LV 0 = High, 1 = Medium, 2 = Low
-const AA = LV > 1 ? 1 : 4; // 4x MSAA for razor-sharp grass blades, twigs, and hat edges
-const GRASS_MUL = [1.0, 0.55, 0.28][LV];
-
+// Math, procedural noise, rolling meadow topography, and 3D matrix helpers
 // ============================================================================
-// math, noise, terrain heightfield, and procedural mesh builders
-// ============================================================================
-const { sin, cos, sqrt, min, max, abs, floor, ceil, PI, pow, atan2, hypot, exp, round } = Math;
+const { sin, cos, sqrt, abs, min, max, pow, exp, floor, ceil, PI, atan2, tan, hypot } = Math;
 const TAU = PI * 2;
-
-let _seed = 20261204;
-const rseed = (s) => { _seed = (20261204 + Math.imul(s, 7919)) | 0; };
-const rnd = () => {
-  _seed = (_seed + 0x6D2B79F5) | 0;
-  let t = Math.imul(_seed ^ (_seed >>> 15), 1 | _seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const smoothstep = (e0, e1, x) => {
+  const t = clamp((x - e0) / (e1 - e0), 0, 1);
+  return t * t * (3 - 2 * t);
 };
-const rr = (a, b) => a + (b - a) * rnd();
-const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
-const mix = (a, b, t) => a + (b - a) * t;
-const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
-const fract = (v) => v - floor(v);
-const h12 = (x, z) => {
-  let qx = fract(x * 123.34), qy = fract(z * 456.21);
-  const d = qx * (qx + 45.32) + qy * (qy + 45.32);
-  qx += d; qy += d;
-  return fract(qx * qy);
-};
-const vnoise2 = (x, z) => {
+// Seeded PRNG (mulberry32)
+function mkRng(seed = 1337) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rr = (rng, lo, hi) => lo + rng() * (hi - lo);
+
+// Smooth value noise + FBM
+function hash2(ix, iz) {
+  const h = sin(ix * 127.1 + iz * 311.7) * 43758.5453123;
+  return h - floor(h);
+}
+function noise2(x, z) {
   const ix = floor(x), iz = floor(z);
-  let fx = x - ix, fz = z - iz;
-  fx = fx * fx * (3 - 2 * fx); fz = fz * fz * (3 - 2 * fz);
-  return mix(
-    mix(h12(ix, iz), h12(ix + 1, iz), fx),
-    mix(h12(ix, iz + 1), h12(ix + 1, iz + 1), fx),
-    fz
-  );
-};
-const fbm2 = (x, z, oct = 4) => {
-  let a = 0.5, s = 0, norm = 0;
+  const fx = x - ix, fz = z - iz;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uz = fz * fz * (3 - 2 * fz);
+  const a = hash2(ix, iz), b = hash2(ix + 1, iz);
+  const c = hash2(ix, iz + 1), d = hash2(ix + 1, iz + 1);
+  return lerp(lerp(a, b, ux), lerp(c, d, ux), uz);
+}
+function fbm2(x, z, oct = 4) {
+  let v = 0, amp = 0.5, freq = 1;
   for (let i = 0; i < oct; i++) {
-    s += a * vnoise2(x, z);
-    norm += a;
-    const nx = x * 1.6 + z * 1.2 + 13.7;
-    const nz = -x * 1.2 + z * 1.6 + 29.3;
-    x = nx; z = nz; a *= 0.5;
+    v += amp * (noise2(x * freq, z * freq) * 2 - 1);
+    freq *= 2.03;
+    amp *= 0.5;
   }
-  return s / norm;
-};
-const ridge2 = (x, z, oct = 4) => {
-  let a = 0.5, s = 0, norm = 0;
-  for (let i = 0; i < oct; i++) {
-    const v = 1.0 - abs(vnoise2(x, z) * 2.0 - 1.0);
-    s += a * v * v;
-    norm += a;
-    const nx = x * 1.65 + z * 1.15 + 11.7;
-    const nz = -x * 1.15 + z * 1.65 + 23.3;
-    x = nx; z = nz; a *= 0.5;
-  }
-  return s / norm;
-};
+  return v;
+}
 
-// Infinite continuous terrain heightfield (mirrored identically on GPU in W_COMMON):
-// - Undulating endless grassy hills & distant ranges everywhere you roam
-// - Foreground meadow ridge, hollow mist valley, and signature massif at z ~ -245
+// Golden-hour pastoral rolling meadow heightfield
+// Foreground cozy slope (-4..-36), gentle mid-ridge (-40..-85), distant sunlit hills (-90..-220)
 function terrainY(x, z) {
-  const worldRoll = (fbm2(x * 0.0085 + 7.1, z * 0.0085 + 3.4, 3) - 0.5) * 14.0;
-  const fgRoll = (fbm2(x * 0.024 + 2.1, z * 0.024 - 1.4, 3) - 0.5) * 2.2;
-  const micro = (vnoise2(x * 0.16, z * 0.16) - 0.5) * 0.22;
-  const roninMound = exp(-pow(hypot(x + 2.4, z + 11.5) / 16.0, 2.0)) * 0.95;
-  const valleyDip = -9.0 * sstep(-22, -65, z) * (1.0 - sstep(-145, -210, z));
+  // Foreground gentle rolling bowl so sheep & grass feel nested in a lush hill
+  const gentleRoll =
+    sin(x * 0.082 + 0.4) * cos(z * 0.075 - 0.3) * 1.15 +
+    fbm2(x * 0.036 + 2.1, z * 0.036 - 1.4, 3) * 1.65;
 
-  const mz = (z + 245.0) / 72.0;
-  const zMask = exp(-mz * mz);
-  const mx = (x + 115.0) / 195.0;
-  const xShape = x < -115.0 ? exp(-pow(mx * 1.4, 2.0)) : exp(-pow(mx * 0.88, 2.0));
-  const crag = ridge2(x * 0.011 + 4.3, z * 0.011 - 2.1, 6);
-  const subCrag = ridge2(x * 0.032 - 1.7, z * 0.032 + 5.1, 4);
-  const mtnDetail = 0.68 + 0.32 * crag + 0.12 * subCrag;
-  const mountain = 96.0 * zMask * xShape * mtnDetail;
+  // Soft rising crest around z = -22..-42 and gentle side framing hills
+  const sideRise = pow(clamp(abs(x) / 52, 0, 1.5), 1.85) * 4.2;
+  const midBowl = smoothstep(-6, -34, z) * 1.6 - smoothstep(-34, -56, z) * 1.1;
 
-  const farHills = max(0, ridge2(x * 0.0045 - 9.2, z * 0.0045 + 6.3, 4) - 0.38) * 62.0 * sstep(220, 420, hypot(x, z));
-  const startBlend = 1.0 - sstep(25, 110, hypot(x, z + 10));
-  return worldRoll * (1.0 - startBlend * 0.85) + (fgRoll + micro) * (0.4 + 0.6 * startBlend) + roninMound + valleyDip + mountain + farHills;
+  // Distant painterly hills rising behind the meadow
+  const farFactor = smoothstep(-48, -145, z);
+  const farHills =
+    farFactor *
+    (5.5 +
+      fbm2(x * 0.018 - 4.3, z * 0.022 + 3.1, 4) * 9.5 +
+      sin(x * 0.035 + 1.1) * 2.6);
+
+  // Keep camera stand area (x~0, z~4) gently level
+  const camFlatten = 1 - smoothstep(0, 12, hypot(x, z - 4)) * 0.45;
+  return (gentleRoll * camFlatten + midBowl + sideRise) + farHills;
 }
 
-function terrainN(x, z) {
-  const e = 0.5;
-  const hx = terrainY(x - e, z) - terrainY(x + e, z);
-  const hz = terrainY(x, z - e) - terrainY(x, z + e);
-  const l = hypot(hx, 2 * e, hz) || 1;
-  return [hx / l, (2 * e) / l, hz / l];
+function terrainN(x, z, out = [0, 1, 0]) {
+  const e = 0.25;
+  const hL = terrainY(x - e, z);
+  const hR = terrainY(x + e, z);
+  const hD = terrainY(x, z - e);
+  const hU = terrainY(x, z + e);
+  const nx = hL - hR;
+  const ny = 2 * e;
+  const nz = hD - hU;
+  const inv = 1 / hypot(nx, ny, nz);
+  out[0] = nx * inv;
+  out[1] = ny * inv;
+  out[2] = nz * inv;
+  return out;
 }
 
-// ---------------------------------------------------------------- Procedural Mesh Builder
-// Vertex layout (32 bytes / 8 floats): px, py, pz, nx, ny, nz, matId, mask
-class MeshBuilder {
-  constructor() {
-    this.v = [];
-    this.i = [];
-  }
-  get nv() { return this.v.length / 8; }
-  addVert(x, y, z, nx, ny, nz, mat, mask = 0) {
-    const idx = this.nv;
-    this.v.push(x, y, z, nx, ny, nz, mat, mask);
-    return idx;
-  }
-  tri(a, b, c) { this.i.push(a, b, c); }
-  quad(a, b, c, d) { this.i.push(a, b, c, a, c, d); }
-
-  // Smooth lathe surface from profile points [radius, y, mask] around local +Y (with optional radial ribs)
-  lathe(cx, cy, cz, pts, seg, mat, tiltX = 0, tiltZ = 0, scaleX = 1, scaleZ = 1, ribAmp = 0, ribCount = 24) {
-    const cX = cos(tiltX), sX = sin(tiltX), cZ = cos(tiltZ), sZ = sin(tiltZ);
-    const xf = (x, y, z, isDir) => {
-      const y1 = y * cX - z * sX, z1 = y * sX + z * cX;
-      const x2 = x * cZ - y1 * sZ, y2 = x * sZ + y1 * cZ;
-      return isDir ? [x2, y2, z1] : [cx + x2, cy + y2, cz + z1];
-    };
-    const base = this.nv;
-    for (let ip = 0; ip < pts.length; ip++) {
-      const [r, y, mask = 0] = pts[ip];
-      const pPrev = pts[max(0, ip - 1)];
-      const pNext = pts[min(pts.length - 1, ip + 1)];
-      const dr = pNext[0] - pPrev[0], dy = pNext[1] - pPrev[1];
-      const nl = hypot(dy, -dr) || 1;
-      const nr = dy / nl, ny = -dr / nl;
-      for (let s = 0; s <= seg; s++) {
-        const a = (s / seg) * TAU;
-        const ca = cos(a), sa = sin(a);
-        const rib = ribAmp > 0 ? 1.0 + ribAmp * cos(a * ribCount) * min(r * 3.0, 1.0) : 1.0;
-        const px = r * rib * ca * scaleX, pz = r * rib * sa * scaleZ;
-        const p = xf(px, y, pz, false);
-        const n = xf(nr * ca, ny, nr * sa, true);
-        const len = hypot(n[0], n[1], n[2]) || 1;
-        this.addVert(p[0], p[1], p[2], n[0] / len, n[1] / len, n[2] / len, mat, mask);
-      }
-    }
-    const row = seg + 1;
-    for (let ip = 0; ip < pts.length - 1; ip++) {
-      for (let s = 0; s < seg; s++) {
-        const a = base + ip * row + s;
-        this.quad(a, a + row, a + row + 1, a + 1);
-      }
-    }
-  }
-
-  // Organic flattened lumpy pine foliage cloud cushion for Japanese Niwaki bonsai tiers
-  cloudPad(cx, cy, cz, rx, ry, rz, mat, mask, latSeg = 10, lonSeg = 18) {
-    const base = this.nv;
-    for (let j = 0; j <= latSeg; j++) {
-      const v = j / latSeg;
-      const phi = (v - 0.5) * PI;
-      const cp = cos(phi), sp = sin(phi);
-      const flatY = sp < 0 ? sp * 0.42 : sp * 1.08;
-      for (let i = 0; i <= lonSeg; i++) {
-        const u = i / lonSeg;
-        const th = u * TAU;
-        const ct = cos(th), st = sin(th);
-        const bx = cp * ct, bz = cp * st;
-        const lump = 0.82 + 0.32 * fbm2(cx * 0.7 + bx * 2.2, cz * 0.7 + bz * 2.2, 3);
-        const px = cx + bx * rx * lump;
-        const py = cy + flatY * ry * (0.86 + 0.28 * lump);
-        const pz = cz + bz * rz * lump;
-        const nl = hypot(bx / rx, flatY / ry, bz / rz) || 1;
-        this.addVert(px, py, pz, (bx / rx) / nl, (flatY / ry) / nl, (bz / rz) / nl, mat, mask);
-      }
-    }
-    const row = lonSeg + 1;
-    for (let j = 0; j < latSeg; j++) {
-      for (let i = 0; i < lonSeg; i++) {
-        const a = base + j * row + i;
-        this.quad(a, a + row, a + row + 1, a + 1);
-      }
-    }
-  }
-
-  // Tapered cylinder / branch segment between two 3D points
-  limb(ax, ay, az, bx, by, bz, r0, r1, seg, mat, mask = 0) {
-    let dx = bx - ax, dy = by - ay, dz = bz - az;
-    const len = hypot(dx, dy, dz) || 1;
-    dx /= len; dy /= len; dz /= len;
-    const ax0 = abs(dy) < 0.9 ? 0 : 1, ay0 = abs(dy) < 0.9 ? 1 : 0, az0 = 0;
-    let rx = ay0 * dz - az0 * dy, ry = az0 * dx - ax0 * dz, rz = ax0 * dy - ay0 * dx;
-    const rl = hypot(rx, ry, rz) || 1; rx /= rl; ry /= rl; rz /= rl;
-    const ux = dy * rz - dz * ry, uy = dz * rx - dx * rz, uz = dx * ry - dy * rx;
-    const base = this.nv;
-    for (let s = 0; s <= 1; s++) {
-      const r = s ? r1 : r0;
-      const px = s ? bx : ax, py = s ? by : ay, pz = s ? bz : az;
-      for (let i = 0; i <= seg; i++) {
-        const a = (i / seg) * TAU, ca = cos(a), sa = sin(a);
-        const nx = rx * ca + ux * sa, ny = ry * ca + uy * sa, nz = rz * ca + uz * sa;
-        this.addVert(px + nx * r, py + ny * r, pz + nz * r, nx, ny, nz, mat, mask);
-      }
-    }
-    const row = seg + 1;
-    for (let i = 0; i < seg; i++) this.quad(base + i, base + i + 1, base + row + i + 1, base + row + i);
-  }
-
-  // Seamless continuous parallel-transport spline tube (zero creases along curved bonsai trunks)
-  tube(pts, seg, mat, mask0 = 0, mask1 = 1) {
-    const n = pts.length;
-    if (n < 2) return;
-    const base = this.nv;
-    let rx = 1, ry = 0, rz = 0;
-    for (let i = 0; i < n; i++) {
-      const pPrev = pts[max(0, i - 1)], pNext = pts[min(n - 1, i + 1)];
-      let tx = pNext[0] - pPrev[0], ty = pNext[1] - pPrev[1], tz = pNext[2] - pPrev[2];
-      const tl = hypot(tx, ty, tz) || 1;
-      tx /= tl; ty /= tl; tz /= tl;
-      if (i === 0) {
-        const ax0 = abs(ty) < 0.9 ? 0 : 1, ay0 = abs(ty) < 0.9 ? 1 : 0;
-        rx = ay0 * tz; ry = -ax0 * tz; rz = ax0 * ty - ay0 * tx;
-      } else {
-        const d = rx * tx + ry * ty + rz * tz;
-        rx -= d * tx; ry -= d * ty; rz -= d * tz;
-      }
-      const rl = hypot(rx, ry, rz) || 1; rx /= rl; ry /= rl; rz /= rl;
-      const ux = ty * rz - tz * ry, uy = tz * rx - tx * rz, uz = tx * ry - ty * rx;
-      const r = pts[i][3], msk = mix(mask0, mask1, i / (n - 1));
-      const [px, py, pz] = pts[i];
-      for (let s = 0; s <= seg; s++) {
-        const a = (s / seg) * TAU, ca = cos(a), sa = sin(a);
-        const nx = rx * ca + ux * sa, ny = ry * ca + uy * sa, nz = rz * ca + uz * sa;
-        this.addVert(px + nx * r, py + ny * r, pz + nz * r, nx, ny, nz, mat, msk);
-      }
-    }
-    const row = seg + 1;
-    for (let i = 0; i < n - 1; i++) {
-      for (let s = 0; s < seg; s++) {
-        const a = base + i * row + s;
-        this.quad(a, a + 1, a + row + 1, a + row);
-      }
-    }
-  }
-
-  build() {
-    return {
-      vb: new Float32Array(this.v),
-      ib: new Uint32Array(this.i),
-      ni: this.i.length,
-    };
-  }
-}
-
-// ============================================================================
-// WGSL shaders: Infinite Terrain & Grass, Time-of-Day Climate, Articulated Ronin
-// ============================================================================
-
-const W_COMMON = `struct U{vp:mat4x4f,cam:vec4f,camFwd:vec4f,camRight:vec4f,camUp:vec4f,sunDir:vec4f,params:vec4f,ronin:vec4f,tod:vec4f,roninAnim:vec4f,moonDir:vec4f,terrainOff:vec4f,};struct Pal{skyTop:vec3f,skyHor:vec3f,sunCol:vec3f,haloCol:vec3f,mtnForest:vec3f,mtnRock:vec3f,mistCol:vec3f,grassLush:vec3f,grassDry:vec3f,grassTip:vec3f,cloudCol:vec3f,emberCol:vec3f,sunAmb:f32,starVis:f32,horBand:f32,cloudCov:f32,mistAmt:f32,};fn h12(p:vec2f)->f32{var q=fract(p*vec2f(123.34,456.21));q+=dot(q,q+45.32);return fract(q.x*q.y);}fn vn2(p:vec2f)->f32{let i=floor(p);let f=fract(p);let u=f*f*(3.0-2.0*f);return mix(mix(h12(i),h12(i+vec2f(1.0,0.0)),u.x),mix(h12(i+vec2f(0.0,1.0)),h12(i+vec2f(1.0,1.0)),u.x),u.y);}fn fbm2(p:vec2f,n:i32)->f32{var s=0.0;var a=0.5;var q=p;var norm=0.0;for(var i=0;i<n;i++){s+=a*vn2(q);norm+=a;q=mat2x2f(1.6,-1.2,1.2,1.6)*q+vec2f(13.7,29.3);a*=0.5;}return s/norm;}fn ridge2(p:vec2f,n:i32)->f32{var s=0.0;var a=0.5;var q=p;var norm=0.0;for(var i=0;i<n;i++){let v=1.0-abs(vn2(q)*2.0-1.0);s+=a*v*v;norm+=a;q=mat2x2f(1.65,-1.15,1.15,1.65)*q+vec2f(11.7,23.3);a*=0.5;}return s/norm;}fn terrainY(x:f32,z:f32)->f32{let worldRoll=(fbm2(vec2f(x*0.0085+7.1,z*0.0085+3.4),3)-0.5)*14.0;let fgRoll=(fbm2(vec2f(x*0.024+2.1,z*0.024-1.4),3)-0.5)*2.2;let micro=(vn2(vec2f(x*0.16,z*0.16))-0.5)*0.22;let dRonin=length(vec2f(x+2.4,z+11.5))/16.0;let roninMound=exp(-(dRonin*dRonin))*0.95;let valleyDip=-9.0*smoothstep(-22.0,-65.0,z)*(1.0-smoothstep(-145.0,-210.0,z));let mz=(z+245.0)/72.0;let zMask=exp(-mz*mz);let mx=(x+115.0)/195.0;let xExp=select(mx*0.88,mx*1.4,x<-115.0);let xShape=exp(-(xExp*xExp));let crag=ridge2(vec2f(x*0.011+4.3,z*0.011-2.1),6);let subCrag=ridge2(vec2f(x*0.032-1.7,z*0.032+5.1),4);let mtnDetail=0.68+0.32*crag+0.12*subCrag;let mountain=96.0*zMask*xShape*mtnDetail;let distXZ=length(vec2f(x,z));let farHills=max(0.0,ridge2(vec2f(x*0.0045-9.2,z*0.0045+6.3),4)-0.38)*62.0*smoothstep(220.0,420.0,distXZ);let startBlend=1.0-smoothstep(25.0,110.0,length(vec2f(x,z+10.0)));return worldRoll*(1.0-startBlend*0.85)+(fgRoll+micro)*(0.4+0.6*startBlend)+roninMound+valleyDip+mountain+farHills;}fn terrainN(x:f32,z:f32)->vec3f{let e=0.55;let hx=terrainY(x-e,z)-terrainY(x+e,z);let hz=terrainY(x,z-e)-terrainY(x,z+e);return normalize(vec3f(hx,2.0*e,hz));}fn palKey(idx:i32)->Pal{if(idx==0){return Pal(vec3f(0.005,0.012,0.028),vec3f(0.016,0.038,0.068),vec3f(0.90,0.94,1.00),vec3f(0.14,0.24,0.36),vec3f(0.008,0.016,0.024),vec3f(0.016,0.024,0.038),vec3f(0.022,0.044,0.068),vec3f(0.005,0.012,0.014),vec3f(0.010,0.016,0.018),vec3f(0.14,0.24,0.34),vec3f(0.025,0.042,0.068),vec3f(0.28,0.68,0.72),0.05,1.00,0.12,0.14,0.65);}if(idx==1){return Pal(vec3f(0.048,0.125,0.285),vec3f(1.22,0.56,0.22),vec3f(2.95,1.32,0.45),vec3f(1.32,0.54,0.18),vec3f(0.038,0.058,0.072),vec3f(0.14,0.11,0.12),vec3f(0.68,0.38,0.22),vec3f(0.022,0.042,0.016),vec3f(0.048,0.045,0.018),vec3f(0.95,0.44,0.14),vec3f(0.95,0.54,0.36),vec3f(0.95,0.58,0.24),0.38,0.08,0.90,0.26,0.88);}if(idx==2){return Pal(vec3f(0.14,0.42,0.88),vec3f(1.08,0.84,0.68),vec3f(3.40,2.55,1.70),vec3f(1.18,0.84,0.56),vec3f(0.068,0.155,0.082),vec3f(0.28,0.25,0.24),vec3f(0.92,0.78,0.68),vec3f(0.052,0.142,0.022),vec3f(0.135,0.120,0.034),vec3f(0.65,0.62,0.22),vec3f(1.25,1.10,0.96),vec3f(1.00,0.90,0.72),0.95,0.0,0.40,0.18,0.50);}if(idx==3){return Pal(vec3f(0.085,0.44,1.05),vec3f(0.58,0.84,1.08),vec3f(4.20,3.90,3.35),vec3f(1.12,1.12,1.08),vec3f(0.058,0.195,0.075),vec3f(0.32,0.33,0.34),vec3f(0.62,0.82,0.98),vec3f(0.062,0.185,0.022),vec3f(0.175,0.160,0.038),vec3f(0.55,0.78,0.16),vec3f(1.62,1.65,1.68),vec3f(0.98,1.00,0.78),1.32,0.0,0.05,0.24,0.14);}if(idx==4){return Pal(vec3f(0.10,0.34,0.82),vec3f(0.78,0.72,0.62),vec3f(3.40,2.55,1.65),vec3f(1.12,0.78,0.48),vec3f(0.064,0.148,0.072),vec3f(0.28,0.24,0.21),vec3f(0.72,0.64,0.54),vec3f(0.050,0.138,0.020),vec3f(0.145,0.125,0.032),vec3f(0.62,0.56,0.18),vec3f(1.12,0.98,0.82),vec3f(1.00,0.82,0.52),0.98,0.0,0.26,0.36,0.24);}if(idx==5){return Pal(vec3f(0.055,0.075,0.190),vec3f(1.45,0.30,0.09),vec3f(2.75,0.68,0.16),vec3f(1.42,0.36,0.10),vec3f(0.028,0.032,0.048),vec3f(0.16,0.080,0.065),vec3f(0.46,0.16,0.10),vec3f(0.012,0.018,0.008),vec3f(0.028,0.022,0.010),vec3f(0.86,0.20,0.06),vec3f(1.10,0.38,0.26),vec3f(0.92,0.24,0.08),0.28,0.06,0.85,0.44,0.46);}return Pal(vec3f(0.018,0.042,0.105),vec3f(0.095,0.155,0.240),vec3f(0.98,1.00,0.96),vec3f(0.24,0.34,0.45),vec3f(0.016,0.032,0.052),vec3f(0.042,0.065,0.098),vec3f(0.078,0.130,0.195),vec3f(0.009,0.016,0.018),vec3f(0.016,0.022,0.024),vec3f(0.26,0.35,0.44),vec3f(0.11,0.15,0.22),vec3f(0.45,0.62,0.76),0.09,0.56,0.22,0.20,0.55);}fn mixPal(a:Pal,b:Pal,w:f32)->Pal{let t=w*w*(3.0-2.0*w);return Pal(mix(a.skyTop,b.skyTop,t),mix(a.skyHor,b.skyHor,t),mix(a.sunCol,b.sunCol,t),mix(a.haloCol,b.haloCol,t),mix(a.mtnForest,b.mtnForest,t),mix(a.mtnRock,b.mtnRock,t),mix(a.mistCol,b.mistCol,t),mix(a.grassLush,b.grassLush,t),mix(a.grassDry,b.grassDry,t),mix(a.grassTip,b.grassTip,t),mix(a.cloudCol,b.cloudCol,t),mix(a.emberCol,b.emberCol,t),mix(a.sunAmb,b.sunAmb,t),mix(a.starVis,b.starVis,t),mix(a.horBand,b.horBand,t),mix(a.cloudCov,b.cloudCov,t),mix(a.mistAmt,b.mistAmt,t));}fn samplePalette(hr:f32)->Pal{let h=hr-24.0*floor(hr/24.0);if(h<5.75){return mixPal(palKey(0),palKey(1),smoothstep(3.8,5.75,h));}if(h<8.5){return mixPal(palKey(1),palKey(2),(h-5.75)/2.75);}if(h<12.5){return mixPal(palKey(2),palKey(3),(h-8.5)/4.0);}if(h<15.5){return mixPal(palKey(3),palKey(4),(h-12.5)/3.0);}if(h<18.25){return mixPal(palKey(4),palKey(5),(h-15.5)/2.75);}if(h<20.0){return mixPal(palKey(5),palKey(6),(h-18.25)/1.75);}return mixPal(palKey(6),palKey(0),(h-20.0)/4.0);}fn skyColorAt(rd:vec3f,pal:Pal,uSun:vec4f,uMoon:vec4f,sunVis:f32,moonVis:f32,time:f32)->vec3f{let sunDir=normalize(uSun.xyz);let moonDir=normalize(uMoon.xyz);let hCurve=pow(1.0-clamp(max(rd.y,0.0),0.0,1.0),mix(1.4,3.2,pal.horBand));var col=mix(pal.skyTop,pal.skyHor,hCurve);let horRibbon=pow(1.0-clamp(abs(rd.y),0.0,1.0),8.5);col+=pal.haloCol*horRibbon*0.45*pal.horBand;if(pal.starVis>0.01&&rd.y>0.02){let sp=rd.xz/max(rd.y+0.32,0.32)*130.0;let id=floor(sp);let f=fract(sp)-0.5;let h=h12(id);if(h>0.985){let twk=0.55+0.45*sin(time*2.2+h*115.0);let st=exp(-dot(f,f)*52.0)*smoothstep(0.02,0.25,rd.y);col+=mix(vec3f(0.75,0.88,1.0),vec3f(1.0,0.88,0.72),fract(h*37.0))*st*twk*pal.starVis*1.65;}}if(rd.y>0.012){let uvC=rd.xz/(rd.y+0.20)*0.95;let drift=vec2f(time*0.011,time*0.004);let cMacro=fbm2(uvC+drift,4);let cDetail=fbm2(uvC*2.8-drift*1.3,3);let shape=cMacro*0.74+cDetail*0.26;let loT=mix(0.68,0.52,pal.cloudCov);let dens=smoothstep(loT,loT+0.24,shape)*smoothstep(0.012,0.20,rd.y);let lightV=normalize(mix(moonDir,sunDir,smoothstep(0.05,0.25,sunVis)));let muC=max(dot(rd,lightV),0.0);let cRim=pow(muC,4.5)*0.55;let cShadow=mix(pal.skyTop*0.65+pal.skyHor*0.35,pal.cloudCol,0.58+0.42*(1.0-cDetail))+pal.haloCol*cRim;col=mix(col,cShadow,dens*0.82);}if(sunVis>0.005){let angS=acos(clamp(dot(rd,sunDir),-1.0,1.0));let muS=max(dot(rd,sunDir),0.0);col+=pal.haloCol*pow(muS,6.0)*0.35*sunVis;col+=pal.sunCol*pow(muS,42.0)*0.45*sunVis;let elevFade=smoothstep(0.05,0.36,sunDir.y);let rSun=mix(0.068,0.028,elevFade);let halo=exp(-max(angS-rSun,0.0)*(18.0+18.0*elevFade));col+=pal.sunCol*halo*0.32*sunVis;let crisp=1.0-smoothstep(rSun*0.90,rSun*1.15,angS);col=mix(col,pal.sunCol*1.35,crisp*sunVis);}if(moonVis>0.005){let angM=acos(clamp(dot(rd,moonDir),-1.0,1.0));let rMoon=0.048;let haloM=exp(-max(angM-rMoon,0.0)*18.0);col+=vec3f(0.32,0.46,0.62)*haloM*0.35*moonVis;let edgeM=1.0-smoothstep(rMoon*0.96,rMoon*1.05,angM);if(edgeM>0.001){let mr=normalize(cross(vec3f(0.0,1.0,0.0),moonDir));let mu=cross(moonDir,mr);let diskUV=vec2f(dot(rd-moonDir,mr),dot(rd-moonDir,mu))/rMoon;let sphereZ=sqrt(max(1.0-dot(diskUV,diskUV),0.01));let maria=fbm2(diskUV*2.8+vec2f(1.4,-0.7),4);let fine=fbm2(diskUV*8.5+vec2f(4.2,2.1),3);let surf=mix(vec3f(0.62,0.65,0.68),vec3f(1.45,1.42,1.32),smoothstep(0.32,0.68,maria*0.72+fine*0.28));col=mix(col,surf*(0.76+0.28*pow(sphereZ,0.28)),edgeM*moonVis);}}return col;}`;
-
-// ---------------------------------------------------------------- Sky Pass
-const W_SKY = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;struct VSOut{@builtin(position)pos:vec4f,@location(0)ndc:vec2f,};@vertex fn vs(@builtin(vertex_index)i:u32)->VSOut{let x=f32(i32(i&1u)*4-1);let y=f32(i32(i>>1u)*4-1);var o:VSOut;o.pos=vec4f(x,y,0.0,1.0);o.ndc=vec2f(x,y);return o;}@fragment fn fs(in:VSOut)->@location(0)vec4f{let rd=normalize(u.camFwd.xyz+u.camRight.xyz*(in.ndc.x*u.camFwd.w*u.camRight.w)+u.camUp.xyz*(in.ndc.y*u.camFwd.w));let pal=samplePalette(u.tod.y);return vec4f(skyColorAt(rd,pal,u.sunDir,u.moonDir,u.tod.z,u.tod.w,u.cam.w),1.0);}`;
-
-// ---------------------------------------------------------------- Infinite Terrain & Articulated Ronin
-const W_SOLID = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;struct VIn{@location(0)pos:vec3f,@location(1)norm:vec3f,@location(2)data:vec2f,};struct VOut{@builtin(position)clip:vec4f,@location(0)wPos:vec3f,@location(1)norm:vec3f,@location(2)data:vec2f,@location(3)lPos:vec3f,};fn rotX(p:vec3f,pivY:f32,ang:f32)->vec3f{let dy=p.y-pivY;let c=cos(ang);let s=sin(ang);return vec3f(p.x,pivY+dy*c-p.z*s,dy*s+p.z*c);}fn rotNX(n:vec3f,ang:f32)->vec3f{let c=cos(ang);let s=sin(ang);return vec3f(n.x,n.y*c-n.z*s,n.y*s+n.z*c);}fn rotY(p:vec3f,ang:f32)->vec3f{let c=cos(ang);let s=sin(ang);return vec3f(p.x*c+p.z*s,p.y,-p.x*s+p.z*c);}fn rotNY(n:vec3f,ang:f32)->vec3f{let c=cos(ang);let s=sin(ang);return vec3f(n.x*c+n.z*s,n.y,-n.x*s+n.z*c);}@vertex fn vs(v:VIn)->VOut{var p=v.pos;var n=v.norm;let mat=i32(round(v.data.x));let mask=v.data.y;let wt=u.cam.w*u.params.z;if(mat==0){let wx=p.x+u.terrainOff.x;let wz=p.z+u.terrainOff.y;p=vec3f(wx,terrainY(wx,wz),wz);n=terrainN(wx,wz);}else if(mat==1||mat==2||mat==4||mat==6||mat==8||mat==9){let walkPhase=u.roninAnim.x;let walkBlend=u.roninAnim.y;let breath=u.roninAnim.z;let windStr=u.terrainOff.z;let sinP=sin(walkPhase);let cosP=cos(walkPhase);let bob=(abs(sinP)*0.038)*walkBlend+breath*0.006*(1.0-walkBlend);let hipSway=sinP*0.018*walkBlend+sin(wt*0.72)*0.008*(1.0-walkBlend)*smoothstep(0.45,1.35,p.y);let idleScan=sin(wt*0.45)*0.08*(1.0-walkBlend);let walkLean=(0.065*walkBlend+u.roninAnim.w*0.14)*smoothstep(0.88,1.45,p.y);let torsoTwist=-sinP*0.085*walkBlend*smoothstep(0.90,1.40,p.y);if(mat==4){let side=select(1.0,-1.0,mask<0.0);let kWeight=smoothstep(0.55,0.41,p.y);let kneeAng=(max(-side*sinP,0.0)*0.56+max(side*sinP,0.0)*0.16)*walkBlend*kWeight;p=rotX(p,0.49,kneeAng);n=rotNX(n,kneeAng);let hipAng=side*sinP*0.42*walkBlend;p=rotX(p,0.94,hipAng);n=rotNX(n,hipAng);let lift=max(side*sinP,0.0)*walkBlend;p.y+=lift*0.045*smoothstep(0.62,0.10,p.y);}else if(mat==6){let isLeft=mask<0.0;let sideScale=select(0.40,0.18,isLeft);let armAng=select(-sinP,sinP,isLeft)*sideScale*walkBlend;let elWeight=smoothstep(1.16,1.02,p.y);let elAng=-max(armAng,0.0)*0.55*elWeight;p=rotX(p,1.12,elAng);n=rotNX(n,elAng);p=rotX(p,1.32,armAng);n=rotNX(n,armAng);let cuff=clamp((1.34-p.y)/0.50,0.0,1.0);p.x+=sin(wt*2.5+p.y*4.0)*0.012*windStr*cuff;p=rotY(p,torsoTwist);n=rotNY(n,torsoTwist);p=rotX(p,0.94,walkLean);n=rotNX(n,walkLean);}else if(mat==2){p.z+=breath*0.008*smoothstep(1.05,1.36,p.y);if(mask>0.01){let w1=sin(p.y*5.2+p.z*3.8-wt*3.2);let w2=cos(p.y*9.0-p.x*4.5-wt*4.8)*0.35;p.z-=(0.014+0.075*walkBlend+0.032*(w1+w2)*windStr)*mask;p.x+=(0.022*w1+0.016*w2)*windStr*mask;}p=rotY(p,torsoTwist);n=rotNY(n,torsoTwist);p=rotX(p,0.94,walkLean);n=rotNX(n,walkLean);p.x+=hipSway*(1.0-mask*0.45);}else if(mat==8||mat==1){p=rotY(p,idleScan+torsoTwist*0.35);n=rotNY(n,idleScan+torsoTwist*0.35);p=rotX(p,0.94,walkLean);n=rotNX(n,walkLean);p.x+=hipSway*0.45;}else if(mat==9){p=rotY(p,torsoTwist*0.45);n=rotNY(n,torsoTwist*0.45);p=rotX(p,0.94,walkLean*0.5);n=rotNX(n,walkLean*0.5);p.x+=hipSway*0.85;}p.y+=bob;let cy=cos(u.ronin.w);let sy=sin(u.ronin.w);let wx=p.x*cy+p.z*sy;let wz=-p.x*sy+p.z*cy;p=vec3f(u.ronin.x+wx,u.ronin.y+p.y,u.ronin.z+wz);n=vec3f(n.x*cy+n.z*sy,n.y,-n.x*sy+n.z*cy);}else if((mat==3||mat==5)&&mask>0.01){let sway=sin(p.x*0.35+p.y*0.55-wt*1.8)+0.3*cos(p.y*1.2-wt*2.9);p.x+=sway*0.11*mask*u.terrainOff.z;p.y-=abs(sway)*0.02*mask*u.terrainOff.z;}var o:VOut;o.clip=u.vp*vec4f(p,1.0);o.wPos=p;o.norm=n;o.data=v.data;o.lPos=v.pos;return o;}@fragment fn fs(in:VOut)->@location(0)vec4f{let n=normalize(in.norm);let V=normalize(u.cam.xyz-in.wPos);let lightDir=normalize(mix(u.moonDir.xyz,u.sunDir.xyz,smoothstep(0.05,0.25,u.tod.z)));let pal=samplePalette(u.tod.y);let mat=i32(round(in.data.x));let dist=length(in.wPos-u.cam.xyz);let skyFill=mix(pal.skyHor*0.45,pal.skyTop*0.55,0.5+0.5*n.y);let ndl=max(dot(n,lightDir),0.0);let dirLight=mix(vec3f(0.14,0.22,0.34),pal.sunCol*0.34,smoothstep(0.05,0.35,u.tod.z))*ndl;let totalLight=skyFill*(0.28+0.22*pal.sunAmb)+dirLight*pal.sunAmb;let minAmb=mix(0.024,0.15,min(pal.sunAmb,1.0));if(mat==0){let rockTex=fbm2(in.wPos.xz*0.09,4);let fineTex=fbm2(in.wPos.xz*0.48,3);let crispCrag=fbm2(vec2f(in.wPos.x*0.22,in.wPos.y*0.65),3);let slope=clamp(1.0-n.y,0.0,1.0);let rockMask=smoothstep(0.16,0.40,slope+(rockTex-0.5)*0.24+smoothstep(20.0,52.0,in.wPos.y)*0.35);let mtnAlbedo=mix(pal.mtnForest*(0.76+0.48*rockTex),pal.mtnRock*(0.70+0.42*fineTex+0.26*crispCrag),rockMask);let mtnLit=mtnAlbedo*(0.44+0.96*ndl+0.22*(0.5+0.5*n.y));let soilCol=pal.grassLush*vec3f(0.45,0.38,0.28)*(0.65+0.35*fineTex);let nearMask=max(smoothstep(24.0,52.0,dist),smoothstep(0.18,0.38,slope));var col=mix(soilCol,mtnLit,nearMask);let fogCol=mix(pal.skyHor,pal.mistCol,0.35);let hazeRate=mix(0.0015,0.0034,pal.mistAmt);let haze=1.0-exp(-max(dist-42.0,0.0)*hazeRate);col=mix(col,fogCol,haze*mix(0.28,0.58,pal.mistAmt));let mistBand=smoothstep(10.0,-4.0,in.wPos.y)*smoothstep(38.0,88.0,dist)*(1.0-smoothstep(175.0,275.0,dist));let mistTex=fbm2(in.wPos.xz*0.020-vec2f(u.cam.w*0.09,0.0),3);col=mix(col,pal.mistCol,mistBand*(0.14+0.30*mistTex)*pal.mistAmt);return vec4f(col,1.0);}if(mat==3){let bark=fbm2(vec2f(in.lPos.x*18.0+in.lPos.z*18.0,in.lPos.y*5.0),3);let albedo=mix(vec3f(0.055,0.038,0.028),vec3f(0.115,0.082,0.058),bark);return vec4f(albedo*(vec3f(minAmb)+totalLight),1.0);}if(mat==5){let topShade=0.45+0.55*clamp(n.y*0.7+0.3,0.0,1.0);let albedo=pal.grassLush*vec3f(0.55,0.72,0.55);return vec4f(albedo*(vec3f(minAmb*1.2)+totalLight)*topShade,1.0);}var albedo=vec3f(0.026,0.032,0.048);var specAmt=0.05;if(mat==1){let weave=0.84+0.26*sin(atan2(in.lPos.z-0.015,in.lPos.x)*30.0);let isKnot=smoothstep(0.05,0.02,length(in.lPos.xz-vec2f(0.0,0.015)))*smoothstep(1.76,1.80,in.lPos.y);let topMask=smoothstep(-0.12,0.25,n.y);let topCol=mix(vec3f(0.145,0.100,0.054)*weave,vec3f(0.048,0.034,0.022),isKnot);albedo=mix(vec3f(0.036,0.024,0.016),topCol,topMask);specAmt=0.08*topMask;}else if(mat==8){let hairMask=smoothstep(1.52,1.59,in.lPos.y)+smoothstep(0.02,-0.04,in.lPos.z)*smoothstep(1.42,1.50,in.lPos.y);albedo=mix(vec3f(0.165,0.112,0.082),vec3f(0.020,0.018,0.022),clamp(hairMask,0.0,1.0));specAmt=0.03;}else if(mat==6&&abs(in.data.y)>1.5){albedo=vec3f(0.160,0.108,0.078);specAmt=0.03;}else if(mat==9){let isTsuba=step(-0.22,in.lPos.z)*step(in.lPos.z,-0.15)*step(1.32,in.lPos.y);albedo=mix(vec3f(0.024,0.024,0.030),vec3f(0.068,0.062,0.054),isTsuba);specAmt=0.38;}else if(mat==2&&in.lPos.y>=0.92&&in.lPos.y<=1.02){albedo=vec3f(0.068,0.026,0.028);specAmt=0.09;}else if(mat==4){let isShin=smoothstep(0.38,0.32,in.lPos.y);let isSandal=smoothstep(0.065,0.035,in.lPos.y);albedo=mix(vec3f(0.022,0.025,0.036),vec3f(0.034,0.032,0.038),isShin);albedo=mix(albedo,vec3f(0.085,0.062,0.038),isSandal);specAmt=0.05;}let H=normalize(lightDir+V);let spec=pow(max(dot(n,H),0.0),28.0)*specAmt*pal.sunAmb;let rimUp=smoothstep(-0.20,0.35,n.y);let rim=pal.haloCol*pow(1.0-clamp(abs(dot(n,V)),0.0,1.0),6.0)*(0.03+0.14*pow(max(dot(-V,lightDir),0.0),2.5))*rimUp;return vec4f(albedo*(vec3f(minAmb)+totalLight*1.15)+pal.sunCol*spec*0.25+rim,1.0);}`;
-
-// ---------------------------------------------------------------- Infinite Wrapping Grass & Bonsai Needles
-const W_GRASS = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;override ROWS:u32=8u;struct Inst{@location(0)posH:vec4f,@location(1)data:vec4f,};struct VOut{@builtin(position)clip:vec4f,@location(0)wPos:vec3f,@location(1)uv:vec2f,@location(2)info:vec2f,};@vertex fn vs(inst:Inst,@builtin(vertex_index)vid:u32)->VOut{let row=vid>>1u;let side=f32(i32(vid&1u)*2-1);let t=f32(row)/f32(ROWS);let curve=inst.data.z;let isNeedle=select(0.0,1.0,curve<0.0);var root=inst.posH.xyz;var slopeGrass=1.0;if(isNeedle<0.5){let span=inst.posH.y;let wx=u.cam.x+(fract((inst.posH.x-u.cam.x)/span+0.5)*span-0.5*span);let wz=u.cam.z+(fract((inst.posH.z-u.cam.z)/span+0.5)*span-0.5*span);let wy=terrainY(wx,wz);let tn=terrainN(wx,wz);slopeGrass=smoothstep(0.68,0.88,tn.y)*(1.0-smoothstep(38.0,68.0,wy));root=vec3f(wx,wy-0.05,wz);}let h=inst.posH.w*select(1.0,0.35+0.65*slopeGrass,isNeedle<0.5);let yaw=inst.data.x;let wBase=inst.data.y;let seed=inst.data.w;let isPlume=smoothstep(0.85,0.90,seed)*(1.0-isNeedle);let distCam=length(root-u.cam.xyz);let fadeMax=select(u.camUp.w,inst.posH.y*0.48,isNeedle<0.5);let fade=(1.0-smoothstep(fadeMax*0.72,fadeMax,distCam))*select(1.0,smoothstep(0.04,0.25,slopeGrass),isNeedle<0.5);let taper=pow(max(1.0-t*0.96,0.015),0.75);let plumeSwell=1.0+isPlume*smoothstep(0.62,0.80,t)*(1.0-smoothstep(0.88,1.0,t))*1.4;let halfW=wBase*taper*plumeSwell*fade;let wt=u.cam.w*u.terrainOff.z;let g1=sin(root.x*0.16+root.z*0.12-wt*2.4+seed*1.8);let g2=cos(root.x*0.38-root.z*0.30-wt*4.1+seed*5.7)*0.40;let gust=(g1+g2)*(0.55+0.45*u.terrainOff.z);let cY=cos(yaw);let sY=sin(yaw);let right=vec3f(cY,0.0,-sY);let fwd=vec3f(sY,0.0,cY);let windDir=normalize(vec3f(0.94,0.0,0.34));let bendG=(0.22*u.terrainOff.z+0.16*gust)*h*(0.45*t*t+0.55*t*t*t);let bendN=(0.04+0.06*gust)*h*t;let bend=select(bendG,bendN,isNeedle>0.5);let droopG=t*t*t*(0.14+0.07*max(gust,0.0));let yGrass=h*(t-droopG);let nLift=0.08+0.30*fract(abs(seed)*13.7);let yNeedle=h*t*nLift;let yGrow=select(yGrass,yNeedle,isNeedle>0.5);var wPos=root;wPos+=vec3f(0.0,yGrow*fade,0.0);wPos+=right*(side*halfW);wPos+=fwd*(h*abs(curve)*(t*t));wPos+=windDir*bend;var o:VOut;o.clip=u.vp*vec4f(wPos,1.0);o.wPos=wPos;o.uv=vec2f(side,t);o.info=vec2f(select(seed,-1.0,isNeedle>0.5),clamp(0.5+0.5*gust,0.0,1.0));return o;}@fragment fn fs(in:VOut)->@location(0)vec4f{let t=in.uv.y;let seed=in.info.x;let gust=in.info.y;let pal=samplePalette(u.tod.y);let V=normalize(u.cam.xyz-in.wPos);let lightDir=normalize(mix(u.moonDir.xyz,u.sunDir.xyz,smoothstep(0.05,0.25,u.tod.z)));let skyLight=pal.skyHor*0.38+pal.skyTop*0.30;let dirLight=pal.sunCol*0.25*max(lightDir.y,0.15)*smoothstep(0.05,0.35,u.tod.z);if(seed<0.0){let pineBase=pal.grassLush*vec3f(0.45,0.65,0.52);let nightMin=mix(0.03,0.22,min(pal.sunAmb,1.0));let tip=(0.35+0.65*t)*(vec3f(nightMin)+skyLight*0.4+dirLight*0.55);return vec4f(pineBase*tip,1.0);}let ao=mix(0.20,1.0,smoothstep(0.0,0.44,t));let isDry=smoothstep(0.35,0.90,fract(seed*27.3));let bladeTint=mix(pal.grassLush,pal.grassDry,isDry*0.52);let back=pow(max(dot(-V,lightDir),0.0),2.4);let sunSheen=pow(max(dot(normalize(vec3f(0.0,1.0,0.0)+lightDir),V),0.0),6.0)*0.18*pal.sunAmb;let nightDim=smoothstep(0.05,0.35,pal.sunAmb);let sss=pal.grassTip*(0.28+0.72*back)*smoothstep(0.45,0.99,t)*(0.30+0.70*gust)*mix(0.28,1.0,nightDim);let isPlume=smoothstep(0.85,0.92,seed);let plumeGlow=isPlume*smoothstep(0.65,0.95,t)*pal.grassTip*mix(0.18,0.45,nightDim);var col=(bladeTint*(mix(0.25,0.55,nightDim)+0.75*pal.sunAmb+skyLight*0.45)+sunSheen+sss+plumeGlow)*ao;let dist=length(in.wPos-u.cam.xyz);let fogCol=mix(pal.skyHor,pal.mistCol,0.35);let fog=(1.0-exp(-max(dist-34.0,0.0)*mix(0.0018,0.0036,pal.mistAmt)))*0.45;col=mix(col,fogCol,fog);return vec4f(col,1.0);}`;
-
-// ---------------------------------------------------------------- Circling Silhouette Birds
-const W_BIRD = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;struct BIn{@location(0)centerR:vec4f,@location(1)info:vec4f,};@vertex fn vs(b:BIn,@builtin(vertex_index)vid:u32)->@builtin(position)vec4f{let ang=b.info.x+u.cam.w*b.info.y;let pos=b.centerR.xyz+vec3f(cos(ang)*b.centerR.w,sin(ang*1.7+b.info.x)*3.5,sin(ang)*b.centerR.w*0.35);let flap=sin(u.cam.w*b.info.w+b.info.x*7.0)*0.48;let sc=b.info.z;var lx=0.0;var ly=0.0;var lz=0.0;if(vid==0u||vid==3u){lx=0.0;ly=0.0;lz=0.35*sc;}else if(vid==1u||vid==4u){lx=0.0;ly=0.0;lz=-0.35*sc;}else if(vid==2u){lx=-1.0*sc;ly=flap*sc;lz=-0.15*sc;}else{lx=1.0*sc;ly=flap*sc;lz=-0.15*sc;}let tang=normalize(vec3f(-sin(ang),0.0,cos(ang)*0.35));let side=normalize(cross(tang,vec3f(0.0,1.0,0.0)));let wPos=pos+side*lx+vec3f(0.0,ly,0.0)+tang*lz;return u.vp*vec4f(wPos,1.0);}@fragment fn fs()->@location(0)vec4f{let pal=samplePalette(u.tod.y);return vec4f(mix(vec3f(0.015,0.016,0.020),pal.mtnRock*0.45,0.4),1.0);}`;
-
-// ---------------------------------------------------------------- Infinite Wrapping Motes / Fireflies / Embers
-const W_EMBER = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;struct EIn{@location(0)posSz:vec4f,@location(1)info:vec4f,};struct VOut{@builtin(position)clip:vec4f,@location(0)uv:vec2f,@location(1)col:vec3f,};@vertex fn vs(e:EIn,@builtin(vertex_index)vid:u32)->VOut{let sx=f32(i32(vid&1u)*2-1);let sy=f32(i32(vid>>1u)*2-1);let t=u.cam.w*e.info.y*u.terrainOff.z+e.info.x;let span=90.0;let wx=u.cam.x+(fract((e.posSz.x+t*2.2-u.cam.x)/span+0.5)*span-0.5*span);let wz=u.cam.z+(fract((e.posSz.z+cos(t*1.1)*0.8-u.cam.z)/span+0.5)*span-0.5*span);let pos=vec3f(wx,terrainY(wx,wz)+e.posSz.y+sin(t*1.4+e.info.x)*0.4,wz);let wPos=pos+u.camRight.xyz*(sx*e.posSz.w)+u.camUp.xyz*(sy*e.posSz.w);let twk=0.55+0.45*sin(t*3.1+e.info.x*5.0);let pal=samplePalette(u.tod.y);var o:VOut;o.clip=u.vp*vec4f(wPos,1.0);o.uv=vec2f(sx,sy);o.col=pal.emberCol*e.info.z*twk*0.65;return o;}@fragment fn fs(in:VOut)->@location(0)vec4f{let r2=dot(in.uv,in.uv);if(r2>1.0){discard;}let a=pow(1.0-r2,2.2);return vec4f(in.col*a,a);}`;
-
-// ---------------------------------------------------------------- HDR Post: Karis Bloom + AgX + Dither
-const W_POST = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;@group(0)@binding(1)var tSrc:texture_2d<f32>;@group(0)@binding(2)var tAux:texture_2d<f32>;@group(0)@binding(3)var sLin:sampler;struct VSOut{@builtin(position)pos:vec4f,@location(0)uv:vec2f,};@vertex fn vs(@builtin(vertex_index)i:u32)->VSOut{let x=f32(i32(i&1u)*4-1);let y=f32(i32(i>>1u)*4-1);var o:VSOut;o.pos=vec4f(x,y,0.0,1.0);o.uv=vec2f(x*0.5+0.5,0.5-y*0.5);return o;}fn karis(c:vec3f)->f32{return 1.0/(1.0+dot(c,vec3f(0.2126,0.7152,0.0722)));}@fragment fn fsDown0(in:VSOut)->@location(0)vec4f{let t=1.0/vec2f(textureDimensions(tSrc));let a=max(textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,-t.y),0.0).rgb,vec3f(0.0));let b=max(textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,-t.y),0.0).rgb,vec3f(0.0));let c=max(textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,t.y),0.0).rgb,vec3f(0.0));let d=max(textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,t.y),0.0).rgb,vec3f(0.0));let wa=karis(a);let wb=karis(b);let wc=karis(c);let wd=karis(d);var col=(a*wa+b*wb+c*wc+d*wd)/(wa+wb+wc+wd);let lum=dot(col,vec3f(0.2126,0.7152,0.0722));col*=smoothstep(1.45,3.20,lum);return vec4f(col,1.0);}@fragment fn fsDown(in:VSOut)->@location(0)vec4f{let t=1.0/vec2f(textureDimensions(tSrc));var col=textureSampleLevel(tSrc,sLin,in.uv,0.0).rgb*0.25;col+=textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,-t.y),0.0).rgb*0.1875;col+=textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,-t.y),0.0).rgb*0.1875;col+=textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,t.y),0.0).rgb*0.1875;col+=textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,t.y),0.0).rgb*0.1875;return vec4f(col,1.0);}@fragment fn fsUp(in:VSOut)->@location(0)vec4f{let t=1.5/vec2f(textureDimensions(tSrc));var col=textureSampleLevel(tSrc,sLin,in.uv,0.0).rgb*(4.0/16.0);col+=(textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,0.0),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,0.0),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(0.0,-t.y),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(0.0,t.y),0.0).rgb)*(2.0/16.0);col+=(textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,-t.y),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,-t.y),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,t.y),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,t.y),0.0).rgb)*(1.0/16.0);return vec4f(col,1.0);}fn agx(c:vec3f)->vec3f{let M1=mat3x3f(0.84247906,0.04232824,0.04237565,0.07843360,0.87846864,0.07843360,0.07922375,0.07916613,0.87914297);let M2=mat3x3f(1.1968790,-0.05289685,-0.05297163,-0.09802088,1.1519031,-0.09804345,-0.09902975,-0.09896118,1.1510737);var v=M1*max(c,vec3f(0.0));v=(log2(max(v,vec3f(1e-10)))+12.47393)/16.5;v=clamp(v,vec3f(0.0),vec3f(1.0));let v2=v*v;let v4=v2*v2;v=15.5*v4*v2*v-40.14*v4*v2+31.96*v4*v-6.868*v4+0.4298*v2*v+0.1191*v2-0.00232*v;return clamp(M2*v,vec3f(0.0),vec3f(1.0));}@fragment fn fsPost(in:VSOut)->@location(0)vec4f{let tx=1.0/vec2f(textureDimensions(tSrc));let hdr=textureSampleLevel(tSrc,sLin,in.uv,0.0).rgb;let n0=textureSampleLevel(tSrc,sLin,in.uv+vec2f(tx.x,0.0),0.0).rgb;let n1=textureSampleLevel(tSrc,sLin,in.uv+vec2f(-tx.x,0.0),0.0).rgb;let n2=textureSampleLevel(tSrc,sLin,in.uv+vec2f(0.0,tx.y),0.0).rgb;let n3=textureSampleLevel(tSrc,sLin,in.uv+vec2f(0.0,-tx.y),0.0).rgb;let sharp=max(vec3f(0.0),hdr+(hdr*4.0-n0-n1-n2-n3)*0.16);let blm=textureSampleLevel(tAux,sLin,in.uv,0.0).rgb;let col=(sharp+blm*u.params.y)*u.params.x;let q=in.uv-0.5;let vig=1.0-dot(q,q)*0.14;var mapped=agx(col*vig);mapped+=(h12(in.pos.xy)-0.5)/255.0;return vec4f(mapped,1.0);}`;
-
-// ============================================================================
-// procedural world: infinite terrain grid, articulated Samurai, Moyogi bonsai, wrapping grass
-// ============================================================================
-const TERRAIN_STEP = 2.6;
-const TILE_HI = 52;
-const TILE_LO = 92;
-const BONSAI_BASE = [-10.8, -15.4];
-
-function buildTerrainMesh() {
-  // Grid snaps in TERRAIN_STEP increments around the camera/player so terrain extends infinitely with zero vertex swim
-  const NX = 240, NZ = 240;
-  const halfX = (NX * TERRAIN_STEP) * 0.5;
-  const halfZ = (NZ * TERRAIN_STEP) * 0.5;
-  const nv = (NX + 1) * (NZ + 1);
-  const vb = new Float32Array(nv * 8);
-  const ib = new Uint32Array(NX * NZ * 6);
-
-  let vi = 0;
-  for (let iz = 0; iz <= NZ; iz++) {
-    const z = -halfZ + iz * TERRAIN_STEP;
-    for (let ix = 0; ix <= NX; ix++) {
-      const x = -halfX + ix * TERRAIN_STEP;
-      vb[vi++] = x; vb[vi++] = 0; vb[vi++] = z;
-      vb[vi++] = 0; vb[vi++] = 1; vb[vi++] = 0;
-      vb[vi++] = 0; vb[vi++] = 0;
-    }
-  }
-  let ii = 0, row = NX + 1;
-  for (let iz = 0; iz < NZ; iz++) {
-    for (let ix = 0; ix < NX; ix++) {
-      const a = iz * row + ix;
-      ib[ii++] = a; ib[ii++] = a + row; ib[ii++] = a + row + 1;
-      ib[ii++] = a; ib[ii++] = a + row + 1; ib[ii++] = a + 1;
-    }
-  }
-  return { vb, ib, ni: ib.length };
-}
-
-// First-website iconic Ronin Samurai aligned properly: wide Kasa hat, matte flowing Haori cloak (zero cap ring),
-// articulated striding Hakama legs & arms, and crisp shoulder-to-hip diagonal Katana & Tsuba.
-function buildRonin() {
-  const m = new MeshBuilder();
-
-  // 1. Classic wide woven-bamboo Kasa conical hat (r = 0.49m, centered & seated cleanly over brow)
-  m.lathe(0, 1.60, 0.015, [
-    [0.001,  0.245, 0],
-    [0.022,  0.236, 0],
-    [0.030,  0.215, 0],
-    [0.020,  0.200, 0],
-    [0.135,  0.132, 0],
-    [0.285,  0.042, 0],
-    [0.435, -0.044, 0],
-    [0.490, -0.078, 0],
-    [0.495, -0.086, 0],
-    [0.465, -0.090, 0],
-    [0.375, -0.070, 0],
-    [0.160, -0.008, 0],
-    [0.001,  0.036, 0],
-  ], 56, 1, 0.055, 0.0, 1.0, 1.02, 0.018, 30);
-
-  // 2. Sculpted Head & Neck tucked cleanly inside hat cavity & high kimono collar (mat = 8)
-  m.lathe(0, 0, 0.015, [
-    [0.001, 1.68, 0],
-    [0.072, 1.62, 0],
-    [0.080, 1.55, 0],
-    [0.072, 1.49, 0],
-    [0.056, 1.44, 0],
-    [0.048, 1.39, 0],
-    [0.001, 1.37, 0],
-  ], 24, 8, 0.0, 0.0, 0.88, 1.04);
-
-  // 3. Flowing Haori Cloak & Kimono Torso (mat = 2, clean tunic hem at y=0.72 with dark downward seam, zero grey bottom cap)
-  m.lathe(0, 0, 0, [
-    [0.068, 1.44, 0.00], // high kimono collar wrapping neck cleanly
-    [0.178, 1.39, 0.02], // natural cloak shoulders
-    [0.210, 1.28, 0.10], // chest drape
-    [0.188, 1.05, 0.20], // cinched waist
-    [0.205, 0.94, 0.25], // obi sash contour
-    [0.215, 0.80, 0.36], // upper haori coat flare
-    [0.220, 0.72, 0.44], // clean tunic hem
-    [0.185, 0.71, 0.30], // downward-facing shadow seam (no bright inner disk)
-    [0.001, 0.71, 0.15],
-  ], 40, 2, 0.0, 0.0, 1.08, 0.78, 0.012, 12);
-
-  // 4. Emerging Kimono Sleeves & Hands (mat = 6, rooted smoothly inside cloak shoulders)
-  m.tube([
-    [-0.165, 1.33,  0.02, 0.058],
-    [-0.205, 1.18,  0.04, 0.065],
-    [-0.210, 1.04,  0.11, 0.050],
-    [-0.192, 0.96,  0.18, 0.030],
-  ], 12, 6, -1.0, -1.0);
-  m.limb(-0.192, 0.96, 0.175, -0.188, 0.94, 0.235, 0.027, 0.021, 10, 6, -2.0);
-
-  m.tube([
-    [0.165, 1.33,  0.02, 0.058],
-    [0.205, 1.18,  0.02, 0.065],
-    [0.208, 1.02,  0.05, 0.048],
-    [0.198, 0.88,  0.09, 0.028],
-  ], 12, 6, 1.0, 1.0);
-  m.limb(0.198, 0.88, 0.09, 0.194, 0.81, 0.105, 0.026, 0.020, 10, 6, 2.0);
-
-  // 5. Articulated Striding Hakama Legs, Tied Calf Wraps & Sandals visible below the flowing cloak (mat = 4)
-  for (const side of [-1, 1]) {
-    const sx = side * 0.098;
-    const mask = side < 0 ? 1.0 : -1.0;
-    const zOff = side < 0 ? 0.025 : -0.025;
-    m.tube([
-      [sx, 0.94,  0.00 + zOff * 0.2, 0.112],
-      [sx, 0.72,  0.02 + zOff * 0.5, 0.122],
-      [sx, 0.50,  0.035 + zOff * 0.8, 0.102],
-      [sx, 0.36,  0.01 + zOff,       0.054],
-      [sx, 0.18, -0.01 + zOff,       0.045],
-      [sx, 0.06,  0.00 + zOff,       0.038],
-      [sx, 0.026, 0.08 + zOff,       0.038],
-      [sx, 0.020, 0.16 + zOff,       0.028],
-    ], 14, 4, mask, mask);
-  }
-
-  // 6. Iconic Diagonal Katana along Left Shoulder-to-Hip Plane (mat = 9, concentric Tsuba, zero chest clipping)
-  m.tube([
-    [-0.175, 1.46, -0.28, 0.014], // hilt pommel rising behind left shoulder
-    [-0.185, 1.37, -0.18, 0.015], // tsuba guard seat
-    [-0.195, 1.13,  0.08, 0.016], // scabbard passing cleanly outside hip
-    [-0.192, 0.87,  0.34, 0.012], // tapered scabbard tip
-  ], 12, 9, 0, 0);
-  m.limb(-0.184, 1.377, -0.188, -0.186, 1.363, -0.172, 0.048, 0.048, 16, 9, 0); // circular Tsuba perpendicular to blade
-
-  return m.build();
-}
-
-function getBonsaiPads() {
-  const [tx, tz] = BONSAI_BASE;
-  const ty = terrainY(tx, tz) - 0.32;
-  return {
-    tx, ty, tz,
-    pads: [
-      [tx + 2.55, ty + 2.18, tz + 0.16, 1.55, 0.32, 1.08, 0.48],
-      [tx - 2.65, ty + 2.68, tz + 0.12, 1.75, 0.35, 1.18, 0.62],
-      [tx + 1.85, ty + 3.26, tz - 0.18, 1.38, 0.30, 0.98, 0.74],
-      [tx - 1.55, ty + 3.74, tz - 0.10, 1.20, 0.27, 0.92, 0.84],
-      [tx - 0.15, ty + 4.26, tz + 0.04, 1.68, 0.34, 1.14, 0.96],
-    ],
-  };
-}
-
-function buildProps() {
-  const m = new MeshBuilder();
-  const { tx, ty, tz, pads } = getBonsaiPads();
-
-  const drawBranch = (pts, seg, mask0, mask1) => {
-    const dense = [];
-    const n = pts.length - 1;
-    const sub = 5;
-    for (let i = 0; i < n; i++) {
-      const p0 = pts[max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[min(n, i + 2)];
-      for (let s = 0; s < sub; s++) {
-        const t = s / sub, t2 = t * t, t3 = t2 * t;
-        const c = [0, 1, 2, 3].map((k) =>
-          0.5 * ((2 * p1[k]) + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3)
-        );
-        c[3] = max(0.004, c[3]);
-        dense.push(c);
-      }
-    }
-    dense.push(pts[n]);
-    m.tube(dense, seg, 3, mask0, mask1);
-  };
-
-  for (let i = 0; i < 4; i++) {
-    const a = i * (TAU / 4) + 0.45;
-    drawBranch([
-      [tx + 0.15, ty + 0.45, tz, 0.24],
-      [tx + cos(a) * 0.65, ty + 0.12, tz + sin(a) * 0.55, 0.11],
-      [tx + cos(a) * 1.25, ty - 0.18, tz + sin(a) * 0.95, 0.02],
-    ], 8, 0.0, 0.02);
-  }
-
-  drawBranch([
-    [tx + 0.18, ty, tz, 0.36],
-    [tx - 0.65, ty + 0.72, tz - 0.08, 0.25],
-    [tx - 0.25, ty + 1.52, tz + 0.08, 0.19],
-    [tx + 0.78, ty + 2.32, tz - 0.04, 0.145],
-    [tx + 0.16, ty + 3.12, tz - 0.12, 0.105],
-    [tx - 0.52, ty + 3.74, tz - 0.04, 0.072],
-    [tx - 0.18, ty + 4.18, tz + 0.04, 0.032],
-    [tx + 0.10, ty + 4.28, tz + 0.05, 0.008],
-  ], 14, 0.0, 0.96);
-
-  const boughs = [
-    [[tx - 0.18, ty + 1.65, tz + 0.06, 0.11], [tx + 0.85, ty + 1.98, tz + 0.12, 0.078], [tx + 1.95, ty + 2.08, tz + 0.16, 0.044], [tx + 2.85, ty + 2.16, tz + 0.15, 0.008]],
-    [[tx - 0.24, ty + 1.56, tz + 0.08, 0.12], [tx - 1.25, ty + 2.18, tz + 0.14, 0.082], [tx - 2.25, ty + 2.52, tz + 0.12, 0.045], [tx - 3.05, ty + 2.66, tz + 0.10, 0.008]],
-    [[tx + 0.68, ty + 2.46, tz - 0.06, 0.085], [tx + 1.38, ty + 2.95, tz - 0.14, 0.050], [tx + 2.05, ty + 3.22, tz - 0.18, 0.008]],
-    [[tx - 0.15, ty + 3.25, tz - 0.10, 0.072], [tx - 0.92, ty + 3.55, tz - 0.12, 0.042], [tx - 1.72, ty + 3.72, tz - 0.10, 0.008]],
-  ];
-  for (let bi = 0; bi < boughs.length; bi++) drawBranch(boughs[bi], 10, 0.28, pads[bi][6]);
-
-  for (const [cx, cy, cz, rx, ry, rz, swayMask] of pads) {
-    m.cloudPad(cx, cy - ry * 0.06, cz, rx * 0.20, ry * 0.26, rz * 0.20, 5, swayMask, 6, 8);
-  }
-
-  return m.build();
-}
-
-function makeWorld() {
-  rseed(303);
-
-  // 1. Dense High-Detail Grass Tile (8 rows, wraps infinitely around viewer within +/- TILE_HI/2)
-  const nHi = round(76000 * GRASS_MUL);
-  const grassHi = new Float32Array(nHi * 8);
-  for (let i = 0; i < nHi; i++) {
-    const x = rr(-TILE_HI * 0.5, TILE_HI * 0.5);
-    const z = rr(-TILE_HI * 0.5, TILE_HI * 0.5);
-    const isPlume = rnd() > 0.86;
-    const h = isPlume ? rr(1.05, 1.50) : rr(0.50, 1.15);
-    const w = rr(0.0085, 0.0155) * (1 + (1 - GRASS_MUL) * 0.35);
-    const swirl = (fbm2(x * 0.16 - 1.2, z * 0.16 + 2.8, 2) - 0.5) * 0.65;
-    const yaw = 1.18 + swirl + rr(-0.34, 0.34);
-    const seed = isPlume ? rr(0.87, 0.995) : rr(0.01, 0.84);
-    const o = i * 8;
-    grassHi[o] = x; grassHi[o + 1] = TILE_HI; grassHi[o + 2] = z; grassHi[o + 3] = h;
-    grassHi[o + 4] = yaw; grassHi[o + 5] = w; grassHi[o + 6] = rr(0.16, 0.42); grassHi[o + 7] = seed;
-  }
-
-  // 2. Broad Infinite Meadow Carpet Tile (4 rows, wraps infinitely out to +/- TILE_LO/2)
-  const nLo = round(115000 * GRASS_MUL);
-  const grassLo = new Float32Array(nLo * 8);
-  for (let i = 0; i < nLo; i++) {
-    const x = rr(-TILE_LO * 0.5, TILE_LO * 0.5);
-    const z = rr(-TILE_LO * 0.5, TILE_LO * 0.5);
-    const cl = fbm2(x * 0.18 + 3.1, z * 0.18 - 5.4, 2);
-    const h = mix(0.45, 1.28, cl) * rr(0.75, 1.25);
-    const w = rr(0.010, 0.0185) * (1 + (1 - GRASS_MUL) * 0.35);
-    const swirl = (fbm2(x * 0.14 - 1.2, z * 0.14 + 2.8, 2) - 0.5) * 0.72;
-    const yaw = 1.18 + swirl + rr(-0.38, 0.38);
-    const o = i * 8;
-    grassLo[o] = x; grassLo[o + 1] = TILE_LO; grassLo[o + 2] = z; grassLo[o + 3] = h;
-    grassLo[o + 4] = yaw; grassLo[o + 5] = w; grassLo[o + 6] = rr(0.14, 0.38); grassLo[o + 7] = rnd();
-  }
-
-  // 3. Static Moyogi Bonsai Foliage Needles (anchored directly to tree world position)
-  rseed(77);
-  const needleArr = [];
-  {
-    const { pads } = getBonsaiPads();
-    for (const [cx, cy, cz, radX, radY, radZ] of pads) {
-      const n = round(3100 * GRASS_MUL);
-      for (let i = 0; i < n; i++) {
-        const r = pow(rnd(), 0.56), a = rnd() * TAU;
-        const px = cx + cos(a) * radX * r;
-        const pz = cz + sin(a) * radZ * r;
-        const dome = sqrt(max(0, 1 - r * r));
-        const py = cy + (rnd() - 0.35) * 1.95 * radY * (0.35 + 0.65 * dome);
-        needleArr.push(px, py, pz, rr(0.24, 0.48), rr(0, TAU), rr(0.024, 0.048), -rr(0.28, 0.72), -rr(0.02, 0.98));
-      }
-    }
-  }
-  const needles = new Float32Array(needleArr);
-
-  // 4. Flock of 44 silhouette birds circling across the horizon
-  const nBirds = 44;
-  const birds = new Float32Array(nBirds * 8);
-  for (let i = 0; i < nBirds; i++) {
-    const o = i * 8;
-    birds[o] = rr(-14, 18);
-    birds[o + 1] = rr(14, 38);
-    birds[o + 2] = rr(-165, -95);
-    birds[o + 3] = rr(8, 28);
-    birds[o + 4] = rr(0, TAU);
-    birds[o + 5] = rr(0.08, 0.24) * (rnd() < 0.5 ? 1 : -1);
-    birds[o + 6] = rr(0.32, 0.72);
-    birds[o + 7] = rr(5.5, 9.5);
-  }
-
-  // 5. Atmospheric motes/fireflies/embers wrapping seamlessly around the viewer
-  const nEmbers = round(450 * GRASS_MUL);
-  const embers = new Float32Array(nEmbers * 8);
-  for (let i = 0; i < nEmbers; i++) {
-    const x = rr(-45, 45), z = rr(-45, 45);
-    const o = i * 8;
-    embers[o] = x; embers[o + 1] = rr(0.3, 4.4); embers[o + 2] = z; embers[o + 3] = rr(0.008, 0.018);
-    embers[o + 4] = rr(0, TAU); embers[o + 5] = rr(0.7, 1.5); embers[o + 6] = rr(0.4, 0.9); embers[o + 7] = 0;
-  }
-
-  return { grassHi, nHi, grassLo, nLo, needles, nNeedles: needles.length / 8, birds, nBirds, embers, nEmbers };
-}
-
-// ============================================================================
-// procedural audio: windswept grass, deep low drone, Hirajoshi pentatonic shimmer
-// ============================================================================
-let AC, OUT, muted = false;
-const VOL = 0.72;
-
-function mkSound(ac) {
-  const sr = ac.sampleRate;
-  const N = (C, o, ...to) => {
-    const n = new C(ac, o);
-    for (const d of to) n.connect(d);
-    if (n.start) n.start();
-    return n;
-  };
-  const G = (gain, ...to) => N(GainNode, { gain }, ...to);
-  const BQ = (type, frequency, Q, ...to) => N(BiquadFilterNode, { type, frequency, Q }, ...to);
-  const lfo = (frequency, depth, to) => N(OscillatorNode, { frequency }, G(depth, to));
-  const noise = (secs, f) => {
-    const n = (sr * secs) | 0;
-    const b = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: sr });
-    f(b.getChannelData(0), n); f(b.getChannelData(1), n);
-    return b;
-  };
-
-  const nb = noise(12, (d, n) => {
-    for (let i = 0, b = 0; i < n + 4096; i++) {
-      b = (b + 0.024 * (rnd() * 2 - 1)) / 1.024;
-      if (i < n) d[i] = b * 3.5;
-      else { const k = (i - n) / 4096; d[i - n] = d[i - n] * k + b * 3.5 * (1 - k); }
-    }
-  });
-  const ir = noise(5.5, (d, n) => {
-    for (let i = 0, b = 0; i < n; i++) {
-      const t = i / sr;
-      b += (rnd() * 2 - 1 - b) * (0.035 + 0.38 * exp(-t * 1.4));
-      d[i] = b * (1 - exp(-t * 22)) * exp(-t * 1.25) * (1 - i / n);
-    }
-  });
-
-  const lim = N(DynamicsCompressorNode, { threshold: -6, knee: 6, ratio: 18, attack: 0.004, release: 0.35 }, ac.destination);
-  const out = OUT = G(0, lim);
-  const wet = N(ConvolverNode, { buffer: ir }, out);
-
-  const sub = G(0.24, out);
-  N(AudioBufferSourceNode, { buffer: nb, loop: true, playbackRate: 0.72 }, BQ('lowpass', 110, 0.7, sub));
-  lfo(0.055, 0.08, sub.gain);
-
-  const windG = G(0.22, out, G(0.45, wet));
-  const windF = BQ('bandpass', 440, 0.65, windG);
-  N(AudioBufferSourceNode, { buffer: nb, loop: true, playbackRate: 1.0 }, windF);
-  lfo(0.11, 160, windF.frequency);
-  lfo(0.14, 0.08, windG.gain);
-
-  // Sparse low D-A-Bb drone
-  const pad = G(0.6, out, G(1.4, wet));
-  [73.42, 110.0, 146.83, 233.08].forEach((f, i) => {
-    const g = G(0.016 - i * 0.002, pad);
-    lfo(0.04 + i * 0.012, 0.004, g.gain);
-    N(OscillatorNode, { type: i < 2 ? 'triangle' : 'sine', frequency: f }, g);
-    N(OscillatorNode, { type: 'sine', frequency: f + rr(0.03, 0.11) }, g);
-  });
-
-  // Hirajoshi pentatonic chimes (D, E, F, A, Bb)
-  const pool = Array.from({ length: 3 }, () => {
-    const p = N(StereoPannerNode, {}, out, G(1.6, wet));
-    const g = G(0, p);
-    return { p, g, o: N(OscillatorNode, { type: 'sine' }, g) };
-  });
-  const HIRAJOSHI = [0, 2, 3, 7, 8, 12, 14, 15, 19];
-  let tNext = ac.currentTime + 2.0;
-  out.gain.setTargetAtTime(VOL, ac.currentTime, 1.2);
-
-  return (speed01) => {
-    const now = ac.currentTime, t = now + 0.05;
-    windG.gain.setTargetAtTime(0.18 + 0.18 * speed01, t, 0.35);
-    if (t > tNext) {
-      const v = pool.shift(); pool.push(v);
-      const f = 293.66 * pow(2, HIRAJOSHI[(rnd() * HIRAJOSHI.length) | 0] / 12);
-      v.p.pan.setValueAtTime(rr(-0.7, 0.7), t);
-      v.o.frequency.setValueAtTime(f, t);
-      v.g.gain.setValueAtTime(0, t);
-      v.g.gain.linearRampToValueAtTime(rr(0.018, 0.036), t + 0.04);
-      v.g.gain.setTargetAtTime(0, t + 0.06, 1.1);
-      tNext = t + rr(3.0, 8.5);
-    }
-  };
-}
-
-let tickAudio = null;
-function sound() {
-  if (!AC) { AC = new AudioContext({ latencyHint: 'playback' }); tickAudio = mkSound(AC); }
-  if (AC.state === 'suspended' && !document.hidden) AC.resume();
-}
-const mute = () => { muted = !muted; if (OUT) OUT.gain.setTargetAtTime(muted ? 0 : VOL, AC.currentTime, 0.08); };
-document.addEventListener('visibilitychange', () => { if (AC) document.hidden ? AC.suspend() : AC.resume(); });
-
-// ============================================================================
-// WebGPU renderer, 24h cycle, manual Ronin control, C-angle switcher, shortcut HUD
-// ============================================================================
-const $ = (id) => document.getElementById(id);
-const canvas = $('c'), info = $('i'), body = document.body;
-const qs = new URLSearchParams(location.search);
-
-let loaded = 0, dead = false;
-const say = (m, to, ms) => {
-  if (!dead) $('s').textContent = m;
-  const a = $('b').animate({ transform: [`scaleX(${loaded})`, `scaleX(${to})`] }, { duration: ms, fill: 'forwards', easing: 'cubic-bezier(.3,.5,.5,1)' });
-  loaded = to;
-  return new Promise((r) => { a.ready.then(() => setTimeout(r)); setTimeout(r, document.hidden ? 0 : 650); });
-};
-const fail = (m) => { throw new Error(m, { cause: 1 }); };
-
-if (!navigator.gpu) fail('This scene needs WebGPU. Try Chrome or Edge on desktop.');
-const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
-if (!adapter) fail('No WebGPU adapter found.');
-
-const hasTS = adapter.features.has('timestamp-query');
-const device = await adapter.requestDevice({ requiredFeatures: hasTS ? ['timestamp-query'] : [] });
-device.addEventListener('uncapturederror', (e) => {
-  console.error('GPU error:', e.error.message);
-  try { fetch('/__log', { method: 'POST', body: 'GPU: ' + e.error.message }).catch(() => {}); } catch {}
-});
-device.lost.then((l) => {
-  if (l.reason === 'destroyed') return;
-  if (LV < 2) { keep('earthly_ronin', LV + 1); location.reload(); }
-  dead = true; body.className = 'l e';
-  $('s').textContent = 'The graphics device was lost. Reload the page to try again.';
-});
-
-const ctx = canvas.getContext('webgpu');
-const FMT = navigator.gpu.getPreferredCanvasFormat();
-const Q = device.queue, HDR = 'rgba16float', DEPTH = 'depth32float';
-const TU = GPUTextureUsage, BU = GPUBufferUsage, SS = GPUShaderStage;
-
-async function mod(code, label) {
-  const m = device.createShaderModule({ code, label });
-  const ci = await m.getCompilationInfo();
-  for (const msg of ci.messages) {
-    if (msg.type === 'error') {
-      const line = code.split('\n')[msg.lineNum - 1] || '';
-      console.error(`[${label}] ${msg.lineNum}:${msg.linePos} ${msg.message}\n${line}`);
-    }
-  }
+// 4x4 column-major matrix math
+function mat4Identity(m = new Float32Array(16)) {
+  m.fill(0);
+  m[0] = m[5] = m[10] = m[15] = 1;
   return m;
 }
-const buf = (data, usage) => {
-  const b = device.createBuffer({ size: (data.byteLength + 3) & ~3, usage: usage | BU.COPY_DST });
-  Q.writeBuffer(b, 0, data.buffer || data, data.byteOffset || 0, data.byteLength);
-  return b;
-};
-const tex = (w, h, format, usage, samples = 1) =>
-  device.createTexture({ size: [max(1, w), max(1, h), 1], format, usage, sampleCount: samples });
-
-// ---------------------------------------------------------------- static layouts & pipelines
-const sLin = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
-const U_FLOATS = 60; // 240 bytes matching WGSL U
-const UB = new Float32Array(U_FLOATS);
-const ubo = device.createBuffer({ size: U_FLOATS * 4, usage: BU.UNIFORM | BU.COPY_DST });
-
-const VF = SS.VERTEX | SS.FRAGMENT;
-const bglScene = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: VF, buffer: {} }] });
-const bgScene = device.createBindGroup({ layout: bglScene, entries: [{ binding: 0, resource: { buffer: ubo } }] });
-const plScene = device.createPipelineLayout({ bindGroupLayouts: [bglScene] });
-
-const bglPost = device.createBindGroupLayout({
-  entries: [
-    { binding: 0, visibility: SS.FRAGMENT, buffer: {} },
-    { binding: 1, visibility: SS.FRAGMENT, texture: {} },
-    { binding: 2, visibility: SS.FRAGMENT, texture: {} },
-    { binding: 3, visibility: SS.FRAGMENT, sampler: {} },
-  ],
-});
-const plPost = device.createPipelineLayout({ bindGroupLayouts: [bglPost] });
-
-await say('Compiling 24-hour atmosphere shaders…', 0.22, 260);
-const [mSky, mSolid, mGrass, mBird, mEmber, mPost] = await Promise.all([
-  mod(W_SKY, 'sky'),
-  mod(W_SOLID, 'solid'),
-  mod(W_GRASS, 'grass'),
-  mod(W_BIRD, 'bird'),
-  mod(W_EMBER, 'ember'),
-  mod(W_POST, 'post'),
-]);
-
-const pSky = device.createRenderPipeline({
-  layout: plScene,
-  vertex: { module: mSky, entryPoint: 'vs' },
-  fragment: { module: mSky, entryPoint: 'fs', targets: [{ format: HDR }] },
-  depthStencil: { format: DEPTH, depthWriteEnabled: false, depthCompare: 'greater-equal' },
-  multisample: { count: AA },
-});
-
-const vbSolidLayout = {
-  arrayStride: 32,
-  attributes: [
-    { shaderLocation: 0, offset: 0, format: 'float32x3' },
-    { shaderLocation: 1, offset: 12, format: 'float32x3' },
-    { shaderLocation: 2, offset: 24, format: 'float32x2' },
-  ],
-};
-const pSolid = device.createRenderPipeline({
-  layout: plScene,
-  vertex: { module: mSolid, entryPoint: 'vs', buffers: [vbSolidLayout] },
-  fragment: { module: mSolid, entryPoint: 'fs', targets: [{ format: HDR }] },
-  primitive: { topology: 'triangle-list', cullMode: 'back' },
-  depthStencil: { format: DEPTH, depthWriteEnabled: true, depthCompare: 'greater' },
-  multisample: { count: AA },
-});
-const pProps = device.createRenderPipeline({
-  layout: plScene,
-  vertex: { module: mSolid, entryPoint: 'vs', buffers: [vbSolidLayout] },
-  fragment: { module: mSolid, entryPoint: 'fs', targets: [{ format: HDR }] },
-  primitive: { topology: 'triangle-list', cullMode: 'none' },
-  depthStencil: { format: DEPTH, depthWriteEnabled: true, depthCompare: 'greater' },
-  multisample: { count: AA },
-});
-
-const ibInstLayout = {
-  arrayStride: 32,
-  stepMode: 'instance',
-  attributes: [
-    { shaderLocation: 0, offset: 0, format: 'float32x4' },
-    { shaderLocation: 1, offset: 16, format: 'float32x4' },
-  ],
-};
-const grassPipe = (rows) => device.createRenderPipeline({
-  layout: plScene,
-  vertex: { module: mGrass, entryPoint: 'vs', buffers: [ibInstLayout], constants: { ROWS: rows } },
-  fragment: { module: mGrass, entryPoint: 'fs', targets: [{ format: HDR }] },
-  primitive: { topology: 'triangle-strip', cullMode: 'none' },
-  depthStencil: { format: DEPTH, depthWriteEnabled: true, depthCompare: 'greater' },
-  multisample: { count: AA },
-});
-const pGrassHi = grassPipe(8);
-const pGrassLo = grassPipe(4);
-
-const pBird = device.createRenderPipeline({
-  layout: plScene,
-  vertex: { module: mBird, entryPoint: 'vs', buffers: [ibInstLayout] },
-  fragment: { module: mBird, entryPoint: 'fs', targets: [{ format: HDR }] },
-  primitive: { topology: 'triangle-list', cullMode: 'none' },
-  depthStencil: { format: DEPTH, depthWriteEnabled: true, depthCompare: 'greater' },
-  multisample: { count: AA },
-});
-
-const ADD = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'one', dstFactor: 'one' } };
-const pEmber = device.createRenderPipeline({
-  layout: plScene,
-  vertex: { module: mEmber, entryPoint: 'vs', buffers: [ibInstLayout] },
-  fragment: { module: mEmber, entryPoint: 'fs', targets: [{ format: HDR, blend: ADD }] },
-  primitive: { topology: 'triangle-strip', cullMode: 'none' },
-  depthStencil: { format: DEPTH, depthWriteEnabled: false, depthCompare: 'greater' },
-  multisample: { count: AA },
-});
-
-const postPipe = (entry, format, add = false) => device.createRenderPipeline({
-  layout: plPost,
-  vertex: { module: mPost, entryPoint: 'vs' },
-  fragment: { module: mPost, entryPoint: entry, targets: [{ format, blend: add ? ADD : undefined }] },
-});
-const pDown0 = postPipe('fsDown0', HDR);
-const pDown = postPipe('fsDown', HDR);
-const pUp = postPipe('fsUp', HDR, true);
-const pPost = postPipe('fsPost', FMT);
-
-// ---------------------------------------------------------------- build procedural world
-await say('Sculpting samurai & Moyogi bonsai…', 0.48, 360);
-const terr = buildTerrainMesh();
-const props = buildProps();
-const ronin = buildRonin();
-const vbTerr = buf(terr.vb, BU.VERTEX), ibTerr = buf(terr.ib, BU.INDEX);
-const vbProps = buf(props.vb, BU.VERTEX), ibProps = buf(props.ib, BU.INDEX);
-const vbRonin = buf(ronin.vb, BU.VERTEX), ibRonin = buf(ronin.ib, BU.INDEX);
-
-await say('Growing endless grass & bonsai…', 0.78, 520);
-const world = makeWorld();
-const ibGrassHi = buf(world.grassHi, BU.VERTEX);
-const ibGrassLo = buf(world.grassLo, BU.VERTEX);
-const ibNeedles = buf(world.needles, BU.VERTEX);
-const ibBirds = buf(world.birds, BU.VERTEX);
-const ibEmbers = buf(world.embers, BU.VERTEX);
-
-// ---------------------------------------------------------------- real-world time & 24h cycle + Camera Angles (cycled with C)
-const SUN_RAD = 0.072;
-const MOON_RAD = 0.048;
-const DAY_SPEED = 0.28; // timelapse hours per second (~85s full 24h cycle)
-const nowRealHours = () => {
-  const d = new Date();
-  return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600 + d.getMilliseconds() / 3600000;
-};
-let realTimeClock = !qs.has('hour') && qs.get('pause') !== '1';
-let hours = qs.has('hour') ? ((Number(qs.get('hour')) % 24) + 24) % 24 : nowRealHours();
-let timePaused = qs.get('pause') === '1';
-
-const phaseName = (h) => {
-  if (h >= 21.5 || h < 4.5) return 'Night';
-  if (h < 7.2) return 'Dawn';
-  if (h < 11.2) return 'Morning';
-  if (h < 14.5) return 'Midday';
-  if (h < 17.2) return 'Afternoon';
-  if (h < 19.3) return 'Evening Sunset';
-  return 'Twilight Moonrise';
-};
-
-const ANGLES = [
-  { name: 'Epic Horizon',       dist: 8.6,  relYaw:  0.18, pit:  0.03, targetY: 1.32, fov: 46, chase: false },
-  { name: 'Samurai Follow',     dist: 4.5,  relYaw:  0.16, pit: -0.09, targetY: 1.38, fov: 50, chase: true  },
-  { name: 'Blade & Hat Profile',dist: 3.5,  relYaw:  0.26, pit:  0.03, targetY: 1.30, fov: 44, chase: false },
-  { name: 'Meadow Worm’s-Eye',  dist: 4.6,  relYaw: -0.48, pit:  0.14, targetY: 1.46, fov: 50, chase: false },
-  { name: 'Bonsai Sanctuary',   dist: 0,    eye: [-16.2, -10.8], look: [-3.0, -16.8], targetY: 1.6, fov: 46, chase: false },
-  { name: 'Skyline Overlook',   dist: 24.5, relYaw: -0.52, pit: -0.26, targetY: 1.20, fov: 52, chase: false },
-];
-
-let camIdx = clamp((Number(qs.get('pose')) || 1) - 1, 0, ANGLES.length - 1);
-let orbitYaw = 0, orbitPit = 0, zoomMul = 1.0, fovNow = 46;
-let freeFly = false;
-
-// Ronin manual state (zero automatic movement, infinite free roaming anywhere across hills & peaks)
-const initRx = qs.has('rx') ? Number(qs.get('rx')) : -1.4;
-const initRz = qs.has('rz') ? Number(qs.get('rz')) : -11.5;
-const R = {
-  x: initRx,
-  z: initRz,
-  y: terrainY(initRx, initRz) - 0.03,
-  yaw: 1.15,
-  vx: 0,
-  vz: 0,
-  walkPhase: qs.has('walk') ? Number(qs.get('walk')) : 0,
-  walkBlend: qs.has('walk') ? 1 : 0,
-};
-
-const F = new Float64Array(16);
-const CX = 0, CY = 1, CZ = 2, YAW = 3, PIT = 4, VX = 5, VY = 6, VZ = 7, TIME = 8, LAST = 9, GPU = 10;
-
-function angleCamGoal(idx) {
-  const a = ANGLES[idx];
-  if (a.eye) {
-    const ey = terrainY(a.eye[0], a.eye[1]) + 1.5;
-    const lx = mix(a.look[0], R.x, 0.25), lz = mix(a.look[1], R.z, 0.25);
-    const ly = terrainY(lx, lz) + 2.4;
-    const dx = lx - a.eye[0], dy = ly - ey, dz = lz - a.eye[1];
-    const yaw = atan2(dx, -dz) + orbitYaw;
-    const pit = clamp(atan2(dy, hypot(dx, dz)) + orbitPit, -1.35, 1.35);
-    return { cx: a.eye[0], cy: ey, cz: a.eye[1], yaw, pit, fov: a.fov };
+function mat4Perspective(fovRad, aspect, near, far, out = new Float32Array(16)) {
+  const f = 1 / tan(fovRad * 0.5);
+  const nf = 1 / (near - far);
+  out.fill(0);
+  out[0] = f / aspect;
+  out[5] = f;
+  out[10] = (far + near) * nf;
+  out[11] = -1;
+  out[14] = 2 * far * near * nf;
+  return out;
+}
+function mat4LookAt(eye, target, up, out = new Float32Array(16)) {
+  let zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
+  let len = hypot(zx, zy, zz) || 1;
+  zx /= len; zy /= len; zz /= len;
+  let xx = up[1] * zz - up[2] * zy;
+  let xy = up[2] * zx - up[0] * zz;
+  let xz = up[0] * zy - up[1] * zx;
+  len = hypot(xx, xy, xz) || 1;
+  xx /= len; xy /= len; xz /= len;
+  const yx = zy * xz - zz * xy;
+  const yy = zz * xx - zx * xz;
+  const yz = zx * xy - zy * xx;
+  out[0] = xx; out[1] = yx; out[2] = zx; out[3] = 0;
+  out[4] = xy; out[5] = yy; out[6] = zy; out[7] = 0;
+  out[8] = xz; out[9] = yz; out[10] = zz; out[11] = 0;
+  out[12] = -(xx * eye[0] + xy * eye[1] + xz * eye[2]);
+  out[13] = -(yx * eye[0] + yy * eye[1] + yz * eye[2]);
+  out[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
+  out[15] = 1;
+  return out;
+}
+function mat4Mul(a, b, out = new Float32Array(16)) {
+  for (let c = 0; c < 4; c++) {
+    const b0 = b[c * 4], b1 = b[c * 4 + 1], b2 = b[c * 4 + 2], b3 = b[c * 4 + 3];
+    out[c * 4] = a[0] * b0 + a[4] * b1 + a[8] * b2 + a[12] * b3;
+    out[c * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9] * b2 + a[13] * b3;
+    out[c * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+    out[c * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
   }
-  const baseYaw = (a.chase ? PI - R.yaw : 0) + a.relYaw + orbitYaw;
-  const pit = clamp(a.pit + orbitPit, -1.35, 1.35);
-  const d = a.dist * zoomMul;
-  const tx = R.x, ty = R.y + a.targetY, tz = R.z;
-  const cp = cos(pit), sp = sin(pit), sy = sin(baseYaw), cy = cos(baseYaw);
-  const fx = sy * cp, fy = sp, fz = -cy * cp;
-  const cx = tx - fx * d;
-  const cz = tz - fz * d;
-  let cyPos = ty - fy * d;
-  const pad = idx === 3 ? 0.42 : 1.25;
-  let minGround = max(terrainY(cx, cz), terrainY(cx + cy * 1.2, cz + sy * 1.2), terrainY(cx - cy * 1.2, cz - sy * 1.2)) + pad;
-  for (const s of [0.15, 0.35, 0.55, 0.75, 0.90]) {
-    const reqY = terrainY(mix(cx, tx, s), mix(cz, tz, s)) + pad;
-    if (reqY > minGround) minGround = reqY;
-  }
-  let outPit = pit;
-  if (cyPos < minGround) {
-    cyPos = minGround;
-    outPit = clamp(atan2(ty - cyPos, hypot(tx - cx, tz - cz)), -1.35, 1.35);
-  }
-  return { cx, cy: cyPos, cz, yaw: baseYaw, pit: outPit, fov: a.fov };
+  return out;
+}
+function mat4Invert(m, out = new Float32Array(16)) {
+  const m00 = m[0], m01 = m[1], m02 = m[2], m03 = m[3];
+  const m10 = m[4], m11 = m[5], m12 = m[6], m13 = m[7];
+  const m20 = m[8], m21 = m[9], m22 = m[10], m23 = m[11];
+  const m30 = m[12], m31 = m[13], m32 = m[14], m33 = m[15];
+  const b00 = m00 * m11 - m01 * m10, b01 = m00 * m12 - m02 * m10;
+  const b02 = m00 * m13 - m03 * m10, b03 = m01 * m12 - m02 * m11;
+  const b04 = m01 * m13 - m03 * m11, b05 = m02 * m13 - m03 * m12;
+  const b06 = m20 * m31 - m21 * m30, b07 = m20 * m32 - m22 * m30;
+  const b08 = m20 * m33 - m23 * m30, b09 = m21 * m32 - m22 * m31;
+  const b10 = m21 * m33 - m23 * m31, b11 = m22 * m33 - m23 * m32;
+  let det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
+  if (!det) return null;
+  det = 1 / det;
+  out[0] = (m11 * b11 - m12 * b10 + m13 * b09) * det;
+  out[1] = (m02 * b10 - m01 * b11 - m03 * b09) * det;
+  out[2] = (m31 * b05 - m32 * b04 + m33 * b03) * det;
+  out[3] = (m22 * b04 - m21 * b05 - m23 * b03) * det;
+  out[4] = (m12 * b08 - m10 * b11 - m13 * b07) * det;
+  out[5] = (m00 * b11 - m02 * b08 + m03 * b07) * det;
+  out[6] = (m32 * b02 - m30 * b05 - m33 * b01) * det;
+  out[7] = (m20 * b05 - m22 * b02 + m23 * b01) * det;
+  out[8] = (m10 * b10 - m11 * b08 + m13 * b06) * det;
+  out[9] = (m01 * b08 - m00 * b10 - m03 * b06) * det;
+  out[10] = (m30 * b04 - m31 * b02 + m33 * b00) * det;
+  out[11] = (m21 * b02 - m20 * b04 - m23 * b00) * det;
+  out[12] = (m11 * b07 - m10 * b09 - m12 * b06) * det;
+  out[13] = (m00 * b09 - m01 * b07 + m02 * b06) * det;
+  out[14] = (m31 * b01 - m30 * b03 - m32 * b00) * det;
+  out[15] = (m20 * b03 - m21 * b01 + m22 * b00) * det;
+  return out;
 }
 
-function selectAngle(idx, snap = false) {
-  camIdx = ((idx % ANGLES.length) + ANGLES.length) % ANGLES.length;
-  freeFly = false;
-  orbitYaw = 0; orbitPit = 0; zoomMul = 1.0;
-  if (snap) {
-    const g = angleCamGoal(camIdx);
-    F[CX] = g.cx; F[CY] = g.cy; F[CZ] = g.cz;
-    F[YAW] = g.yaw; F[PIT] = g.pit; fovNow = g.fov;
-  }
+function unprojectPoint(ndcX, ndcY, ndcZ, invVP, out = [0, 0, 0]) {
+  const x = invVP[0] * ndcX + invVP[4] * ndcY + invVP[8] * ndcZ + invVP[12];
+  const y = invVP[1] * ndcX + invVP[5] * ndcY + invVP[9] * ndcZ + invVP[13];
+  const z = invVP[2] * ndcX + invVP[6] * ndcY + invVP[10] * ndcZ + invVP[14];
+  const w = invVP[3] * ndcX + invVP[7] * ndcY + invVP[11] * ndcZ + invVP[15] || 1;
+  out[0] = x / w; out[1] = y / w; out[2] = z / w;
+  return out;
 }
 
-// ---------------------------------------------------------------- resize & MSAA render targets (crisp native HiDPI, no blurry downscale)
-let W = 0, H = 0, DW = 0, DH = 0;
-const det = [1.0, 0.85, 0.7][LV];
-let tMsaa, vMsaa, tHdr, vHdr, tDepth, vDepth, tBlm = [], vBlm = [];
-let bgDown = [], bgUp = [], bgPost;
-let passScene, bloomPass = [], passPost;
-const colorAtt = (view, clear, resolveTarget) => ({
-  view, resolveTarget, loadOp: clear ? 'clear' : 'load', storeOp: 'store', clearValue: [0, 0, 0, 0],
-});
-
-function makePostBG(srcV, auxV) {
-  return device.createBindGroup({
-    layout: bglPost,
-    entries: [
-      { binding: 0, resource: { buffer: ubo } },
-      { binding: 1, resource: srcV },
-      { binding: 2, resource: auxV },
-      { binding: 3, resource: sLin },
-    ],
-  });
+function projectPoint(p, vp, out = [0, 0, 0]) {
+  const w = vp[3] * p[0] + vp[7] * p[1] + vp[11] * p[2] + vp[15];
+  if (w <= 0.001) { out[0] = 0; out[1] = 0; out[2] = -1; return out; }
+  out[0] = (vp[0] * p[0] + vp[4] * p[1] + vp[8] * p[2] + vp[12]) / w;
+  out[1] = (vp[1] * p[0] + vp[5] * p[1] + vp[9] * p[2] + vp[13]) / w;
+  out[2] = (vp[2] * p[0] + vp[6] * p[1] + vp[10] * p[2] + vp[14]) / w;
+  return out;
 }
 
-function rebuildTargets() {
-  if (tHdr) { tHdr.destroy(); tDepth.destroy(); if (tMsaa) tMsaa.destroy(); tBlm.forEach((t) => t.destroy()); }
-  tHdr = tex(W, H, HDR, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING);
-  vHdr = tHdr.createView();
-  tDepth = tex(W, H, DEPTH, TU.RENDER_ATTACHMENT, AA);
-  vDepth = tDepth.createView();
-  if (AA > 1) {
-    tMsaa = tex(W, H, HDR, TU.RENDER_ATTACHMENT, AA);
-    vMsaa = tMsaa.createView();
+// ============================================================================
+// Procedural Web Audio: golden-hour breeze, airy flute, bleats, wool & pops
+// ============================================================================
+const AudioEngine = (() => {
+  let ac = null, master = null, wet = null, noiseBuf = null;
+  let windGain = null, windFilter = null;
+  let stretchGain = null, stretchOsc = null, stretchFilt = null;
+  let inflateGain = null, inflateOsc = null;
+  let fluteTimer = 2.5, bleatTimer = 9.0;
+  let muted = false, active = false, ready = false;
+  const VOL = 0.72;
+  const listeners = new Set();
+
+  // D major pentatonic (D, E, F#, A, B) across octaves for pastoral flute
+  const FLUTE_NOTES = [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99, 880.0];
+  const PHRASES = [
+    [3, 4, 5, 4, 2],
+    [5, 6, 7, 5, 3],
+    [2, 3, 4, 2, 0],
+    [4, 5, 6, 5],
+    [0, 2, 3, 4, 3],
+  ];
+
+  function notify() {
+    for (const fn of listeners) fn({ ready, active: active && !muted, muted });
   }
 
-  tBlm = []; vBlm = [];
-  let bw = max(2, W >> 1), bh = max(2, H >> 1);
-  for (let i = 0; i < 5; i++) {
-    const bt = tex(bw, bh, HDR, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING);
-    tBlm.push(bt);
-    vBlm.push(bt.createView());
-    bw = max(2, bw >> 1); bh = max(2, bh >> 1);
-  }
-  bgDown = [makePostBG(vHdr, vHdr)];
-  for (let i = 0; i < 4; i++) bgDown.push(makePostBG(vBlm[i], vHdr));
-  bgUp = [];
-  for (let i = 0; i < 4; i++) bgUp.push(makePostBG(vBlm[4 - i], vHdr));
-  bgPost = makePostBG(vHdr, vBlm[0]);
-
-  passScene = {
-    colorAttachments: [AA > 1 ? colorAtt(vMsaa, true, vHdr) : colorAtt(vHdr, true)],
-    depthStencilAttachment: { view: vDepth, depthLoadOp: 'clear', depthStoreOp: 'discard', depthClearValue: 0 },
-  };
-  bloomPass = [];
-  for (let i = 0; i < 5; i++) bloomPass.push({ colorAttachments: [colorAtt(vBlm[i], true)] });
-  for (let i = 0; i < 4; i++) bloomPass.push({ colorAttachments: [colorAtt(vBlm[3 - i], false)] });
-  passPost = { colorAttachments: [colorAtt(undefined, false)] };
-}
-
-function resize() {
-  const dpr = Math.min(devicePixelRatio || 1, 2);
-  DW = Math.max(1, Math.round(innerWidth * dpr));
-  DH = Math.max(1, Math.round(innerHeight * dpr));
-  const qw = Number(qs.get('w')), qh = Number(qs.get('h'));
-  if (qw > 0 && qh > 0) {
-    W = qw; H = qh;
-  } else {
-    W = DW;
-    H = DH;
-  }
-  canvas.width = W; canvas.height = H;
-  ctx.configure({ device, format: FMT, usage: TU.RENDER_ATTACHMENT | TU.COPY_SRC, alphaMode: 'opaque' });
-  rebuildTargets();
-}
-
-// ---------------------------------------------------------------- GPU timestamp queries & frustum culling
-const qSet = hasTS ? device.createQuerySet({ type: 'timestamp', count: 2 }) : null;
-const qResolve = hasTS ? device.createBuffer({ size: 16, usage: BU.QUERY_RESOLVE | BU.COPY_SRC }) : null;
-const qRead = hasTS ? device.createBuffer({ size: 16, usage: BU.MAP_READ | BU.COPY_DST }) : null;
-let qPending = false, dynT = 0, dynN = 0, dynG = 0, dynGN = 0;
-
-const planes = new Float32Array(24);
-function extractPlanes(vp) {
-  for (let i = 0; i < 4; i++) {
-    planes[i] = vp[i * 4 + 3] + vp[i * 4];
-    planes[4 + i] = vp[i * 4 + 3] - vp[i * 4];
-    planes[8 + i] = vp[i * 4 + 3] + vp[i * 4 + 1];
-    planes[12 + i] = vp[i * 4 + 3] - vp[i * 4 + 1];
-    planes[16 + i] = vp[i * 4 + 2];
-    planes[20 + i] = vp[i * 4 + 3] - vp[i * 4 + 2];
-  }
-}
-function cellVisible(cx, cz, loY, hiY, rPad) {
-  const cy = (loY + hiY) * 0.5, ry = (hiY - loY) * 0.5 + 1.0;
-  for (let p = 0; p < 6; p++) {
-    const a = planes[p * 4], b = planes[p * 4 + 1], c = planes[p * 4 + 2], d = planes[p * 4 + 3];
-    if (a * cx + b * cy + c * cz + d < -(abs(a) * rPad + abs(b) * ry + abs(c) * rPad)) return false;
-  }
-  return true;
-}
-
-// ---------------------------------------------------------------- celestial sun & moon arcs over 24 hours
-function updateCelestial(hr) {
-  // Natural solar path: Dawn horizon (05:15) -> high sunlit sky (12:30, ~44 deg) -> Evening sunset ridge (18:30)
-  const su = clamp((hr - 5.2) / 13.6, 0, 1);
-  const sunEl = 0.04 + sin(su * PI) * 0.72;
-  const sunAz = mix(-0.34, 0.22, su);
-  const sdx = sin(sunAz) * cos(sunEl), sdy = sin(sunEl), sdz = -cos(sunAz) * cos(sunEl);
-  const sl = hypot(sdx, sdy, sdz) || 1;
-  UB[32] = sdx / sl; UB[33] = sdy / sl; UB[34] = sdz / sl; UB[35] = SUN_RAD;
-
-  // Natural nocturnal Moon path rising gracefully over the evening/night ridge
-  const mHr = hr < 12 ? hr + 24 : hr;
-  const mu = clamp((mHr - 19.0) / 10.4, 0, 1);
-  const moonEl = 0.14 + sin(mu * PI) * 0.34;
-  const moonAz = mix(0.08, 0.28, mu);
-  const mdx = sin(moonAz) * cos(moonEl), mdy = sin(moonEl), mdz = -cos(moonAz) * cos(moonEl);
-  const ml = hypot(mdx, mdy, mdz) || 1;
-  UB[52] = mdx / ml; UB[53] = mdy / ml; UB[54] = mdz / ml; UB[55] = MOON_RAD;
-
-  const sunVis = sstep(4.9, 5.6, hr) * (1.0 - sstep(18.5, 19.2, hr));
-  const moonVis = sstep(18.8, 19.8, mHr) * (1.0 - sstep(28.5, 29.6, mHr));
-  const dayLight = sunVis * (0.18 + 0.82 * sin(su * PI));
-  return { sunVis, moonVis, dayLight };
-}
-
-// ---------------------------------------------------------------- render frame
-const submitList = [null];
-let frameIdx = 0;
-let shotName = qs.get('shot') || '';
-let shotTaken = false;
-
-function render() {
-  const yaw = F[YAW], pit = F[PIT];
-  const cp = cos(pit), sp = sin(pit), sy = sin(yaw), cy = cos(yaw);
-  const fx = sy * cp, fy = sp, fz = -cy * cp;
-  const rx = cy, ry = 0, rz = sy;
-  const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
-
-  const aspect = W / H;
-  const tanHalf = Math.tan(fovNow * (PI / 360));
-  const f = 1.0 / tanHalf;
-  const near = 0.15;
-
-  const cx = F[CX], cyPos = F[CY], cz = F[CZ];
-  const tx = -(rx * cx + ry * cyPos + rz * cz);
-  const ty = -(ux * cx + uy * cyPos + uz * cz);
-  const tz = (fx * cx + fy * cyPos + fz * cz);
-
-  const sx = f / aspect;
-  UB[0] = rx * sx; UB[4] = ry * sx; UB[8]  = rz * sx; UB[12] = tx * sx;
-  UB[1] = ux * f;  UB[5] = uy * f;  UB[9]  = uz * f;  UB[13] = ty * f;
-  UB[2] = 0;       UB[6] = 0;       UB[10] = 0;       UB[14] = near;
-  UB[3] = fx;      UB[7] = fy;      UB[11] = fz;      UB[15] = -tz;
-
-  const drawDist = 72.0 * det;
-  UB[16] = cx; UB[17] = cyPos; UB[18] = cz; UB[19] = F[TIME];
-  UB[20] = fx; UB[21] = fy;    UB[22] = fz; UB[23] = tanHalf;
-  UB[24] = rx; UB[25] = ry;    UB[26] = rz; UB[27] = aspect;
-  UB[28] = ux; UB[29] = uy;    UB[30] = uz; UB[31] = drawDist;
-
-const climateWind = (hr) => {
-  const h = ((hr % 24) + 24) % 24;
-  // Calm crisp dawn/night (~0.55) -> rising morning breeze (~0.85) -> gusty sunny afternoon/sunset (~1.42)
-  return 0.88 - 0.34 * cos((h - 4.0) * (TAU / 24)) + 0.18 * sin((h - 12.0) * (TAU / 12));
-};
-
-  const cel = updateCelestial(hours);
-  const cw = climateWind(hours);
-  UB[36] = 1.04; UB[37] = mix(0.10, 0.05, cel.dayLight); UB[38] = 1.0; UB[39] = cel.dayLight;
-  UB[40] = R.x; UB[41] = R.y; UB[42] = R.z; UB[43] = R.yaw;
-  UB[44] = hours / 24.0; UB[45] = hours; UB[46] = cel.sunVis; UB[47] = cel.moonVis;
-  const slopeFwd = terrainY(R.x + sin(R.yaw) * 0.6, R.z + cos(R.yaw) * 0.6) - terrainY(R.x, R.z);
-  UB[48] = R.walkPhase; UB[49] = R.walkBlend; UB[50] = sin(F[TIME] * 1.4); UB[51] = clamp(slopeFwd, -0.35, 0.35);
-  UB[56] = round(cx / TERRAIN_STEP) * TERRAIN_STEP;
-  UB[57] = round(cz / TERRAIN_STEP) * TERRAIN_STEP;
-  UB[58] = cw;
-  UB[59] = 0;
-
-  Q.writeBuffer(ubo, 0, UB);
-  extractPlanes(UB);
-
-  const enc = device.createCommandEncoder();
-  const doTS = hasTS && !qPending && (frameIdx & 7) === 0;
-  if (doTS) {
-    passScene.timestampWrites = { querySet: qSet, beginningOfPassWriteIndex: 0 };
-    passPost.timestampWrites = { querySet: qSet, endOfPassWriteIndex: 1 };
-  } else {
-    passScene.timestampWrites = undefined;
-    passPost.timestampWrites = undefined;
+  function makeNoiseBuffer(ctx, secs, shape) {
+    const sr = ctx.sampleRate;
+    const n = (sr * secs) | 0;
+    const b = ctx.createBuffer(2, n, sr);
+    for (let ch = 0; ch < 2; ch++) shape(b.getChannelData(ch), n, sr, ch);
+    return b;
   }
 
-  let rp = enc.beginRenderPass(passScene);
-  rp.setBindGroup(0, bgScene);
-  rp.setPipeline(pSolid);
-  rp.setVertexBuffer(0, vbTerr); rp.setIndexBuffer(ibTerr, 'uint32');
-  rp.drawIndexed(terr.ni);
-  rp.setVertexBuffer(0, vbRonin); rp.setIndexBuffer(ibRonin, 'uint32');
-  rp.drawIndexed(ronin.ni);
+  function initGraph() {
+    if (ac) return;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    ac = new Ctx({ latencyHint: 'playback' });
 
-  rp.setPipeline(pProps);
-  rp.setVertexBuffer(0, vbProps); rp.setIndexBuffer(ibProps, 'uint32');
-  rp.drawIndexed(props.ni);
+    const comp = ac.createDynamicsCompressor();
+    comp.threshold.value = -8;
+    comp.knee.value = 8;
+    comp.ratio.value = 10;
+    comp.attack.value = 0.005;
+    comp.release.value = 0.35;
+    comp.connect(ac.destination);
 
-  // Infinite toroidal wrapping grass around viewer + static Moyogi bonsai pine needle rosettes
-  rp.setPipeline(pGrassHi);
-  rp.setVertexBuffer(0, ibGrassHi);
-  rp.draw(18, world.nHi);
+    master = ac.createGain();
+    master.gain.value = 0;
+    master.connect(comp);
 
-  rp.setPipeline(pGrassLo);
-  rp.setVertexBuffer(0, ibGrassLo);
-  rp.draw(10, world.nLo);
-  if (world.nNeedles) {
-    rp.setVertexBuffer(0, ibNeedles);
-    rp.draw(10, world.nNeedles);
-  }
-
-  rp.setPipeline(pBird);
-  rp.setVertexBuffer(0, ibBirds);
-  rp.draw(6, world.nBirds);
-
-  rp.setPipeline(pSky);
-  rp.draw(3);
-
-  if (world.nEmbers) {
-    rp.setPipeline(pEmber);
-    rp.setVertexBuffer(0, ibEmbers);
-    rp.draw(4, world.nEmbers);
-  }
-  rp.end();
-
-  for (let i = 0; i < 5; i++) {
-    rp = enc.beginRenderPass(bloomPass[i]);
-    rp.setPipeline(i === 0 ? pDown0 : pDown);
-    rp.setBindGroup(0, bgDown[i]);
-    rp.draw(3);
-    rp.end();
-  }
-  for (let i = 0; i < 4; i++) {
-    rp = enc.beginRenderPass(bloomPass[5 + i]);
-    rp.setPipeline(pUp);
-    rp.setBindGroup(0, bgUp[i]);
-    rp.draw(3);
-    rp.end();
-  }
-
-  const swapTex = ctx.getCurrentTexture();
-  passPost.colorAttachments[0].view = swapTex.createView();
-  rp = enc.beginRenderPass(passPost);
-  rp.setPipeline(pPost);
-  rp.setBindGroup(0, bgPost);
-  rp.draw(3);
-  rp.end();
-
-  if (doTS) {
-    enc.resolveQuerySet(qSet, 0, 2, qResolve, 0);
-    enc.copyBufferToBuffer(qResolve, 0, qRead, 0, 16);
-  }
-
-  let shotBuf = null, shotBpr = 0;
-  if (shotName && !shotTaken && frameIdx >= 8) {
-    shotTaken = true;
-    shotBpr = Math.ceil((W * 4) / 256) * 256;
-    shotBuf = device.createBuffer({ size: shotBpr * H, usage: BU.MAP_READ | BU.COPY_DST });
-    enc.copyTextureToBuffer({ texture: swapTex }, { buffer: shotBuf, bytesPerRow: shotBpr }, [W, H]);
-  }
-
-  submitList[0] = enc.finish();
-  Q.submit(submitList);
-
-  if (doTS) {
-    qPending = true;
-    qRead.mapAsync(GPUMapMode.READ).then(() => {
-      const t = new BigInt64Array(qRead.getMappedRange());
-      const ms = Number(t[1] - t[0]) * 1e-6;
-      qRead.unmap();
-      qPending = false;
-      if (ms > 0 && ms < 200) { F[GPU] = ms; dynG += ms; dynGN++; }
-    }, () => { qPending = false; });
-  }
-  if (shotBuf) saveShot(shotBuf, shotBpr);
-  frameIdx++;
-}
-
-async function saveShot(buf, bpr) {
-  await buf.mapAsync(GPUMapMode.READ);
-  const src = new Uint8Array(buf.getMappedRange());
-  const img = new ImageData(W, H);
-  const bgra = FMT === 'bgra8unorm';
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const s = y * bpr + x * 4, d = (y * W + x) * 4;
-      img.data[d] = src[s + (bgra ? 2 : 0)];
-      img.data[d + 1] = src[s + 1];
-      img.data[d + 2] = src[s + (bgra ? 0 : 2)];
-      img.data[d + 3] = 255;
-    }
-  }
-  buf.unmap();
-  buf.destroy();
-  const oc = new OffscreenCanvas(W, H);
-  oc.getContext('2d').putImageData(img, 0, 0);
-  const blob = await oc.convertToBlob({ type: 'image/png' });
-  await fetch('/__shot?name=' + encodeURIComponent(shotName), { method: 'POST', body: blob });
-  document.title = 'SHOT DONE';
-}
-
-// ---------------------------------------------------------------- controls & frame loop (zero UI buttons!)
-let kf = 0, kb = 0, kl = 0, kr = 0, ku = 0, kd = 0, ks = 0, tBack = 0, tFwd = 0;
-let mdx = 0, mdy = 0, lkx = 0, lky = 0, l2x = 0, l2y = 0;
-let hud = qs.get('hud') === '1', hN = 0, hT = 0;
-if (hud) info.className = 'on';
-
-const wrapAngle = (a) => ((a + PI) % TAU + TAU) % TAU - PI;
-const fmtClock = (hr) => {
-  const mTotal = Math.floor(((hr % 24 + 24) % 24) * 60);
-  const hh = String(Math.floor(mTotal / 60)).padStart(2, '0');
-  const mm = String(mTotal % 60).padStart(2, '0');
-  return `${hh}:${mm}`;
-};
-
-function frame(now) {
-  requestAnimationFrame(frame);
-  const dtr = now - F[LAST];
-  F[LAST] = now;
-  const dt = min(dtr / 1000, 0.1);
-  F[TIME] += dt;
-
-  // Sync live with local real-world clock OR run 24h timelapse + manual [ / ] time scrub
-  if (tFwd - tBack !== 0) {
-    realTimeClock = false;
-    hours = ((hours + (tFwd - tBack) * 2.4 * dt) % 24 + 24) % 24;
-  } else if (realTimeClock) {
-    hours = nowRealHours();
-  } else if (!timePaused) {
-    hours = (hours + DAY_SPEED * dt) % 24;
-  }
-
-  // Native HiDPI kept crisp cleanly; only GPU timestamps sampled when available
-  if (0) {
-    dynT += dtr;
-  }
-
-  // Mouse look smoothing
-  const kq = 1 - exp(-dt * 28);
-  lkx += mdx * 0.0022; lky += mdy * 0.0022; mdx = 0; mdy = 0;
-  const ax = lkx * kq, ay = lky * kq; lkx -= ax; lky -= ay; l2x += ax; l2y += ay;
-  const dyw = l2x * kq, dpt = l2y * kq; l2x -= dyw; l2y -= dpt;
-
-  const mf = kf - kb, mr = kr - kl, mu = ku - kd;
-
-  if (freeFly) {
-    // Free-Fly exploration camera
-    F[YAW] += dyw;
-    F[PIT] = clamp(F[PIT] - dpt, -1.52, 1.52);
-    const sp = ks ? 16 : 6.0;
-    const k = 1 - exp(-dt * 6.0);
-    const sy = sin(F[YAW]), cy = cos(F[YAW]), cp = cos(F[PIT]), spt = sin(F[PIT]);
-    const dirX = sy * cp * mf + cy * mr;
-    const dirY = spt * mf + mu;
-    const dirZ = -cy * cp * mf + sy * mr;
-    F[VX] += (dirX * sp - F[VX]) * k;
-    F[VY] += (dirY * sp - F[VY]) * k;
-    F[VZ] += (dirZ * sp - F[VZ]) * k;
-    // Infinite Free-Fly exploration camera anywhere across the world
-    F[CX] += F[VX] * dt;
-    F[CZ] += F[VZ] * dt;
-    const floorY = terrainY(F[CX], F[CZ]) + 0.9;
-    F[CY] = clamp(F[CY] + F[VY] * dt, floorY, 180);
-    R.walkBlend *= exp(-dt * 8.0);
-    R.vx *= exp(-dt * 8.0);
-    R.vz *= exp(-dt * 8.0);
-  } else {
-    // Manual Ronin control ONLY (camera orbits smoothly, WASD/Arrows move the Ronin infinitely!)
-    orbitYaw += dyw;
-    orbitPit = clamp(orbitPit - dpt, -0.75, 0.75);
-
-    const kR = 1 - exp(-dt * 9.0);
-    let moveX = sin(F[YAW]) * mf + cos(F[YAW]) * mr;
-    let moveZ = -cos(F[YAW]) * mf + sin(F[YAW]) * mr;
-    const mag = hypot(moveX, moveZ);
-    const targetSp = ks ? 8.8 : 3.8;
-    if (mag > 0.01) {
-      moveX /= mag; moveZ /= mag;
-      R.vx += (moveX * targetSp - R.vx) * kR;
-      R.vz += (moveZ * targetSp - R.vz) * kR;
-    } else {
-      R.vx += -R.vx * kR;
-      R.vz += -R.vz * kR;
-    }
-    const rSpeed = hypot(R.vx, R.vz);
-    if (rSpeed > 0.06) {
-      const targetYaw = atan2(R.vx, R.vz);
-      R.yaw += wrapAngle(targetYaw - R.yaw) * (1 - exp(-dt * 9.5));
-      R.walkPhase += rSpeed * dt * 1.45;
-    }
-    const targetBlend = qs.has('walk') ? 1 : clamp(rSpeed / 3.0, 0, 1);
-    R.walkBlend += (targetBlend - R.walkBlend) * (1 - exp(-dt * 12.0));
-    R.x += R.vx * dt;
-    R.z += R.vz * dt;
-    R.y = terrainY(R.x, R.z) - 0.03;
-
-    // Smooth camera glide to selected C angle framing the Ronin
-    const g = angleCamGoal(camIdx);
-    const kc = 1 - exp(-dt * 7.5);
-    F[CX] = mix(F[CX], g.cx, kc);
-    F[CY] = mix(F[CY], g.cy, kc);
-    F[CZ] = mix(F[CZ], g.cz, kc);
-    F[YAW] += wrapAngle(g.yaw - F[YAW]) * kc;
-    F[PIT] = mix(F[PIT], g.pit, kc);
-    fovNow = mix(fovNow, g.fov, kc);
-  }
-
-  if (tickAudio) tickAudio(clamp(hypot(R.vx, R.vz) / 8 + (freeFly ? hypot(F[VX], F[VZ]) / 12 : 0), 0, 1));
-  render();
-
-  if (hud) {
-    hN++; hT += dtr / 1000;
-    if (hT > 0.25) {
-      const qName = ['Low', 'Med', 'High'][LV];
-      const timeLabel = realTimeClock ? 'Real-Time Clock [T]' : timePaused ? 'Paused [Space]' : '24h Timelapse [T]';
-      info.textContent =
-        `${fmtClock(hours)} · ${phaseName(hours)} (${timeLabel})\n` +
-        `Camera [C]: ${camIdx + 1}/${ANGLES.length} ${ANGLES[camIdx].name}${freeFly ? ' · Free-Fly [F]' : ''}\n` +
-        `${(hN / hT).toFixed(0)} fps · GPU ${F[GPU].toFixed(2)} ms · ${W}x${H} · ${AA}x MSAA · ${qName} [P]\n` +
-        `WASD/Arrows Move Ronin · Shift Sprint · Mouse Look · Scroll Zoom\n` +
-        `C Angle (1-6) · T Real-Time / 24h · Space Pause · [ ] Scrub · 7-0 Presets · F Fly · M Audio · H HUD`;
-      hN = 0; hT = 0;
-    }
-  }
-}
-
-// ---------------------------------------------------------------- input shortcuts (zero buttons)
-const release = () => { kf = kb = kl = kr = ku = kd = ks = tBack = tFwd = 0; };
-const capture = () => {
-  sound();
-  const p = canvas.requestPointerLock?.({ unadjustedMovement: true });
-  if (p && p.catch) p.catch(() => canvas.requestPointerLock?.()).catch(() => {});
-};
-
-addEventListener('keydown', (e) => {
-  sound();
-  switch (e.code) {
-    case 'KeyW': case 'ArrowUp': kf = 1; break;
-    case 'KeyS': case 'ArrowDown': kb = 1; break;
-    case 'KeyA': case 'ArrowLeft': kl = 1; break;
-    case 'KeyD': case 'ArrowRight': kr = 1; break;
-    case 'KeyE': ku = 1; break;
-    case 'KeyQ': kd = 1; break;
-    case 'ShiftLeft': case 'ShiftRight': ks = 1; break;
-    case 'BracketLeft': tBack = 1; break;
-    case 'BracketRight': tFwd = 1; break;
-    default:
-      if (!e.repeat) {
-        if (e.code === 'KeyC') selectAngle(camIdx + 1, false);
-        else if (e.code >= 'Digit1' && e.code <= 'Digit6') selectAngle(e.code.charCodeAt(5) - 49, false);
-        else if (e.code === 'Digit7') { realTimeClock = false; hours = 5.75; }  // Dawn
-        else if (e.code === 'Digit8') { realTimeClock = false; hours = 12.5; }  // Midday
-        else if (e.code === 'Digit9') { realTimeClock = false; hours = 18.15; } // Evening Sunset
-        else if (e.code === 'Digit0') { realTimeClock = false; hours = 23.0; }  // Starry Night
-        else if (e.code === 'KeyT') {
-          realTimeClock = !realTimeClock;
-          if (realTimeClock) { hours = nowRealHours(); timePaused = false; }
-        }
-        else if (e.code === 'Space') { realTimeClock = false; timePaused = !timePaused; e.preventDefault(); }
-        else if (e.code === 'KeyF') freeFly = !freeFly;
-        else if (e.code === 'KeyM') mute();
-        else if (e.code === 'KeyH') {
-          hud = !hud;
-          info.className = hud ? 'on' : '';
-          if (hud) { hT = 1; hN = 0; }
-        }
-        else if (e.code === 'KeyP') { keep('earthly_lv', (LV + 2) % 3); location.reload(); }
-        else if (e.code === 'KeyR') {
-          R.x = -1.4; R.z = -11.5; R.y = terrainY(R.x, R.z) - 0.05; R.yaw = 1.15; R.vx = R.vz = 0;
-          selectAngle(0, false);
+    // Warm meadow pink-ish noise loop
+    noiseBuf = makeNoiseBuffer(ac, 10, (d, n) => {
+      let b0 = 0, b1 = 0, b2 = 0;
+      for (let i = 0; i < n + 2048; i++) {
+        const w = Math.random() * 2 - 1;
+        b0 = 0.997 * b0 + w * 0.029;
+        b1 = 0.985 * b1 + w * 0.032;
+        b2 = 0.950 * b2 + w * 0.048;
+        const v = (b0 + b1 + b2 + w * 0.02) * 1.4;
+        if (i < n) d[i] = v;
+        else {
+          const k = (i - n) / 2048;
+          d[i - n] = d[i - n] * k + v * (1 - k);
         }
       }
+    });
+
+    // Soft open-air impulse response for gentle reverb
+    const ir = makeNoiseBuffer(ac, 3.2, (d, n, sr) => {
+      let lp = 0;
+      for (let i = 0; i < n; i++) {
+        const t = i / sr;
+        lp += (Math.random() * 2 - 1 - lp) * (0.08 + 0.25 * exp(-t * 1.8));
+        d[i] = lp * (1 - exp(-t * 18)) * exp(-t * 1.65) * (1 - i / n);
+      }
+    });
+    const conv = ac.createConvolver();
+    conv.buffer = ir;
+    wet = ac.createGain();
+    wet.gain.value = 0.38;
+    conv.connect(wet);
+    wet.connect(master);
+
+    // Gentle wind layer
+    const windSrc = ac.createBufferSource();
+    windSrc.buffer = noiseBuf;
+    windSrc.loop = true;
+    windFilter = ac.createBiquadFilter();
+    windFilter.type = 'bandpass';
+    windFilter.frequency.value = 380;
+    windFilter.Q.value = 0.7;
+    windGain = ac.createGain();
+    windGain.gain.value = 0.14;
+    windSrc.connect(windFilter);
+    windFilter.connect(windGain);
+    windGain.connect(master);
+    windGain.connect(conv);
+    windSrc.start();
+
+    const windLfo = ac.createOscillator();
+    windLfo.frequency.value = 0.09;
+    const windLfoG = ac.createGain();
+    windLfoG.gain.value = 145;
+    windLfo.connect(windLfoG);
+    windLfoG.connect(windFilter.frequency);
+    windLfo.start();
+
+    // Warm golden-hour drone pad (D3, A3, E4)
+    const padGain = ac.createGain();
+    padGain.gain.value = 0.032;
+    padGain.connect(master);
+    padGain.connect(conv);
+    [146.83, 220.0, 329.63].forEach((f, idx) => {
+      const o = ac.createOscillator();
+      o.type = idx === 0 ? 'triangle' : 'sine';
+      o.frequency.value = f;
+      const og = ac.createGain();
+      og.gain.value = 0.42 - idx * 0.1;
+      o.connect(og);
+      og.connect(padGain);
+      o.start();
+    });
+
+    // Continuous cloud-stretch harmonic voice (silent until dragging)
+    stretchOsc = ac.createOscillator();
+    stretchOsc.type = 'sine';
+    stretchOsc.frequency.value = 320;
+    stretchFilt = ac.createBiquadFilter();
+    stretchFilt.type = 'lowpass';
+    stretchFilt.frequency.value = 900;
+    stretchGain = ac.createGain();
+    stretchGain.gain.value = 0;
+    stretchOsc.connect(stretchFilt);
+    stretchFilt.connect(stretchGain);
+    stretchGain.connect(master);
+    stretchGain.connect(conv);
+    stretchOsc.start();
+
+    // Continuous sheep-inflate voice
+    inflateOsc = ac.createOscillator();
+    inflateOsc.type = 'triangle';
+    inflateOsc.frequency.value = 160;
+    inflateGain = ac.createGain();
+    inflateGain.gain.value = 0;
+    inflateOsc.connect(inflateGain);
+    inflateGain.connect(master);
+    inflateOsc.start();
+
+    ready = true;
   }
+
+  function unlock() {
+    if (!ac) initGraph();
+    if (!ac) return;
+    if (ac.state === 'suspended') {
+      ac.resume().then(() => {
+        active = ac.state === 'running';
+        if (master) master.gain.setTargetAtTime(muted ? 0 : VOL, ac.currentTime, 0.25);
+        notify();
+      }).catch(() => {});
+    } else {
+      active = ac.state === 'running';
+      if (master) master.gain.setTargetAtTime(muted ? 0 : VOL, ac.currentTime, 0.25);
+      notify();
+    }
+  }
+
+  function toggleMute() {
+    if (!ac) {
+      muted = false;
+      unlock();
+      return;
+    }
+    muted = !muted;
+    if (ac.state === 'suspended' && !muted) ac.resume();
+    if (master) master.gain.setTargetAtTime(muted ? 0 : VOL, ac.currentTime, 0.08);
+    notify();
+  }
+
+  function playFluteNote(freq, startT, dur, pan = 0) {
+    if (!ac || muted) return;
+    const panner = ac.createStereoPanner();
+    panner.pan.value = pan;
+    panner.connect(master);
+    panner.connect(wet);
+
+    // Breathy sine + soft triangle + gentle vibrato
+    const osc = ac.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq * 0.985, startT);
+    osc.frequency.exponentialRampToValueAtTime(freq, startT + 0.08);
+
+    const tri = ac.createOscillator();
+    tri.type = 'triangle';
+    tri.frequency.value = freq;
+    const triG = ac.createGain();
+    triG.gain.value = 0.22;
+
+    const vib = ac.createOscillator();
+    vib.frequency.value = 4.6;
+    const vibG = ac.createGain();
+    vibG.gain.value = freq * 0.008;
+    vib.connect(vibG);
+    vibG.connect(osc.frequency);
+    vibG.connect(tri.frequency);
+
+    // Soft air chiff
+    const breath = ac.createBufferSource();
+    breath.buffer = noiseBuf;
+    const bf = ac.createBiquadFilter();
+    bf.type = 'bandpass';
+    bf.frequency.value = freq * 2.1;
+    bf.Q.value = 3.5;
+    const bg = ac.createGain();
+    bg.gain.setValueAtTime(0, startT);
+    bg.gain.linearRampToValueAtTime(0.04, startT + 0.05);
+    bg.gain.exponentialRampToValueAtTime(0.003, startT + dur * 0.65);
+
+    const env = ac.createGain();
+    env.gain.setValueAtTime(0.0001, startT);
+    env.gain.linearRampToValueAtTime(0.055, startT + 0.14);
+    env.gain.setValueAtTime(0.046, startT + dur * 0.55);
+    env.gain.exponentialRampToValueAtTime(0.0001, startT + dur);
+
+    osc.connect(env);
+    tri.connect(triG);
+    triG.connect(env);
+    breath.connect(bf);
+    bf.connect(bg);
+    bg.connect(env);
+    env.connect(panner);
+
+    osc.start(startT); osc.stop(startT + dur + 0.05);
+    tri.start(startT); tri.stop(startT + dur + 0.05);
+    vib.start(startT); vib.stop(startT + dur + 0.05);
+    breath.start(startT); breath.stop(startT + dur + 0.05);
+  }
+
+  function playFlutePhrase() {
+    if (!ac || muted || ac.state !== 'running') return;
+    const phrase = PHRASES[(Math.random() * PHRASES.length) | 0];
+    const pan = (Math.random() - 0.5) * 0.5;
+    let t = ac.currentTime + 0.05;
+    for (let i = 0; i < phrase.length; i++) {
+      const f = FLUTE_NOTES[phrase[i]];
+      const dur = i === phrase.length - 1 ? 1.55 : 0.45 + Math.random() * 0.25;
+      playFluteNote(f, t, dur, pan);
+      t += dur * 0.82;
+    }
+  }
+
+  function playBleat(pitch = 1.0, vol = 0.11) {
+    if (!ac || muted || ac.state !== 'running') return;
+    const t = ac.currentTime;
+    const dur = 0.34 + Math.random() * 0.18;
+    const f0 = (265 + Math.random() * 55) * pitch;
+
+    const pan = ac.createStereoPanner();
+    pan.pan.value = (Math.random() - 0.5) * 0.6;
+    pan.connect(master);
+    pan.connect(wet);
+
+    const osc = ac.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(f0 * 1.06, t);
+    osc.frequency.exponentialRampToValueAtTime(f0 * 0.94, t + dur);
+
+    // Classic gentle wooly bleat vibrato (~12 Hz subtle flutter)
+    const vib = ac.createOscillator();
+    vib.frequency.value = 13 + Math.random() * 3;
+    const vibG = ac.createGain();
+    vibG.gain.value = f0 * 0.045;
+    vib.connect(vibG);
+    vibG.connect(osc.frequency);
+
+    const f1 = ac.createBiquadFilter();
+    f1.type = 'bandpass';
+    f1.frequency.setValueAtTime(680 * pitch, t);
+    f1.frequency.linearRampToValueAtTime(560 * pitch, t + dur);
+    f1.Q.value = 3.2;
+
+    const f2 = ac.createBiquadFilter();
+    f2.type = 'bandpass';
+    f2.frequency.value = 1480 * pitch;
+    f2.Q.value = 4.0;
+
+    const env = ac.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(vol, t + 0.035);
+    env.gain.setValueAtTime(vol * 0.85, t + dur * 0.55);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+    osc.connect(f1); osc.connect(f2);
+    f1.connect(env); f2.connect(env);
+    env.connect(pan);
+
+    osc.start(t); osc.stop(t + dur + 0.04);
+    vib.start(t); vib.stop(t + dur + 0.04);
+  }
+
+  function playCloudGrab() {
+    if (!ac || muted || ac.state !== 'running') return;
+    const t = ac.currentTime;
+    const src = ac.createBufferSource();
+    src.buffer = noiseBuf;
+    const f = ac.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.setValueAtTime(480, t);
+    f.frequency.exponentialRampToValueAtTime(920, t + 0.18);
+    f.Q.value = 1.6;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.07, t + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+    src.connect(f); f.connect(g); g.connect(master);
+    src.start(t); src.stop(t + 0.24);
+  }
+
+  function setStretch(amount) {
+    if (!ac || !stretchGain) return;
+    const t = ac.currentTime;
+    const a = clamp(amount, 0, 1);
+    stretchGain.gain.setTargetAtTime(muted ? 0 : a * 0.042, t, 0.04);
+    stretchOsc.frequency.setTargetAtTime(290 + a * 260, t, 0.05);
+  }
+
+  function playCondenseDrop() {
+    if (!ac || muted || ac.state !== 'running') return;
+    const t = ac.currentTime;
+    const o = ac.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(587.33, t);
+    o.frequency.exponentialRampToValueAtTime(293.66, t + 0.35);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.06, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + 0.38);
+    o.connect(g); g.connect(master); g.connect(wet);
+    o.start(t); o.stop(t + 0.4);
+  }
+
+  function playGrassLand() {
+    if (!ac || muted || ac.state !== 'running') return;
+    const t = ac.currentTime;
+    // Soft thud
+    const o = ac.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(135, t);
+    o.frequency.exponentialRampToValueAtTime(52, t + 0.14);
+    const og = ac.createGain();
+    og.gain.setValueAtTime(0.001, t);
+    og.gain.linearRampToValueAtTime(0.11, t + 0.015);
+    og.gain.exponentialRampToValueAtTime(0.0005, t + 0.18);
+    o.connect(og); og.connect(master);
+    o.start(t); o.stop(t + 0.2);
+
+    // Grass rustle
+    const src = ac.createBufferSource();
+    src.buffer = noiseBuf;
+    const f = ac.createBiquadFilter();
+    f.type = 'highpass';
+    f.frequency.value = 1800;
+    const ng = ac.createGain();
+    ng.gain.setValueAtTime(0.001, t);
+    ng.gain.linearRampToValueAtTime(0.055, t + 0.02);
+    ng.gain.exponentialRampToValueAtTime(0.0005, t + 0.2);
+    src.connect(f); f.connect(ng); ng.connect(master);
+    src.start(t); src.stop(t + 0.22);
+  }
+
+  function playPetRub() {
+    if (!ac || muted || ac.state !== 'running') return;
+    const t = ac.currentTime;
+    const src = ac.createBufferSource();
+    src.buffer = noiseBuf;
+    const f = ac.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.setValueAtTime(900 + Math.random() * 400, t);
+    f.Q.value = 1.4;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.04, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + 0.14);
+    src.connect(f); f.connect(g); g.connect(master);
+    src.start(t); src.stop(t + 0.16);
+  }
+
+  function playPetHeart() {
+    if (!ac || muted || ac.state !== 'running') return;
+    const t = ac.currentTime;
+    const note = FLUTE_NOTES[(3 + Math.random() * 5) | 0];
+    const o = ac.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(note * 1.5, t);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0005, t);
+    g.gain.linearRampToValueAtTime(0.05, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0002, t + 0.45);
+    o.connect(g); g.connect(master); g.connect(wet);
+    o.start(t); o.stop(t + 0.48);
+  }
+
+  function setInflate(amount) {
+    if (!ac || !inflateGain) return;
+    const t = ac.currentTime;
+    const a = clamp(amount, 0, 1);
+    inflateGain.gain.setTargetAtTime(muted ? 0 : a * 0.05, t, 0.04);
+    inflateOsc.frequency.setTargetAtTime(140 + a * 260, t, 0.04);
+  }
+
+  function playPop() {
+    if (!ac || muted || ac.state !== 'running') return;
+    const t = ac.currentTime;
+    const o = ac.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(340, t);
+    o.frequency.exponentialRampToValueAtTime(85, t + 0.09);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.18, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+    o.connect(g); g.connect(master); g.connect(wet);
+    o.start(t); o.stop(t + 0.12);
+
+    // Airy puff
+    const src = ac.createBufferSource();
+    src.buffer = noiseBuf;
+    const f = ac.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = 1100;
+    const ng = ac.createGain();
+    ng.gain.setValueAtTime(0.08, t);
+    ng.gain.exponentialRampToValueAtTime(0.0005, t + 0.18);
+    src.connect(f); f.connect(ng); ng.connect(master);
+    src.start(t); src.stop(t + 0.2);
+  }
+
+  function update(dt, gust = 0) {
+    if (!ac || ac.state !== 'running') return;
+    if (windGain) {
+      windGain.gain.setTargetAtTime(0.13 + gust * 0.11, ac.currentTime, 0.25);
+    }
+    fluteTimer -= dt;
+    if (fluteTimer <= 0) {
+      playFlutePhrase();
+      fluteTimer = 10 + Math.random() * 10;
+    }
+    bleatTimer -= dt;
+    if (bleatTimer <= 0) {
+      playBleat(0.9 + Math.random() * 0.2, 0.035);
+      bleatTimer = 11 + Math.random() * 12;
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (!ac) return;
+    if (document.hidden) ac.suspend().catch(() => {});
+    else if (!muted) ac.resume().catch(() => {});
+  });
+
+  return {
+    unlock,
+    toggleMute,
+    update,
+    playCloudGrab,
+    setStretch,
+    playCondenseDrop,
+    playGrassLand,
+    playBleat,
+    playPetRub,
+    playPetHeart,
+    setInflate,
+    playPop,
+    onStateChange(fn) {
+      listeners.add(fn);
+      fn({ ready, active: active && !muted, muted });
+      return () => listeners.delete(fn);
+    },
+  };
+})();
+
+// ============================================================================
+// GLSL 300 es Shaders: Golden-Hour Sky, Meadow Terrain, Grass, Clouds & Sheep
+// ============================================================================
+const GLSL_COMMON = `precision highp float;
+vec3 tonemap(vec3 c) {
+c *= 1.02;
+vec3 a = c * (c + 0.0245786) - 0.000090537;
+vec3 b = c * (0.983729 * c + 0.4329510) + 0.238081;
+c = clamp(a / b, 0.0, 1.0);
+return pow(c, vec3(1.0 / 2.2));
+}
+vec3 evalSky(vec3 rd, vec3 sunDir) {
+float y = clamp(rd.y, -0.15, 1.0);
+float horizon = pow(1.0 - clamp(abs(y), 0.0, 1.0), 4.2);
+float lowBand = pow(1.0 - clamp(max(y, 0.0), 0.0, 1.0), 2.1);
+vec3 zenith = vec3(0.18, 0.30, 0.62);
+vec3 midSky = vec3(0.42, 0.53, 0.78);
+vec3 horizCol = vec3(0.96, 0.74, 0.56);
+vec3 peachGlow = vec3(1.08, 0.66, 0.40);
+vec3 col = mix(midSky, zenith, smoothstep(0.06, 0.72, max(y, 0.0)));
+col = mix(col, horizCol, lowBand * 0.85);
+float sunCos = max(dot(rd, sunDir), 0.0);
+float sunAzimuth = max(dot(normalize(vec3(rd.x, 0.0, rd.z)), normalize(vec3(sunDir.x, 0.0, sunDir.z))), 0.0);
+col += peachGlow * (pow(sunCos, 4.0) * 0.48 + pow(sunAzimuth, 3.0) * horizon * 0.42);
+col += vec3(1.25, 0.88, 0.55) * pow(sunCos, 24.0) * 0.55;
+float disc = smoothstep(0.99925, 0.99968, sunCos);
+col += vec3(2.8, 2.2, 1.55) * disc;
+return col;
+}
+vec3 applyHaze(vec3 col, vec3 rd, vec3 sunDir, float dist) {
+float fog = 1.0 - exp(-max(dist - 16.0, 0.0) * 0.0085);
+vec3 skyCol = evalSky(normalize(vec3(rd.x, max(rd.y, 0.015), rd.z)), sunDir);
+return mix(col, skyCol, clamp(fog, 0.0, 0.96));
+}`;
+
+const SKY_VS = `#version 300 es
+out vec2 vNdc;
+void main() {
+vec2 p = vec2((gl_VertexID & 1) * 4 - 1, (gl_VertexID & 2) * 2 - 1);
+vNdc = p;
+gl_Position = vec4(p, 0.99999, 1.0);
+}`;
+
+const SKY_FS = `#version 300 es
+${GLSL_COMMON}
+in vec2 vNdc;
+uniform mat4 uInvVP;
+uniform vec3 uCamPos;
+uniform vec3 uSunDir;
+uniform float uTime;
+out vec4 fragColor;
+float hash21(vec2 p) {
+p = fract(p * vec2(123.34, 456.21));
+p += dot(p, p + 45.32);
+return fract(p.x * p.y);
+}
+float vnoise(vec2 p) {
+vec2 i = floor(p), f = fract(p);
+f = f * f * (3.0 - 2.0 * f);
+float a = hash21(i), b = hash21(i + vec2(1, 0));
+float c = hash21(i + vec2(0, 1)), d = hash21(i + vec2(1, 1));
+return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+void main() {
+vec4 farW = uInvVP * vec4(vNdc, 1.0, 1.0);
+vec3 rd = normalize(farW.xyz / farW.w - uCamPos);
+vec3 col = evalSky(rd, uSunDir);
+if (rd.y > 0.04) {
+vec2 uv = rd.xz / (rd.y + 0.18) * 1.4 + vec2(uTime * 0.008, -uTime * 0.003);
+float w = vnoise(uv * 1.8) * 0.6 + vnoise(uv * 4.2 + 3.1) * 0.4;
+float streak = smoothstep(0.56, 0.86, w) * smoothstep(0.04, 0.25, rd.y) * smoothstep(0.85, 0.22, rd.y);
+float sunWarm = pow(max(dot(rd, uSunDir), 0.0), 3.0);
+vec3 cirrus = mix(vec3(0.95, 0.84, 0.82), vec3(1.18, 0.86, 0.64), sunWarm);
+col = mix(col, cirrus, streak * 0.22);
+}
+fragColor = vec4(tonemap(col), 1.0);
+}`;
+
+// Dynamic ground field (shadow + grass push) splat shader
+const FIELD_VS = `#version 300 es
+layout(location=0) in vec2 aQuad;
+layout(location=1) in vec4 aSplat;
+layout(location=2) in vec2 aPush;
+uniform vec4 uFieldBounds;
+out vec2 vUv;
+out float vStrength;
+out vec2 vPush;
+void main() {
+vec2 worldXZ = aSplat.xy + aQuad * aSplat.z;
+vec2 uv = (worldXZ - uFieldBounds.xy) * uFieldBounds.zw;
+vUv = aQuad;
+vStrength = aSplat.w;
+vPush = aPush;
+gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+const FIELD_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+in float vStrength;
+in vec2 vPush;
+out vec4 fragColor;
+void main() {
+float d = length(vUv);
+if (d > 1.0) discard;
+float fall = pow(1.0 - d * d, 1.8);
+vec2 dir = d > 0.01 ? normalize(vUv) * 0.65 + vPush * 0.35 : vPush;
+vec2 pushEnc = dir * fall * vStrength * 0.5 + 0.5;
+fragColor = vec4(fall * vStrength, pushEnc.x, pushEnc.y, 1.0);
+}`;
+
+const TERRAIN_VS = `#version 300 es
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNor;
+uniform mat4 uVP;
+out vec3 vPos;
+out vec3 vNor;
+void main() {
+vPos = aPos;
+vNor = aNor;
+gl_Position = uVP * vec4(aPos, 1.0);
+}`;
+
+const TERRAIN_FS = `#version 300 es
+${GLSL_COMMON}
+in vec3 vPos;
+in vec3 vNor;
+uniform vec3 uCamPos;
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform vec3 uSkyAmbient;
+uniform vec3 uGroundBounce;
+uniform sampler2D uFieldTex;
+uniform vec4 uFieldBounds;
+out vec4 fragColor;
+float hash21(vec2 p) {
+p = fract(p * vec2(234.12, 567.89));
+p += dot(p, p + 31.7);
+return fract(p.x * p.y);
+}
+float vnoise(vec2 p) {
+vec2 i = floor(p), f = fract(p);
+f = f * f * (3.0 - 2.0 * f);
+return mix(
+mix(hash21(i), hash21(i + vec2(1, 0)), f.x),
+mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), f.x),
+f.y
+);
+}
+void main() {
+vec3 N = normalize(vNor);
+vec3 V = normalize(uCamPos - vPos);
+float dist = length(uCamPos - vPos);
+float patch1 = vnoise(vPos.xz * 0.085);
+float patch2 = vnoise(vPos.xz * 0.34);
+vec3 baseGrass = vec3(0.125, 0.285, 0.042);
+vec3 warmMeadow = vec3(0.24, 0.36, 0.058);
+vec3 albedo = mix(baseGrass, warmMeadow, patch1 * 0.7 + patch2 * 0.3);
+float farFade = smoothstep(32.0, 110.0, dist);
+albedo = mix(albedo, vec3(0.11, 0.20, 0.075), farFade * 0.48);
+vec2 fuv = (vPos.xz - uFieldBounds.xy) * uFieldBounds.zw;
+float sh = 0.0;
+if (all(greaterThan(fuv, vec2(0.0))) && all(lessThan(fuv, vec2(1.0)))) {
+sh = clamp(texture(uFieldTex, fuv).r, 0.0, 1.0);
+}
+float ndl = max(dot(N, uSunDir), 0.0);
+float wrap = clamp((dot(N, uSunDir) + 0.35) / 1.35, 0.0, 1.0);
+vec3 skyAmb = mix(uGroundBounce, uSkyAmbient, N.y * 0.5 + 0.5);
+float sunVis = 1.0 - sh * 0.62;
+vec3 col = albedo * (skyAmb * (1.0 - sh * 0.28) + uSunColor * (ndl * 0.55 + wrap * 0.25) * sunVis);
+float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * max(dot(-V, uSunDir), 0.0);
+col += vec3(0.32, 0.26, 0.08) * rim * 0.35;
+col = applyHaze(col, normalize(vPos - uCamPos), uSunDir, dist);
+fragColor = vec4(tonemap(col), 1.0);
+}`;
+
+const GRASS_VS = `#version 300 es
+layout(location=0) in vec2 aBlade;
+layout(location=1) in vec4 aInstPos;
+layout(location=2) in vec4 aInstMisc;
+uniform mat4 uVP;
+uniform vec3 uCamPos;
+uniform vec2 uWindDir;
+uniform float uTime;
+uniform sampler2D uFieldTex;
+uniform vec4 uFieldBounds;
+uniform vec3 uPoke;
+out float vH;
+out float vSeed;
+out float vFlower;
+out float vShadow;
+out vec3 vWorldPos;
+out vec3 vNormal;
+void main() {
+float h = aBlade.y;
+vH = h;
+vSeed = aInstPos.w;
+vFlower = aInstMisc.w;
+vec3 root = aInstPos.xyz;
+float bladeH = aInstMisc.x;
+float yaw = aInstMisc.y;
+float stiff = aInstMisc.z;
+float w = (1.0 - pow(h, 1.35)) * (vFlower > 0.5 ? 0.042 : 0.026);
+if (vFlower > 0.5 && h > 0.72) {
+w = sin((h - 0.72) / 0.28 * 3.14159) * 0.065;
+}
+float gustPhase = dot(root.xz, uWindDir) * 0.22 - uTime * 1.65;
+float gust = sin(gustPhase) * 0.5 + 0.5;
+float gust2 = sin(dot(root.xz, vec2(-uWindDir.y, uWindDir.x)) * 0.35 - uTime * 1.15 + aInstPos.w * 2.0);
+float flutter = sin(uTime * 4.4 + aInstPos.w * 17.3 + h * 2.1) * 0.14;
+float bendAmt = (0.18 + gust * 0.48 + gust2 * 0.16 + flutter) * stiff;
+vec2 fuv = (root.xz - uFieldBounds.xy) * uFieldBounds.zw;
+vec2 push = vec2(0.0);
+float sh = 0.0;
+if (all(greaterThan(fuv, vec2(0.0))) && all(lessThan(fuv, vec2(1.0)))) {
+vec4 fld = texture(uFieldTex, fuv);
+sh = clamp(fld.r, 0.0, 1.0);
+push = (fld.gb - 0.5) * 2.0;
+}
+vShadow = sh;
+vec2 toPoke = root.xz - uPoke.xy;
+float pokeD = length(toPoke);
+if (pokeD < 2.6 && pokeD > 0.001 && uPoke.z > 0.01) {
+push += normalize(toPoke) * (1.0 - pokeD / 2.6) * uPoke.z * 0.85;
+}
+vec2 bendXZ = uWindDir * bendAmt + push * 0.58;
+float bendPow = h * h;
+float lift = sqrt(max(0.15, 1.0 - min(0.82, dot(bendXZ, bendXZ) * 0.35)));
+vec3 side = vec3(cos(yaw), 0.0, sin(yaw));
+vec3 pos = root;
+pos.x += side.x * aBlade.x * w + bendXZ.x * bladeH * bendPow;
+pos.z += side.z * aBlade.x * w + bendXZ.y * bladeH * bendPow;
+pos.y += h * bladeH * lift - sh * 0.08 * h;
+vWorldPos = pos;
+vec3 tangent = normalize(vec3(bendXZ.x * 0.65, 1.0, bendXZ.y * 0.65));
+vNormal = normalize(cross(side, tangent));
+if (dot(vNormal, uCamPos - pos) < 0.0) vNormal = -vNormal;
+gl_Position = uVP * vec4(pos, 1.0);
+}`;
+
+const GRASS_FS = `#version 300 es
+${GLSL_COMMON}
+in float vH;
+in float vSeed;
+in float vFlower;
+in float vShadow;
+in vec3 vWorldPos;
+in vec3 vNormal;
+uniform vec3 uCamPos;
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform vec3 uSkyAmbient;
+uniform vec3 uGroundBounce;
+out vec4 fragColor;
+void main() {
+vec3 V = normalize(uCamPos - vWorldPos);
+vec3 N = normalize(vNormal);
+float dist = length(uCamPos - vWorldPos);
+vec3 rootCol = vec3(0.065, 0.165, 0.024);
+vec3 tipCol = mix(vec3(0.24, 0.44, 0.062), vec3(0.38, 0.48, 0.08), fract(vSeed * 7.13));
+vec3 col = mix(rootCol, tipCol, smoothstep(0.05, 0.95, vH));
+if (vFlower > 0.5 && vH > 0.72) {
+vec3 f1 = vec3(0.98, 0.93, 0.72);
+vec3 f2 = vec3(0.98, 0.78, 0.25);
+vec3 f3 = vec3(0.90, 0.86, 0.99);
+vec3 fl = vFlower < 1.5 ? f1 : (vFlower < 2.5 ? f2 : f3);
+col = mix(col, fl, smoothstep(0.72, 0.84, vH));
+}
+float ao = mix(0.34, 1.0, pow(vH, 0.65));
+float sunVis = 1.0 - vShadow * 0.64;
+float ndl = clamp(dot(N, uSunDir) * 0.5 + 0.5, 0.0, 1.0);
+float sss = pow(max(dot(-V, uSunDir), 0.0), 3.0) * vH;
+vec3 amb = mix(uGroundBounce, uSkyAmbient, 0.4 + 0.6 * vH);
+vec3 lit = col * ao * (amb * (1.0 - vShadow * 0.25) + uSunColor * (ndl * 0.42 + 0.16) * sunVis);
+lit += col * uSunColor * sss * 0.68 * sunVis;
+lit = applyHaze(lit, normalize(vWorldPos - uCamPos), uSunDir, dist);
+fragColor = vec4(tonemap(lit), 1.0);
+}`;
+
+// Unified volumetric-feeling puff shader:
+// type 0 = cloud puff (soft feathered alpha + golden rim)
+// type 1 = wool puff (firms up from cloud -> curly opaque wool as condense 0..1)
+// type 2 = distant tree foliage puff
+const PUFF_VS = `#version 300 es
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNor;
+layout(location=2) in vec4 aCenterR;
+layout(location=3) in vec4 aParams;
+uniform mat4 uVP;
+uniform float uTime;
+out vec3 vWorldPos;
+out vec3 vNor;
+out vec3 vLocal;
+out float vSeed;
+out float vType;
+out float vCondense;
+out float vHighlight;
+void main() {
+float r = aCenterR.w;
+float seed = aParams.x;
+float typ = aParams.y;
+float cond = aParams.z;
+float lumpFreq = mix(2.2, 4.6, cond);
+float lumpAmp = mix(0.16, 0.11, cond);
+float w1 = sin(aPos.x * lumpFreq + seed * 3.1 + uTime * (1.0 - cond) * 0.35)
+* cos(aPos.y * lumpFreq * 1.1 - seed * 2.3)
+* sin(aPos.z * lumpFreq + seed * 1.7);
+float w2 = sin((aPos.x + aPos.z) * 5.2 + seed * 7.7) * 0.045 * cond;
+float disp = 1.0 + w1 * lumpAmp + w2;
+vec3 localP = aPos * disp;
+vec3 worldP = aCenterR.xyz + localP * r;
+vWorldPos = worldP;
+vNor = normalize(aNor + localP * 0.25);
+vLocal = aPos;
+vSeed = seed;
+vType = typ;
+vCondense = cond;
+vHighlight = aParams.w;
+gl_Position = uVP * vec4(worldP, 1.0);
+}`;
+
+const PUFF_FS = `#version 300 es
+${GLSL_COMMON}
+in vec3 vWorldPos;
+in vec3 vNor;
+in vec3 vLocal;
+in float vSeed;
+in float vType;
+in float vCondense;
+in float vHighlight;
+uniform vec3 uCamPos;
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform vec3 uSkyAmbient;
+uniform float uTime;
+out vec4 fragColor;
+float hash31(vec3 p) {
+p = fract(p * 0.1031);
+p += dot(p, p.yzx + 33.33);
+return fract((p.x + p.y) * p.z);
+}
+float noise3(vec3 p) {
+vec3 i = floor(p), f = fract(p);
+f = f * f * (3.0 - 2.0 * f);
+return mix(
+mix(mix(hash31(i), hash31(i + vec3(1,0,0)), f.x),
+mix(hash31(i + vec3(0,1,0)), hash31(i + vec3(1,1,0)), f.x), f.y),
+mix(mix(hash31(i + vec3(0,0,1)), hash31(i + vec3(1,0,1)), f.x),
+mix(hash31(i + vec3(0,1,1)), hash31(i + vec3(1,1,1)), f.x), f.y),
+f.z
+);
+}
+void main() {
+vec3 V = normalize(uCamPos - vWorldPos);
+vec3 N = normalize(vNor);
+float dist = length(uCamPos - vWorldPos);
+float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+if (vType > 1.5) {
+float ndl = clamp(dot(N, uSunDir) * 0.55 + 0.45, 0.0, 1.0);
+float up = N.y * 0.5 + 0.5;
+vec3 leafDark = vec3(0.06, 0.13, 0.04);
+vec3 leafSun = vec3(0.24, 0.34, 0.07);
+vec3 col = mix(leafDark, leafSun, ndl * 0.7 + up * 0.3);
+col = col * (uSkyAmbient * 0.65 + uSunColor * ndl * 0.45);
+col = applyHaze(col, normalize(vWorldPos - uCamPos), uSunDir, dist);
+fragColor = vec4(tonemap(col), 1.0);
+return;
+}
+float cond = vType < 0.5 ? 0.0 : clamp(vCondense, 0.0, 1.0);
+float curl = noise3(vLocal * 7.5 + vec3(vSeed * 4.1));
+float curl2 = noise3(vLocal * 15.0 - vec3(vSeed * 2.7));
+float woolTex = mix(0.0, (curl * 0.65 + curl2 * 0.35 - 0.5) * 0.28, cond);
+float sunWrap = clamp((dot(N, uSunDir) + 0.55) / 1.55 + woolTex, 0.0, 1.0);
+float backLight = pow(max(dot(-V, uSunDir), 0.0), 3.0) * (1.0 - ndv * 0.7);
+float topLight = clamp(N.y * 0.5 + 0.5, 0.0, 1.0);
+vec3 cloudBase = mix(vec3(0.54, 0.60, 0.80), vec3(1.04, 0.94, 0.86), sunWrap * 0.78 + topLight * 0.22);
+cloudBase += vec3(1.15, 0.74, 0.44) * backLight * 0.55;
+cloudBase += vec3(0.18, 0.14, 0.10) * vHighlight;
+vec3 woolShadow = vec3(0.56, 0.55, 0.66);
+vec3 woolLit = vec3(0.99, 0.96, 0.90);
+vec3 woolBase = mix(woolShadow, woolLit, sunWrap * 0.72 + topLight * 0.28);
+woolBase *= (0.72 + uSunColor * 0.22 + uSkyAmbient * 0.24);
+woolBase += vec3(1.05, 0.76, 0.46) * pow(1.0 - ndv, 2.4) * max(dot(N, uSunDir) * 0.5 + 0.5, 0.15) * 0.32;
+woolBase += vec3(0.14, 0.10, 0.08) * vHighlight;
+vec3 col = mix(cloudBase, woolBase, cond);
+float cloudNoise = noise3(vLocal * 3.2 + vec3(uTime * 0.06, vSeed, 0.0));
+float softEdge = smoothstep(0.08, 0.64, ndv + (cloudNoise - 0.5) * 0.22);
+float alpha = mix(softEdge * 0.76, 1.0, smoothstep(0.35, 0.88, cond));
+if (alpha < 0.02) discard;
+float hazeMix = vType < 0.5 ? 0.38 : 1.0;
+vec3 hazed = applyHaze(col, normalize(vWorldPos - uCamPos), uSunDir, dist);
+col = mix(col, hazed, hazeMix);
+fragColor = vec4(tonemap(col), alpha);
+}`;
+
+// Smooth anatomical/prop parts: sheep face/ears/legs/eyes, tree trunks, hearts
+const BODY_VS = `#version 300 es
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNor;
+layout(location=2) in vec4 aCol0;
+layout(location=3) in vec4 aCol1;
+layout(location=4) in vec4 aCol2;
+layout(location=5) in vec4 aPosA;
+uniform mat4 uVP;
+out vec3 vWorldPos;
+out vec3 vNor;
+out vec3 vColor;
+out float vAlpha;
+void main() {
+mat3 M = mat3(aCol0.xyz, aCol1.xyz, aCol2.xyz);
+vec3 wp = aPosA.xyz + M * aPos;
+vWorldPos = wp;
+vNor = normalize(M * aNor);
+vColor = vec3(aCol0.w, aCol1.w, aCol2.w);
+vAlpha = aPosA.w;
+gl_Position = uVP * vec4(wp, 1.0);
+}`;
+
+const BODY_FS = `#version 300 es
+${GLSL_COMMON}
+in vec3 vWorldPos;
+in vec3 vNor;
+in vec3 vColor;
+in float vAlpha;
+uniform vec3 uCamPos;
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform vec3 uSkyAmbient;
+out vec4 fragColor;
+void main() {
+if (vAlpha < 0.02) discard;
+vec3 N = normalize(vNor);
+vec3 V = normalize(uCamPos - vWorldPos);
+float dist = length(uCamPos - vWorldPos);
+float ndl = clamp(dot(N, uSunDir) * 0.55 + 0.45, 0.0, 1.0);
+vec3 lit = vColor * (uSkyAmbient * 0.58 + uSunColor * ndl * 0.46);
+vec3 H = normalize(uSunDir + V);
+float spec = pow(max(dot(N, H), 0.0), 42.0);
+float isEye = step(length(vColor), 0.09);
+lit += vec3(1.1, 0.92, 0.72) * spec * mix(0.06, 0.85, isEye);
+lit += vec3(0.9, 0.65, 0.4) * pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.14;
+float isHeart = step(0.65, vColor.r) * step(vColor.g, 0.62);
+lit = mix(lit, vColor * 1.15, isHeart * 0.55);
+lit = applyHaze(lit, normalize(vWorldPos - uCamPos), uSunDir, dist * (1.0 - isHeart * 0.6));
+fragColor = vec4(tonemap(lit), vAlpha);
+}`;
+
+// ============================================================================
+// World Geometry, Clouds, Pulling Mechanics, Fluffy Sheep Flock & Particles
+// ============================================================================
+const SUN_DIR = (() => {
+  const x = -0.50, y = 0.20, z = -0.84;
+  const inv = 1 / hypot(x, y, z);
+  return [x * inv, y * inv, z * inv];
+})();
+const SUN_COLOR = [3.35, 2.42, 1.54];
+const SKY_AMBIENT = [0.24, 0.30, 0.50];
+const GROUND_BOUNCE = [0.13, 0.16, 0.06];
+const WIND_DIR = (() => {
+  const x = -0.88, z = 0.47;
+  const inv = 1 / hypot(x, z);
+  return [x * inv, z * inv];
+})();
+
+const FIELD_BOUNDS = [-44, -56, 1 / 88, 1 / 62]; // minX, minZ, invSizeX, invSizeZ (covers x:-44..44, z:-56..6)
+
+// ---- Static Mesh Builders --------------------------------------------------
+function buildTerrainGeometry() {
+  // Non-uniform grid: dense in visible meadow, wider toward distant hills
+  const xs = [], zs = [];
+  for (let i = -52; i <= 52; i++) {
+    const t = i / 52;
+    xs.push(Math.sign(t) * pow(abs(t), 1.35) * 145);
+  }
+  for (let j = 0; j <= 76; j++) {
+    const t = j / 76;
+    zs.push(14 - pow(t, 1.55) * 224);
+  }
+  const nx = xs.length, nz = zs.length;
+  const verts = new Float32Array(nx * nz * 6);
+  const nBuf = [0, 1, 0];
+  let p = 0;
+  for (let j = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++) {
+      const x = xs[i], z = zs[j];
+      const y = terrainY(x, z);
+      terrainN(x, z, nBuf);
+      verts[p++] = x; verts[p++] = y; verts[p++] = z;
+      verts[p++] = nBuf[0]; verts[p++] = nBuf[1]; verts[p++] = nBuf[2];
+    }
+  }
+  const indices = new Uint32Array((nx - 1) * (nz - 1) * 6);
+  let k = 0;
+  for (let j = 0; j < nz - 1; j++) {
+    for (let i = 0; i < nx - 1; i++) {
+      const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
+      indices[k++] = a; indices[k++] = b; indices[k++] = c;
+      indices[k++] = b; indices[k++] = d; indices[k++] = c;
+    }
+  }
+  return { verts, indices };
+}
+
+function buildSphereGeometry(lat = 12, lon = 18) {
+  const verts = [];
+  const indices = [];
+  for (let y = 0; y <= lat; y++) {
+    const v = y / lat;
+    const phi = v * PI;
+    const sp = sin(phi), cp = cos(phi);
+    for (let x = 0; x <= lon; x++) {
+      const u = x / lon;
+      const th = u * TAU;
+      const px = sp * cos(th), py = cp, pz = sp * sin(th);
+      verts.push(px, py, pz, px, py, pz);
+    }
+  }
+  const stride = lon + 1;
+  for (let y = 0; y < lat; y++) {
+    for (let x = 0; x < lon; x++) {
+      const a = y * stride + x, b = a + stride;
+      indices.push(a, a + 1, b, b, a + 1, b + 1);
+    }
+  }
+  return { verts: new Float32Array(verts), indices: new Uint16Array(indices) };
+}
+
+function buildHeartGeometry() {
+  // Parametric smooth 3D puffy heart
+  const segs = 22;
+  const verts = [];
+  const indices = [];
+  const pushV = (x, y, z, nx, ny, nz) => {
+    const l = hypot(nx, ny, nz) || 1;
+    verts.push(x, y, z, nx / l, ny / l, nz / l);
+  };
+  pushV(0, 0.08, 0.24, 0, 0, 1);  // front center (0)
+  pushV(0, 0.08, -0.24, 0, 0, -1); // back center (1)
+  for (let i = 0; i <= segs; i++) {
+    const t = (i / segs) * TAU;
+    const sx = 16 * pow(sin(t), 3);
+    const sy = 13 * cos(t) - 5 * cos(2 * t) - 2 * cos(3 * t) - cos(4 * t);
+    const x = sx / 18;
+    const y = (sy + 2.5) / 18;
+    const len = hypot(x, y) || 1;
+    pushV(x, y, 0, x / len, y / len, 0);
+  }
+  for (let i = 0; i < segs; i++) {
+    const a = 2 + i, b = 2 + i + 1;
+    indices.push(0, a, b);
+    indices.push(1, b, a);
+  }
+  return { verts: new Float32Array(verts), indices: new Uint16Array(indices) };
+}
+
+function buildGrassBladeGeometry() {
+  // 5 vertical levels = 10 vertices, 8 triangles
+  const segs = 4;
+  const verts = [];
+  const indices = [];
+  for (let i = 0; i <= segs; i++) {
+    const h = i / segs;
+    verts.push(-1, h, 1, h);
+  }
+  for (let i = 0; i < segs; i++) {
+    const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+    indices.push(a, b, c, b, d, c);
+  }
+  return { verts: new Float32Array(verts), indices: new Uint16Array(indices) };
+}
+
+function buildGrassInstances(count) {
+  const rng = mkRng(4207);
+  const posArr = new Float32Array(count * 4);
+  const miscArr = new Float32Array(count * 4);
+  let idx = 0;
+  for (let i = 0; i < count; i++) {
+    // Concentrate density in foreground/midground frustum
+    const u = rng();
+    const z = 3.2 - pow(u, 1.35) * 53.0;
+    const halfW = 7.5 + abs(z - 4.5) * 0.62;
+    const x = (rng() * 2 - 1) * halfW;
+    const y = terrainY(x, z);
+    const seed = rng();
+
+    const distNorm = clamp((-z + 2) / 50, 0, 1);
+    const h = rr(rng, 0.24, 0.56) * (0.92 + distNorm * 0.45);
+    const yaw = rng() * TAU;
+    const stiff = rr(rng, 0.65, 1.28);
+    const flowerRoll = rng();
+    const flower = flowerRoll < 0.022 ? (flowerRoll < 0.009 ? 1 : flowerRoll < 0.016 ? 2 : 3) : 0;
+
+    posArr[idx] = x; posArr[idx + 1] = y - 0.02; posArr[idx + 2] = z; posArr[idx + 3] = seed;
+    miscArr[idx] = h; miscArr[idx + 1] = yaw; miscArr[idx + 2] = stiff; miscArr[idx + 3] = flower;
+    idx += 4;
+  }
+  return { posArr, miscArr, count };
+}
+
+function buildDistantTrees() {
+  const rng = mkRng(9103);
+  const puffs = []; // { x, y, z, r, seed }
+  const trunks = []; // { x, y, z, sx, sy, sz, yaw }
+  for (let i = 0; i < 24; i++) {
+    // Frame left and right distant ridges while keeping golden sun valley clear
+    const side = i % 2 === 0 ? -1 : 1;
+    const x = side * rr(rng, 14, 58) + rr(rng, -5, 5);
+    const z = rr(rng, -42, -92);
+    const groundY = terrainY(x, z);
+    const sc = rr(rng, 0.85, 1.65);
+    const trunkH = 2.6 * sc;
+    trunks.push({ x, y: groundY + trunkH * 0.45, z, sx: 0.22 * sc, sy: trunkH * 0.55, sz: 0.22 * sc, yaw: rng() * TAU });
+
+    const crownY = groundY + trunkH * 0.92;
+    const lobes = 4 + ((rng() * 3) | 0);
+    for (let j = 0; j < lobes; j++) {
+      const a = (j / lobes) * TAU + rng() * 0.6;
+      const rad = j === 0 ? 1.55 * sc : rr(rng, 0.95, 1.35) * sc;
+      puffs.push({
+        x: x + (j === 0 ? 0 : cos(a) * 0.95 * sc),
+        y: crownY + (j === 0 ? 0.55 * sc : rr(rng, -0.1, 0.7) * sc),
+        z: z + (j === 0 ? 0 : sin(a) * 0.85 * sc),
+        r: rad,
+        seed: rng() * 10,
+      });
+    }
+  }
+  return { puffs, trunks };
+}
+
+// ---- Wool & Sheep Blueprint ------------------------------------------------
+// Shared wool puff layout on a unit sheep (multi-lobed plump fleece)
+const WOOL_TEMPLATE = [
+  [0.0, 0.34, 0.0, 0.36],
+  [0.0, 0.36, 0.22, 0.32],
+  [0.0, 0.33, -0.22, 0.33],
+  [0.18, 0.34, 0.06, 0.28],
+  [-0.18, 0.34, 0.06, 0.28],
+  [0.16, 0.32, -0.16, 0.27],
+  [-0.16, 0.32, -0.16, 0.27],
+  [0.0, 0.48, 0.04, 0.29],
+  [0.0, 0.45, -0.16, 0.26],
+  [0.13, 0.23, 0.14, 0.22],
+  [-0.13, 0.23, 0.14, 0.22],
+  [0.13, 0.23, -0.14, 0.22],
+  [-0.13, 0.23, -0.14, 0.22],
+  [0.0, 0.42, 0.31, 0.22],  // chest ruff
+  [0.0, 0.44, -0.37, 0.13], // fluffy tail
+];
+
+class WoolWorld {
+  constructor() {
+    this.rng = mkRng(2026);
+    this.clouds = [];
+    this.pieces = [];   // detached falling/condensing cloud pieces
+    this.sheep = [];
+    this.particles = []; // hearts & cloud pops
+    this.drag = null;    // active cloud-pull drag
+    this.pressedSheep = null;
+    this.hoverCloud = null;
+    this.hoverSheep = null;
+    this.hasPulledOnce = false;
+
+    this.initClouds();
+    this.initInitialFlock();
+  }
+
+  initClouds() {
+    const spots = [
+      { x: -16, y: 11.2, z: -34, s: 1.15 },
+      { x: -4.5, y: 12.6, z: -38, s: 1.32 },
+      { x: 9.5, y: 10.6, z: -32, s: 1.08 },
+      { x: 21, y: 12.8, z: -42, s: 1.24 },
+      { x: -27, y: 13.4, z: -46, s: 1.35 },
+      { x: 2.0, y: 14.8, z: -50, s: 1.45 },
+      { x: -13, y: 9.6, z: -27, s: 0.92 },
+      { x: 16, y: 9.8, z: -28, s: 0.96 },
+    ];
+    for (const sp of spots) {
+      const puffs = [];
+      const count = 9 + ((this.rng() * 4) | 0);
+      for (let i = 0; i < count; i++) {
+        const ang = (i / count) * TAU + this.rng() * 0.5;
+        const spread = i < 2 ? 0.45 : rr(this.rng, 0.85, 2.25);
+        puffs.push({
+          ox: cos(ang) * spread * sp.s * 1.35,
+          oy: (i < 2 ? rr(this.rng, 0.25, 0.75) : rr(this.rng, -0.35, 0.55)) * sp.s,
+          oz: sin(ang) * spread * sp.s * 0.55,
+          r: (i < 2 ? rr(this.rng, 1.35, 1.75) : rr(this.rng, 0.85, 1.4)) * sp.s,
+          seed: this.rng() * 20,
+          pullX: 0, pullY: 0, pullZ: 0,
+        });
+      }
+      this.clouds.push({
+        x: sp.x, y: sp.y, z: sp.z,
+        scale: sp.s,
+        drift: rr(this.rng, 0.14, 0.28),
+        bobPhase: this.rng() * TAU,
+        puffs,
+        highlight: 0,
+      });
+    }
+  }
+
+  initInitialFlock() {
+    const initial = [
+      [-6.5, -11.5], [-3.2, -14.8], [1.8, -10.6], [5.8, -13.2],
+      [-9.5, -18.5], [-1.0, -19.2], [4.2, -18.0], [9.4, -16.8],
+      [-5.2, -23.5], [2.4, -24.2],
+    ];
+    for (const [x, z] of initial) {
+      this.spawnSheep(x, z, rr(this.rng, 0.88, 1.12), false);
+    }
+  }
+
+  spawnSheep(x, z, scale = 1, justLanded = false) {
+    const y = terrainY(x, z);
+    const s = {
+      x, y, z,
+      vy: 0,
+      scale,
+      yaw: this.rng() * TAU,
+      targetYaw: this.rng() * TAU,
+      speed: 0,
+      state: justLanded ? 'idle' : (this.rng() < 0.55 ? 'graze' : 'idle'),
+      timer: justLanded ? 0.9 : rr(this.rng, 1.0, 5.5),
+      walkPhase: this.rng() * TAU,
+      grazeDip: justLanded ? 0 : (this.rng() < 0.5 ? 0.8 : 0),
+      lookYaw: 0,
+      squashY: justLanded ? 0.76 : 1.0,
+      squashV: 0,
+      inflate: 0,
+      inflateTarget: 0,
+      petGlow: 0,
+      petScore: 0,
+      petHeartCd: 0,
+      petBleatCd: 0,
+      petRubCd: 0,
+      leaving: false,
+      seed: this.rng() * 50,
+    };
+    this.sheep.push(s);
+
+    // Keep total flock cozy (~52 max) by having oldest distant sheep wander off
+    if (this.sheep.length > 52) {
+      const oldest = this.sheep.find((sh) => !sh.leaving && sh !== this.pressedSheep);
+      if (oldest) oldest.leaving = true;
+    }
+    return s;
+  }
+
+  // ---- Picking / Raycasting ------------------------------------------------
+  hitTestSheep(rayO, rayD) {
+    let best = null, bestDist = 1e9;
+    for (const s of this.sheep) {
+      if (s.leaving) continue;
+      const r = (0.58 + s.inflate * 0.42) * s.scale;
+      const cx = s.x, cy = s.y + (0.36 + s.inflate * 1.15) * s.scale, cz = s.z;
+      const ox = rayO[0] - cx, oy = rayO[1] - cy, oz = rayO[2] - cz;
+      const b = ox * rayD[0] + oy * rayD[1] + oz * rayD[2];
+      const c = ox * ox + oy * oy + oz * oz - r * r;
+      const disc = b * b - c;
+      if (disc >= 0) {
+        const t = -b - sqrt(disc);
+        if (t > 0.3 && t < bestDist) {
+          bestDist = t;
+          best = s;
+        }
+      }
+    }
+    return best;
+  }
+
+  hitTestCloud(rayO, rayD) {
+    let bestCloud = null, bestPuffIdx = 0, bestT = 1e9;
+    const hitPoint = [0, 0, 0];
+    for (const cl of this.clouds) {
+      for (let i = 0; i < cl.puffs.length; i++) {
+        const pf = cl.puffs[i];
+        const cx = cl.x + pf.ox, cy = cl.y + pf.oy, cz = cl.z + pf.oz;
+        const r = pf.r * 1.08;
+        const ox = rayO[0] - cx, oy = rayO[1] - cy, oz = rayO[2] - cz;
+        const b = ox * rayD[0] + oy * rayD[1] + oz * rayD[2];
+        const c = ox * ox + oy * oy + oz * oz - r * r;
+        const disc = b * b - c;
+        if (disc >= 0) {
+          const t = -b - sqrt(disc);
+          if (t > 1.0 && t < bestT) {
+            bestT = t;
+            bestCloud = cl;
+            bestPuffIdx = i;
+            hitPoint[0] = rayO[0] + rayD[0] * t;
+            hitPoint[1] = rayO[1] + rayD[1] * t;
+            hitPoint[2] = rayO[2] + rayD[2] * t;
+          }
+        }
+      }
+    }
+    return bestCloud ? { cloud: bestCloud, puffIdx: bestPuffIdx, t: bestT, point: hitPoint } : null;
+  }
+
+  startCloudDrag(hit, rayO, rayD) {
+    const cl = hit.cloud;
+    const pf = cl.puffs[hit.puffIdx];
+    const anchorX = cl.x + pf.ox, anchorY = cl.y + pf.oy, anchorZ = cl.z + pf.oz;
+    const blobs = [];
+    for (let i = 0; i < 8; i++) {
+      const th = this.rng() * TAU, ph = rr(this.rng, -0.7, 0.7);
+      const rad = rr(this.rng, 0.35, 0.65);
+      blobs.push({
+        ox: cos(th) * cos(ph) * rad * 0.7,
+        oy: sin(ph) * rad * 0.65,
+        oz: sin(th) * cos(ph) * rad * 0.7,
+        r: rr(this.rng, 0.42, 0.75),
+        seed: this.rng() * 20,
+      });
+    }
+    this.drag = {
+      cloud: cl,
+      puffIdx: hit.puffIdx,
+      anchorOffX: pf.ox, anchorOffY: pf.oy, anchorOffZ: pf.oz,
+      x: hit.point[0], y: hit.point[1], z: hit.point[2],
+      vx: 0, vy: 0, vz: 0,
+      targetX: hit.point[0], targetY: hit.point[1], targetZ: hit.point[2],
+      planeZ: hit.point[2],
+      pullNorm: 0,
+      blobs,
+    };
+    this.hasPulledOnce = true;
+    AudioEngine.playCloudGrab();
+  }
+
+  updateCloudDrag(rayO, rayD) {
+    if (!this.drag) return;
+    const d = this.drag;
+    // Intersect ray with vertical-ish plane at cloud depth, pulling closer as you drag down
+    const t = abs(rayD[2]) > 0.05 ? (d.planeZ - rayO[2]) / rayD[2] : 30;
+    const ct = clamp(t, 4, 65);
+    const wx = rayO[0] + rayD[0] * ct;
+    const wy = rayO[1] + rayD[1] * ct;
+    const ax = d.cloud.x + d.anchorOffX;
+    const ay = d.cloud.y + d.anchorOffY;
+    const az = d.cloud.z + d.anchorOffZ;
+
+    // Gently pull piece toward foreground meadow as user pulls down
+    const drop = clamp((ay - wy) / 7.5, 0, 1);
+    d.targetX = wx;
+    d.targetY = wy;
+    d.targetZ = lerp(az, -16.5, drop * 0.65);
+
+    const dist = hypot(d.targetX - ax, d.targetY - ay, d.targetZ - az);
+    d.pullNorm = clamp(dist / 5.5, 0, 1);
+    AudioEngine.setStretch(d.pullNorm);
+  }
+
+  endCloudDrag() {
+    if (!this.drag) return;
+    const d = this.drag;
+    this.drag = null;
+    AudioEngine.setStretch(0);
+
+    const ax = d.cloud.x + d.anchorOffX;
+    const ay = d.cloud.y + d.anchorOffY;
+    const az = d.cloud.z + d.anchorOffZ;
+    const pullDist = hypot(d.x - ax, d.y - ay, d.z - az);
+
+    if (pullDist > 2.2) {
+      // Detach! Condense into a sheep falling softly to the meadow below
+      const landX = clamp(d.x * 0.72 + rr(this.rng, -1.6, 1.6), -16.5, 16.5);
+      const landZ = clamp(lerp(-18, -9, clamp((11 - d.y) / 9, 0, 1)) + rr(this.rng, -3.5, 3.5), -27, -6.5);
+      const landY = terrainY(landX, landZ);
+      const sc = rr(this.rng, 0.90, 1.12);
+      const pieceBlobs = WOOL_TEMPLATE.map((t, idx) => ({
+        // Start scattered like loose cloud puffs, condense onto wool template
+        cloudOx: (d.blobs[idx % d.blobs.length].ox) * 1.45,
+        cloudOy: (d.blobs[idx % d.blobs.length].oy) * 1.35,
+        cloudOz: (d.blobs[idx % d.blobs.length].oz) * 1.45,
+        cloudR: d.blobs[idx % d.blobs.length].r * 0.9,
+        woolOx: t[0] * sc, woolOy: t[1] * sc, woolOz: t[2] * sc, woolR: t[3] * sc,
+        seed: this.rng() * 30,
+      }));
+      this.pieces.push({
+        startX: d.x, startY: d.y, startZ: d.z,
+        x: d.x, y: d.y, z: d.z,
+        landX, landY, landZ,
+        scale: sc,
+        yaw: rr(this.rng, -1.1, 1.1),
+        t: 0,
+        dur: rr(this.rng, 1.35, 1.75),
+        blobs: pieceBlobs,
+        snapBack: false,
+      });
+      AudioEngine.playCondenseDrop();
+    } else {
+      // Snap gently back into parent cloud
+      this.pieces.push({
+        startX: d.x, startY: d.y, startZ: d.z,
+        x: d.x, y: d.y, z: d.z,
+        landX: ax, landY: ay, landZ: az,
+        scale: 0.9,
+        yaw: 0,
+        t: 0,
+        dur: 0.32,
+        blobs: d.blobs.map((b) => ({
+          cloudOx: b.ox, cloudOy: b.oy, cloudOz: b.oz, cloudR: b.r,
+          woolOx: 0, woolOy: 0, woolOz: 0, woolR: 0.05,
+          seed: b.seed,
+        })),
+        snapBack: true,
+        cloud: d.cloud,
+      });
+    }
+  }
+
+  petSheep(s, strokeSpeed) {
+    if (!s || s.leaving) return;
+    s.petGlow = 1.0;
+    s.petScore += strokeSpeed * 1.15;
+    s.squashY = min(s.squashY, 0.90);
+    if (s.petRubCd <= 0) {
+      AudioEngine.playPetRub();
+      s.petRubCd = 0.16;
+    }
+    if (s.petScore > 0.35 && s.petHeartCd <= 0) {
+      s.petScore = 0;
+      s.petHeartCd = 0.42;
+      this.particles.push({
+        kind: 'heart',
+        x: s.x + rr(this.rng, -0.18, 0.18),
+        y: s.y + 0.88 * s.scale,
+        z: s.z + rr(this.rng, -0.12, 0.12),
+        vx: rr(this.rng, -0.25, 0.25),
+        vy: rr(this.rng, 0.85, 1.25),
+        vz: rr(this.rng, -0.15, 0.15),
+        age: 0,
+        life: 1.35,
+        scale: rr(this.rng, 0.16, 0.22),
+      });
+      AudioEngine.playPetHeart();
+      if (s.petBleatCd <= 0) {
+        s.petBleatCd = 2.8;
+        AudioEngine.playBleat(1.08, 0.09);
+      }
+    }
+  }
+
+  popSheep(s) {
+    const cy = s.y + (0.4 + s.inflate * 1.15) * s.scale;
+    for (let i = 0; i < 14; i++) {
+      const a = this.rng() * TAU, el = rr(this.rng, -0.4, 0.9);
+      const sp = rr(this.rng, 1.4, 3.4);
+      this.particles.push({
+        kind: 'puff',
+        x: s.x + cos(a) * 0.25,
+        y: cy + sin(el) * 0.25,
+        z: s.z + sin(a) * 0.25,
+        vx: cos(a) * cos(el) * sp,
+        vy: abs(sin(el)) * sp + 1.2,
+        vz: sin(a) * cos(el) * sp,
+        age: 0,
+        life: rr(this.rng, 1.1, 1.8),
+        scale: rr(this.rng, 0.22, 0.42),
+      });
+    }
+    AudioEngine.playPop();
+    AudioEngine.setInflate(0);
+    const idx = this.sheep.indexOf(s);
+    if (idx !== -1) this.sheep.splice(idx, 1);
+    if (this.pressedSheep === s) this.pressedSheep = null;
+  }
+
+  // ---- Per-frame Simulation ------------------------------------------------
+  update(dt, time) {
+    // Drift clouds gently across sky
+    for (const cl of this.clouds) {
+      cl.x += WIND_DIR[0] * cl.drift * dt;
+      if (cl.x < -42) cl.x += 84;
+      if (cl.x > 42) cl.x -= 84;
+      cl.y += sin(time * 0.38 + cl.bobPhase) * 0.0025;
+      const targetHL = (this.hoverCloud === cl || (this.drag && this.drag.cloud === cl)) ? 1 : 0;
+      cl.highlight = lerp(cl.highlight, targetHL, clamp(dt * 8, 0, 1));
+
+      // Relax cloud puff elastic pull back to 0
+      for (let i = 0; i < cl.puffs.length; i++) {
+        const pf = cl.puffs[i];
+        let tx = 0, ty = 0, tz = 0;
+        if (this.drag && this.drag.cloud === cl && i === this.drag.puffIdx) {
+          tx = clamp((this.drag.x - (cl.x + pf.ox)) * 0.22, -1.2, 1.2);
+          ty = clamp((this.drag.y - (cl.y + pf.oy)) * 0.22, -1.2, 1.2);
+          tz = clamp((this.drag.z - (cl.z + pf.oz)) * 0.22, -1.2, 1.2);
+        }
+        pf.pullX = lerp(pf.pullX, tx, clamp(dt * 10, 0, 1));
+        pf.pullY = lerp(pf.pullY, ty, clamp(dt * 10, 0, 1));
+        pf.pullZ = lerp(pf.pullZ, tz, clamp(dt * 10, 0, 1));
+      }
+    }
+
+    // Active drag spring
+    if (this.drag) {
+      const d = this.drag;
+      const k = 90, damp = 12;
+      d.vx += ((d.targetX - d.x) * k - d.vx * damp) * dt;
+      d.vy += ((d.targetY - d.y) * k - d.vy * damp) * dt;
+      d.vz += ((d.targetZ - d.z) * k - d.vz * damp) * dt;
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.z += d.vz * dt;
+    }
+
+    // Falling / condensing pieces
+    for (let i = this.pieces.length - 1; i >= 0; i--) {
+      const p = this.pieces[i];
+      p.t += dt;
+      const u = clamp(p.t / p.dur, 0, 1);
+      if (p.snapBack) {
+        const ease = u * u * (3 - 2 * u);
+        p.x = lerp(p.startX, p.cloud.x, ease);
+        p.y = lerp(p.startY, p.cloud.y, ease);
+        p.z = lerp(p.startZ, p.cloud.z, ease);
+        if (u >= 1) this.pieces.splice(i, 1);
+        continue;
+      }
+      // Graceful buoyant falling arc + flutter
+      const easeXZ = 1 - pow(1 - u, 2.2);
+      const easeY = u * u * (0.4 + 0.6 * u);
+      const flutter = sin(u * PI * 3.0) * (1 - u) * 0.45;
+      p.x = lerp(p.startX, p.landX, easeXZ) + flutter;
+      p.z = lerp(p.startZ, p.landZ, easeXZ);
+      p.y = lerp(p.startY, p.landY, easeY) + sin(u * PI) * 1.15;
+
+      if (u >= 1) {
+        const sh = this.spawnSheep(p.landX, p.landZ, p.scale, true);
+        sh.yaw = p.yaw;
+        sh.targetYaw = p.yaw;
+        AudioEngine.playGrassLand();
+        AudioEngine.playBleat(1.16, 0.10);
+        // Tiny grass/wool landing puff particles
+        for (let j = 0; j < 5; j++) {
+          const a = (j / 5) * TAU + this.rng() * 0.5;
+          this.particles.push({
+            kind: 'puff',
+            x: p.landX + cos(a) * 0.25,
+            y: p.landY + 0.2,
+            z: p.landZ + sin(a) * 0.25,
+            vx: cos(a) * 0.9,
+            vy: rr(this.rng, 0.5, 1.1),
+            vz: sin(a) * 0.9,
+            age: 0,
+            life: 0.65,
+            scale: 0.16,
+          });
+        }
+        this.pieces.splice(i, 1);
+      }
+    }
+
+    // Sheep flock AI + inflate + spring squash
+    let maxInflate = 0;
+    for (let i = 0; i < this.sheep.length; i++) {
+      const s = this.sheep[i];
+      s.petGlow = max(0, s.petGlow - dt * 2.2);
+      s.petHeartCd = max(0, s.petHeartCd - dt);
+      s.petBleatCd = max(0, s.petBleatCd - dt);
+      s.petRubCd = max(0, s.petRubCd - dt);
+
+      // Squash/stretch spring recovery
+      const sqForce = (1.0 - s.squashY) * 95 - s.squashV * 11;
+      s.squashV += sqForce * dt;
+      s.squashY = clamp(s.squashY + s.squashV * dt, 0.65, 1.25);
+
+      // Inflate handling
+      if (this.pressedSheep === s) {
+        s.inflate = clamp(s.inflate + dt * 0.78, 0, 1.05);
+        maxInflate = max(maxInflate, s.inflate);
+        if (s.inflate >= 1.0) {
+          this.popSheep(s);
+          i--;
+          continue;
+        }
+      } else if (s.inflate > 0) {
+        s.inflate = max(0, s.inflate - dt * 1.45);
+        if (s.inflate === 0) s.squashY = 0.82;
+      }
+
+      // Leaving far over ridge when flock is full
+      if (s.leaving) {
+        s.state = 'walk';
+        const tx = s.x < 0 ? -24 : 24, tz = -34;
+        s.targetYaw = atan2(tx - s.x, tz - s.z);
+        if (hypot(s.x - tx, s.z - tz) < 2 || abs(s.x) > 25) {
+          this.sheep.splice(i, 1);
+          i--;
+          continue;
+        }
+      } else {
+        s.timer -= dt;
+        if (s.timer <= 0) {
+          const r = this.rng();
+          if (r < 0.42) {
+            s.state = 'walk';
+            s.timer = rr(this.rng, 2.2, 4.8);
+            // Bias slightly toward cozy central meadow
+            const toCenter = atan2(-s.x, -16 - s.z);
+            const edge = clamp((hypot(s.x, s.z + 16) - 9) / 10, 0, 1);
+            s.targetYaw = lerp(s.yaw + rr(this.rng, -1.7, 1.7), toCenter, edge * 0.72);
+          } else if (r < 0.78) {
+            s.state = 'graze';
+            s.timer = rr(this.rng, 2.5, 5.5);
+          } else {
+            s.state = 'idle';
+            s.timer = rr(this.rng, 1.6, 3.8);
+            s.lookYaw = rr(this.rng, -0.55, 0.55);
+          }
+        }
+      }
+
+      // Turn smoothly toward targetYaw
+      let dYaw = ((s.targetYaw - s.yaw + PI) % TAU + TAU) % TAU - PI;
+      if (dYaw < -PI) dYaw += TAU;
+      s.yaw += dYaw * clamp(dt * 2.8, 0, 1);
+
+      // Move if walking & not inflated
+      const wantSpeed = s.state === 'walk' && s.inflate < 0.05 ? 0.72 * s.scale : 0;
+      s.speed = lerp(s.speed, wantSpeed, clamp(dt * 4.5, 0, 1));
+      if (s.speed > 0.02) {
+        s.x += sin(s.yaw) * s.speed * dt;
+        s.z += cos(s.yaw) * s.speed * dt;
+        s.walkPhase += dt * 7.8;
+      }
+
+      // Gentle sheep-to-sheep separation
+      for (let j = i + 1; j < this.sheep.length; j++) {
+        const o = this.sheep[j];
+        const dx = s.x - o.x, dz = s.z - o.z;
+        const minD = (s.scale + o.scale) * 0.65;
+        const dist = hypot(dx, dz);
+        if (dist > 0.001 && dist < minD) {
+          const push = ((minD - dist) / minD) * 1.4 * dt;
+          s.x += (dx / dist) * push;
+          s.z += (dz / dist) * push;
+          o.x -= (dx / dist) * push;
+          o.z -= (dz / dist) * push;
+        }
+      }
+
+      if (!s.leaving) {
+        s.x = clamp(s.x, -18, 18);
+        s.z = clamp(s.z, -29, -5.5);
+      }
+
+      const groundY = terrainY(s.x, s.z);
+      s.y = lerp(s.y, groundY, clamp(dt * 12, 0, 1));
+      const wantDip = s.state === 'graze' && s.inflate < 0.05 ? 1 : 0;
+      s.grazeDip = lerp(s.grazeDip, wantDip, clamp(dt * 4.5, 0, 1));
+    }
+    AudioEngine.setInflate(this.pressedSheep ? maxInflate : 0);
+
+    // Update particles (hearts & cloud puffs)
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const pt = this.particles[i];
+      pt.age += dt;
+      if (pt.age >= pt.life) {
+        this.particles.splice(i, 1);
+        continue;
+      }
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.z += pt.vz * dt;
+      pt.vx *= 0.96;
+      pt.vz *= 0.96;
+      if (pt.kind === 'puff') pt.vy += 0.35 * dt;
+    }
+  }
+}
+
+// ============================================================================
+// Woolgathering — WebGL2 Renderer, Camera, Picking, Controls & Render Loop
+// ============================================================================
+const canvas = document.getElementById('scene');
+const fallback = document.getElementById('fallback');
+const hintEl = document.getElementById('hint');
+const controlsEl = document.getElementById('controls');
+
+const gl = canvas.getContext('webgl2', {
+  antialias: true,
+  alpha: false,
+  powerPreference: 'high-performance',
 });
-addEventListener('keyup', (e) => {
-  switch (e.code) {
-    case 'KeyW': case 'ArrowUp': kf = 0; break;
-    case 'KeyS': case 'ArrowDown': kb = 0; break;
-    case 'KeyA': case 'ArrowLeft': kl = 0; break;
-    case 'KeyD': case 'ArrowRight': kr = 0; break;
-    case 'KeyE': ku = 0; break;
-    case 'KeyQ': kd = 0; break;
-    case 'ShiftLeft': case 'ShiftRight': ks = 0; break;
-    case 'BracketLeft': tBack = 0; break;
-    case 'BracketRight': tFwd = 0; break;
+if (!gl) {
+  fallback.hidden = false;
+  throw new Error('WebGL2 not available');
+}
+
+const isCoarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+const MAX_DPR = isCoarse ? 1.5 : 2.0;
+const GRASS_COUNT = isCoarse ? 80000 : 135000;
+
+// ---- Shader & VAO Helpers --------------------------------------------------
+function compileShader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    throw new Error('Shader error: ' + gl.getShaderInfoLog(s) + '\n' + src.slice(0, 300));
+  }
+  return s;
+}
+function makeProgram(vsSrc, fsSrc) {
+  const p = gl.createProgram();
+  const vs = compileShader(gl.VERTEX_SHADER, vsSrc);
+  const fs = compileShader(gl.FRAGMENT_SHADER, fsSrc);
+  gl.attachShader(p, vs);
+  gl.attachShader(p, fs);
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    throw new Error('Program link error: ' + gl.getProgramInfoLog(p));
+  }
+  gl.deleteShader(vs);
+  gl.deleteShader(fs);
+  const u = {};
+  const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) {
+    const info = gl.getActiveUniform(p, i);
+    u[info.name] = gl.getUniformLocation(p, info.name);
+  }
+  return { p, u };
+}
+function makeBuffer(data, usage = gl.STATIC_DRAW, target = gl.ARRAY_BUFFER) {
+  const b = gl.createBuffer();
+  gl.bindBuffer(target, b);
+  gl.bufferData(target, data, usage);
+  return b;
+}
+
+// ---- Programs --------------------------------------------------------------
+const progSky = makeProgram(SKY_VS, SKY_FS);
+const progField = makeProgram(FIELD_VS, FIELD_FS);
+const progTerrain = makeProgram(TERRAIN_VS, TERRAIN_FS);
+const progGrass = makeProgram(GRASS_VS, GRASS_FS);
+const progPuff = makeProgram(PUFF_VS, PUFF_FS);
+const progBody = makeProgram(BODY_VS, BODY_FS);
+
+// ---- Dynamic Shadow/Grass-Push Field FBO -----------------------------------
+const FIELD_RES = 128;
+const fieldTex = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D, fieldTex);
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, FIELD_RES, FIELD_RES, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+const fieldFbo = gl.createFramebuffer();
+gl.bindFramebuffer(gl.FRAMEBUFFER, fieldFbo);
+gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fieldTex, 0);
+gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+const MAX_SPLATS = 128;
+const splatData = new Float32Array(MAX_SPLATS * 4);
+const pushData = new Float32Array(MAX_SPLATS * 2);
+const vaoField = gl.createVertexArray();
+gl.bindVertexArray(vaoField);
+const vbFieldQuad = makeBuffer(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]));
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+const vbSplat = makeBuffer(splatData.byteLength, gl.DYNAMIC_DRAW);
+gl.enableVertexAttribArray(1);
+gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0);
+gl.vertexAttribDivisor(1, 1);
+const vbPush = makeBuffer(pushData.byteLength, gl.DYNAMIC_DRAW);
+gl.enableVertexAttribArray(2);
+gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0);
+gl.vertexAttribDivisor(2, 1);
+
+// ---- Static World Geometry VAOs --------------------------------------------
+const vaoSky = gl.createVertexArray();
+
+const terrainGeo = buildTerrainGeometry();
+const vaoTerrain = gl.createVertexArray();
+gl.bindVertexArray(vaoTerrain);
+makeBuffer(terrainGeo.verts);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+gl.enableVertexAttribArray(1);
+gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+makeBuffer(terrainGeo.indices, gl.STATIC_DRAW, gl.ELEMENT_ARRAY_BUFFER);
+
+const bladeGeo = buildGrassBladeGeometry();
+const grassInst = buildGrassInstances(GRASS_COUNT);
+const vaoGrass = gl.createVertexArray();
+gl.bindVertexArray(vaoGrass);
+makeBuffer(bladeGeo.verts);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+makeBuffer(bladeGeo.indices, gl.STATIC_DRAW, gl.ELEMENT_ARRAY_BUFFER);
+makeBuffer(grassInst.posArr);
+gl.enableVertexAttribArray(1);
+gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0);
+gl.vertexAttribDivisor(1, 1);
+makeBuffer(grassInst.miscArr);
+gl.enableVertexAttribArray(2);
+gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0);
+gl.vertexAttribDivisor(2, 1);
+
+const sphereGeo = buildSphereGeometry(12, 18);
+const MAX_PUFFS = 2600;
+const puffCenterData = new Float32Array(MAX_PUFFS * 4);
+const puffParamData = new Float32Array(MAX_PUFFS * 4);
+
+const vaoPuff = gl.createVertexArray();
+gl.bindVertexArray(vaoPuff);
+makeBuffer(sphereGeo.verts);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+gl.enableVertexAttribArray(1);
+gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+makeBuffer(sphereGeo.indices, gl.STATIC_DRAW, gl.ELEMENT_ARRAY_BUFFER);
+const vbPuffCenter = makeBuffer(puffCenterData.byteLength, gl.DYNAMIC_DRAW);
+gl.enableVertexAttribArray(2);
+gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0);
+gl.vertexAttribDivisor(2, 1);
+const vbPuffParam = makeBuffer(puffParamData.byteLength, gl.DYNAMIC_DRAW);
+gl.enableVertexAttribArray(3);
+gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0);
+gl.vertexAttribDivisor(3, 1);
+
+// Body parts VAO (sheep faces/ears/legs/eyes, tree trunks) & Heart VAO
+const MAX_BODIES = 1200;
+const bodyMatData = new Float32Array(MAX_BODIES * 16);
+
+function makeInstancedBodyVAO(geo) {
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  makeBuffer(geo.verts);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+  makeBuffer(geo.indices, gl.STATIC_DRAW, gl.ELEMENT_ARRAY_BUFFER);
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbBodyInst);
+  for (let i = 0; i < 4; i++) {
+    gl.enableVertexAttribArray(2 + i);
+    gl.vertexAttribPointer(2 + i, 4, gl.FLOAT, false, 64, i * 16);
+    gl.vertexAttribDivisor(2 + i, 1);
+  }
+  return vao;
+}
+const vbBodyInst = makeBuffer(bodyMatData.byteLength, gl.DYNAMIC_DRAW);
+const vaoBodySphere = makeInstancedBodyVAO(sphereGeo);
+const heartGeo = buildHeartGeometry();
+const vaoHeart = makeInstancedBodyVAO(heartGeo);
+gl.bindVertexArray(null);
+
+// ---- Scene State & Distant Trees -------------------------------------------
+const world = new WoolWorld();
+const trees = buildDistantTrees();
+
+// ---- Floating Controls (Sound & Gyro) --------------------------------------
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function mkIcon(paths) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('width', '18');
+  svg.setAttribute('height', '18');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.8');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const d of paths) {
+    const p = document.createElementNS(SVG_NS, 'path');
+    p.setAttribute('d', d);
+    svg.append(p);
+  }
+  return svg;
+}
+
+const iconSoundOn = mkIcon([
+  'M11 5L6 9H2v6h4l5 4V5z',
+  'M15.54 8.46a5 5 0 0 1 0 7.07',
+  'M19.07 4.93a10 10 0 0 1 0 14.14',
+]);
+const iconSoundOff = mkIcon([
+  'M11 5L6 9H2v6h4l5 4V5z',
+  'M22 9l-6 6',
+  'M16 9l6 6',
+]);
+const iconGyro = mkIcon([
+  'M12 2a10 10 0 1 0 10 10',
+  'M12 6a6 6 0 1 0 6 6',
+  'M12 12h8',
+]);
+
+const soundBtn = document.createElement('button');
+soundBtn.type = 'button';
+soundBtn.className = 'floating-icon-btn sound-toggle';
+soundBtn.title = 'Toggle sound (M)';
+const soundSpan = document.createElement('span');
+soundSpan.className = 'sound-toggle-icon';
+soundBtn.append(soundSpan);
+soundBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+soundBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  AudioEngine.toggleMute();
+});
+AudioEngine.onStateChange(({ ready, active }) => {
+  const on = ready && active;
+  soundSpan.replaceChildren(on ? iconSoundOn : iconSoundOff);
+  soundBtn.setAttribute('aria-pressed', String(on));
+  soundBtn.setAttribute('aria-label', on ? 'Mute sound' : 'Enable sound');
+});
+
+let gyroEnabled = false, gyroBaseBeta = null, gyroBaseGamma = null;
+let gyroX = 0, gyroY = 0;
+const gyroBtn = document.createElement('button');
+gyroBtn.type = 'button';
+gyroBtn.className = 'floating-icon-btn gyro-toggle is-hidden';
+gyroBtn.title = 'Toggle motion parallax';
+gyroBtn.setAttribute('aria-label', 'Toggle motion parallax');
+gyroBtn.append(iconGyro);
+if (isCoarse && typeof DeviceOrientationEvent !== 'undefined') {
+  gyroBtn.classList.remove('is-hidden');
+}
+function onDeviceOrient(e) {
+  if (!gyroEnabled || e.beta == null || e.gamma == null) return;
+  if (gyroBaseBeta === null) { gyroBaseBeta = e.beta; gyroBaseGamma = e.gamma; }
+  gyroX = clamp((e.gamma - gyroBaseGamma) / 28, -1, 1);
+  gyroY = clamp((e.beta - gyroBaseBeta) / 24, -1, 1);
+}
+gyroBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+gyroBtn.addEventListener('click', async (e) => {
+  e.stopPropagation();
+  if (!gyroEnabled && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    try {
+      const res = await DeviceOrientationEvent.requestPermission();
+      if (res !== 'granted') return;
+    } catch { return; }
+  }
+  gyroEnabled = !gyroEnabled;
+  gyroBaseBeta = null;
+  gyroBaseGamma = null;
+  if (gyroEnabled) window.addEventListener('deviceorientation', onDeviceOrient);
+  else { window.removeEventListener('deviceorientation', onDeviceOrient); gyroX = 0; gyroY = 0; }
+  gyroBtn.classList.toggle('is-on', gyroEnabled);
+});
+
+controlsEl.append(gyroBtn, soundBtn);
+
+// Subtle whisper prompt until first cloud pull
+const hintShowTimer = setTimeout(() => {
+  if (!world.hasPulledOnce) hintEl.classList.add('show');
+}, 1500);
+function dismissHint() {
+  clearTimeout(hintShowTimer);
+  hintEl.classList.remove('show');
+}
+
+// ---- Camera & Pointer Picking ----------------------------------------------
+const camBasePos = [0, terrainY(0, 4.6) + 1.48, 4.6];
+const camBaseTarget = [0, terrainY(0, -18) + 2.75, -18];
+const camPos = [...camBasePos];
+const camTarget = [...camBaseTarget];
+const V = new Float32Array(16), P = new Float32Array(16);
+const VP = new Float32Array(16), INV_VP = new Float32Array(16);
+
+let ndcX = 0, ndcY = 0, lastPtrX = 0, lastPtrY = 0;
+let parX = 0, parY = 0;
+let pokeX = 0, pokeZ = -12, pokeStrength = 0;
+
+function pointerRay(clientX, clientY) {
+  const r = canvas.getBoundingClientRect();
+  ndcX = ((clientX - r.left) / r.width) * 2 - 1;
+  ndcY = 1 - ((clientY - r.top) / r.height) * 2;
+  const nearW = unprojectPoint(ndcX, ndcY, -1, INV_VP);
+  const farW = unprojectPoint(ndcX, ndcY, 1, INV_VP);
+  const dx = farW[0] - nearW[0], dy = farW[1] - nearW[1], dz = farW[2] - nearW[2];
+  const inv = 1 / (hypot(dx, dy, dz) || 1);
+  return { o: nearW, d: [dx * inv, dy * inv, dz * inv] };
+}
+
+function updateCursorClass() {
+  canvas.classList.toggle('grabbing', Boolean(world.drag));
+  canvas.classList.toggle('can-grab', !world.drag && Boolean(world.hoverCloud));
+  canvas.classList.toggle('can-pet', !world.drag && !world.hoverCloud && Boolean(world.hoverSheep));
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  AudioEngine.unlock();
+  lastPtrX = e.clientX; lastPtrY = e.clientY;
+  const { o, d } = pointerRay(e.clientX, e.clientY);
+  const cloudHit = world.hitTestCloud(o, d);
+  if (cloudHit) {
+    world.startCloudDrag(cloudHit, o, d);
+    dismissHint();
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
+    updateCursorClass();
+    return;
+  }
+  const sheepHit = world.hitTestSheep(o, d);
+  if (sheepHit) {
+    world.pressedSheep = sheepHit;
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
   }
 });
 
-canvas.addEventListener('click', capture);
-canvas.addEventListener('wheel', (e) => {
-  zoomMul = clamp(zoomMul * exp(e.deltaY * 0.001), 0.45, 2.2);
-}, { passive: true });
-addEventListener('mousemove', (e) => {
-  if (document.pointerLockElement === canvas || (e.buttons & 1)) {
-    mdx += e.movementX; mdy += e.movementY;
+canvas.addEventListener('pointermove', (e) => {
+  const { o, d } = pointerRay(e.clientX, e.clientY);
+  const movePx = hypot(e.clientX - lastPtrX, e.clientY - lastPtrY);
+  lastPtrX = e.clientX; lastPtrY = e.clientY;
+
+  // Approximate intersection with meadow grass for subtle cursor breeze
+  if (d[1] < -0.02) {
+    const tGround = (terrainY(0, -14) - o[1]) / d[1];
+    if (tGround > 2 && tGround < 45) {
+      pokeX = o[0] + d[0] * tGround;
+      pokeZ = o[2] + d[2] * tGround;
+      pokeStrength = min(1, pokeStrength + movePx * 0.035);
+    }
   }
-});
-addEventListener('blur', release);
-addEventListener('resize', resize);
-document.addEventListener('pointerlockchange', () => {
-  if (!dead) body.className = document.pointerLockElement === canvas ? 'g p' : 'g';
+
+  if (world.drag) {
+    world.updateCloudDrag(o, d);
+    updateCursorClass();
+    return;
+  }
+
+  if (world.pressedSheep) return;
+
+  const ch = world.hitTestCloud(o, d);
+  world.hoverCloud = ch ? ch.cloud : null;
+  if (!ch) {
+    const sh = world.hitTestSheep(o, d);
+    world.hoverSheep = sh;
+    if (sh && movePx > 1.5) {
+      AudioEngine.unlock();
+      world.petSheep(sh, clamp(movePx / 28, 0.1, 1.4));
+    }
+  } else {
+    world.hoverSheep = null;
+  }
+  updateCursorClass();
 });
 
-// ---------------------------------------------------------------- boot directly into scene
-selectAngle(camIdx, true);
+function releasePointer(e) {
+  if (world.drag) world.endCloudDrag();
+  world.pressedSheep = null;
+  try { if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId); } catch {}
+  updateCursorClass();
+}
+canvas.addEventListener('pointerup', releasePointer);
+canvas.addEventListener('pointercancel', releasePointer);
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'm' || e.key === 'M') AudioEngine.toggleMute();
+});
+
+// ---- Instance Buffer Packing Helpers ---------------------------------------
+let puffCount = 0;
+function pushPuff(x, y, z, r, seed, type, condense, highlight) {
+  if (puffCount >= MAX_PUFFS) return;
+  const i = puffCount * 4;
+  puffCenterData[i] = x; puffCenterData[i + 1] = y; puffCenterData[i + 2] = z; puffCenterData[i + 3] = r;
+  puffParamData[i] = seed; puffParamData[i + 1] = type; puffParamData[i + 2] = condense; puffParamData[i + 3] = highlight;
+  puffCount++;
+}
+
+let bodyCount = 0;
+function pushBody(px, py, pz, yaw, pitch, roll, sx, sy, sz, cr, cg, cb, alpha = 1.0) {
+  if (bodyCount >= MAX_BODIES) return;
+  const cy = cos(yaw), syaw = sin(yaw);
+  const cp = cos(pitch), sp = sin(pitch);
+  const crl = cos(roll), srl = sin(roll);
+
+  // R = Ry(yaw) * Rx(pitch) * Rz(roll)
+  const r00 = cy * crl + syaw * sp * srl;
+  const r10 = cp * srl;
+  const r20 = -syaw * crl + cy * sp * srl;
+
+  const r01 = -cy * srl + syaw * sp * crl;
+  const r11 = cp * crl;
+  const r21 = syaw * srl + cy * sp * crl;
+
+  const r02 = syaw * cp;
+  const r12 = -sp;
+  const r22 = cy * cp;
+
+  const i = bodyCount * 16;
+  bodyMatData[i] = r00 * sx; bodyMatData[i + 1] = r10 * sx; bodyMatData[i + 2] = r20 * sx; bodyMatData[i + 3] = cr;
+  bodyMatData[i + 4] = r01 * sy; bodyMatData[i + 5] = r11 * sy; bodyMatData[i + 6] = r21 * sy; bodyMatData[i + 7] = cg;
+  bodyMatData[i + 8] = r02 * sz; bodyMatData[i + 9] = r12 * sz; bodyMatData[i + 10] = r22 * sz; bodyMatData[i + 11] = cb;
+  bodyMatData[i + 12] = px; bodyMatData[i + 13] = py; bodyMatData[i + 14] = pz; bodyMatData[i + 15] = alpha;
+  bodyCount++;
+}
+
+function appendSheepAnatomy(x, y, z, yaw, sc, walkPhase, grazeDip, lookYaw, appear, inflate, squashY) {
+  if (appear <= 0.02) return;
+  const aScale = appear;
+  const swell = 1.0 + inflate * 0.65;
+  const syBody = squashY * swell * aScale;
+  const sxzBody = (1.0 / sqrt(squashY)) * swell * aScale;
+  const lift = inflate * 1.15 * sc;
+  const cy = cos(yaw), sy = sin(yaw);
+  const bx = x, by = y + lift, bz = z;
+
+  const localToWorld = (lx, ly, lz) => [
+    bx + (cy * lx + sy * lz) * sxzBody * sc,
+    by + ly * syBody * sc,
+    bz + (-sy * lx + cy * lz) * sxzBody * sc,
+  ];
+
+  const darkR = 0.16, darkG = 0.12, darkB = 0.10;
+  const eyeR = 0.02, eyeG = 0.02, eyeB = 0.025;
+
+  // 4 stubby legs with cute trot cycle
+  const legOffsets = [
+    [-0.14, 0.12, 0.18, 0],
+    [0.14, 0.12, 0.18, PI],
+    [-0.14, 0.12, -0.18, PI],
+    [0.14, 0.12, -0.18, 0],
+  ];
+  for (const [lx, ly, lz, ph] of legOffsets) {
+    const swing = (sin(walkPhase + ph) * 0.45 + sin(inflate * 8 + ph) * inflate * 0.55) * aScale;
+    const [wx, wy, wz] = localToWorld(lx, ly * (1 - inflate * 0.25), lz);
+    pushBody(wx, wy, wz, yaw, swing, 0, 0.052 * sc * aScale, 0.13 * sc * aScale, 0.052 * sc * aScale, darkR, darkG, darkB, 1.0);
+  }
+
+  // Head + Snout + Floppy Ears + Glossy Eyes (dip down while grazing)
+  const headPitch = grazeDip * 0.62 - inflate * 0.2;
+  const headYaw = yaw + lookYaw * (1 - grazeDip * 0.7);
+  const hcy = cos(headYaw), hsy = sin(headYaw);
+  const headY = lerp(0.45, 0.27, grazeDip) + inflate * 0.12;
+  const headZ = lerp(0.39, 0.47, grazeDip);
+  const [hx, hy, hz] = localToWorld(0, headY, headZ);
+
+  pushBody(hx, hy, hz, headYaw, headPitch, 0, 0.135 * sc * aScale, 0.125 * sc * aScale, 0.16 * sc * aScale, darkR, darkG, darkB, 1.0);
+  // Forehead wool cap
+  pushPuff(hx, hy + 0.095 * sc * aScale, hz - hcy * 0.02 * sc, 0.11 * sc * aScale, 4.2, 1.0, appear, 0);
+
+  // Two floppy ears
+  for (const side of [-1, 1]) {
+    const ex = hx + hcy * side * 0.14 * sc * aScale;
+    const ey = hy + 0.02 * sc * aScale;
+    const ez = hz - hsy * side * 0.14 * sc * aScale;
+    pushBody(ex, ey, ez, headYaw, headPitch * 0.5, side * 0.65, 0.085 * sc * aScale, 0.036 * sc * aScale, 0.048 * sc * aScale, darkR * 1.1, darkG * 1.1, darkB * 1.1, 1.0);
+  }
+
+  // Two glossy dark eyes
+  for (const side of [-1, 1]) {
+    const fwd = 0.115 * sc * aScale;
+    const out = side * 0.078 * sc * aScale;
+    const ex = hx + hsy * fwd + hcy * out;
+    const ey = hy + (0.032 - grazeDip * 0.03) * sc * aScale;
+    const ez = hz + hcy * fwd - hsy * out;
+    pushBody(ex, ey, ez, headYaw, headPitch, 0, 0.022 * sc * aScale, 0.024 * sc * aScale, 0.022 * sc * aScale, eyeR, eyeG, eyeB, 1.0);
+  }
+}
+
+// ---- Resize Handler --------------------------------------------------------
+let viewW = 1, viewH = 1;
+function resize() {
+  const dpr = min(window.devicePixelRatio || 1, MAX_DPR);
+  const w = max(1, floor(window.innerWidth * dpr));
+  const h = max(1, floor(window.innerHeight * dpr));
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+    viewW = w;
+    viewH = h;
+  }
+}
+window.addEventListener('resize', resize);
 resize();
 
-await say('Lighting the 24-hour horizon…', 0.96, 260);
-keep('earthlyRoninLoad', 1);
-addEventListener('pagehide', () => keep('earthlyRoninLoad', ''));
+// ---- Main Loop -------------------------------------------------------------
+let prevTime = performance.now();
+function frame(now) {
+  const dt = min(0.05, (now - prevTime) * 0.001);
+  prevTime = now;
+  const time = now * 0.001;
 
-render();
-await Q.onSubmittedWorkDone();
-setTimeout(keep, 10000, 'earthlyRoninLoad', '');
+  resize();
+  pokeStrength = max(0, pokeStrength - dt * 2.2);
 
-body.className = 'g';
-requestAnimationFrame((t) => { F[LAST] = t; requestAnimationFrame(frame); });
+  // Smooth pointer + gyro camera parallax
+  const targetParX = clamp(ndcX * 0.55 + gyroX * 0.85, -1, 1);
+  const targetParY = clamp(ndcY * 0.28 + gyroY * 0.55, -1, 1);
+  parX = lerp(parX, targetParX, clamp(dt * 4.5, 0, 1));
+  parY = lerp(parY, targetParY, clamp(dt * 4.5, 0, 1));
 
-})().catch(e=>{console.error(e);document.body.className='l e';document.getElementById('s').textContent=(e.cause?'':'Failed to start: ')+e.message});</script></body></html>
+  camPos[0] = camBasePos[0] + parX * 0.32;
+  camPos[1] = camBasePos[1] + parY * 0.14;
+  camTarget[0] = camBaseTarget[0] + parX * 1.45;
+  camTarget[1] = camBaseTarget[1] + parY * 0.72;
+
+  mat4Perspective((34 * PI) / 180, viewW / viewH, 0.1, 450, P);
+  mat4LookAt(camPos, camTarget, [0, 1, 0], V);
+  mat4Mul(P, V, VP);
+  mat4Invert(VP, INV_VP);
+
+  world.update(dt, time);
+  const gust = 0.5 + 0.5 * sin(time * 0.7);
+  AudioEngine.update(dt, gust);
+
+  // 1. Render dynamic ground shadow + grass-push field
+  let splatCount = 0;
+  const pushSplat = (x, z, r, str, px = 0, pz = 0) => {
+    if (splatCount >= MAX_SPLATS) return;
+    splatData[splatCount * 4] = x;
+    splatData[splatCount * 4 + 1] = z;
+    splatData[splatCount * 4 + 2] = r;
+    splatData[splatCount * 4 + 3] = str;
+    pushData[splatCount * 2] = px;
+    pushData[splatCount * 2 + 1] = pz;
+    splatCount++;
+  };
+  for (const s of world.sheep) {
+    const str = clamp(0.75 - s.inflate * 0.35, 0.25, 0.85);
+    pushSplat(s.x, s.z, (0.72 + s.inflate * 0.35) * s.scale, str, sin(s.yaw) * s.speed, cos(s.yaw) * s.speed);
+  }
+  for (const p of world.pieces) {
+    if (!p.snapBack) {
+      const u = clamp(p.t / p.dur, 0, 1);
+      pushSplat(p.x, p.z, 0.85 * p.scale, u * 0.55);
+    }
+  }
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fieldFbo);
+  gl.viewport(0, 0, FIELD_RES, FIELD_RES);
+  gl.clearColor(0, 0.5, 0.5, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  if (splatCount > 0) {
+    gl.disable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(progField.p);
+    gl.uniform4fv(progField.u.uFieldBounds, FIELD_BOUNDS);
+    gl.bindVertexArray(vaoField);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbSplat);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, splatData.subarray(0, splatCount * 4));
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbPush);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, pushData.subarray(0, splatCount * 2));
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, splatCount);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+  // 2. Pack opaque puffs (tree canopies + landed sheep wool) & bodies
+  puffCount = 0;
+  bodyCount = 0;
+
+  // Distant tree trunks & canopies
+  for (const tr of trees.trunks) {
+    pushBody(tr.x, tr.y, tr.z, tr.yaw, 0, 0, tr.sx, tr.sy, tr.sz, 0.14, 0.10, 0.07, 1.0);
+  }
+  for (const tp of trees.puffs) {
+    pushPuff(tp.x, tp.y, tp.z, tp.r, tp.seed, 2.0, 1.0, 0.0);
+  }
+
+  // Landed Sheep
+  for (const s of world.sheep) {
+    const sc = s.scale;
+    const swell = 1.0 + s.inflate * 0.85;
+    const syB = s.squashY * swell;
+    const sxzB = (1.0 / sqrt(s.squashY)) * swell;
+    const lift = s.inflate * 1.15 * sc;
+    const cy = cos(s.yaw), sy = sin(s.yaw);
+    const hl = max(s.petGlow * 0.6, world.hoverSheep === s ? 0.35 : 0);
+
+    for (let i = 0; i < WOOL_TEMPLATE.length; i++) {
+      const [ox, oy, oz, r] = WOOL_TEMPLATE[i];
+      const wx = s.x + (cy * ox + sy * oz) * sxzB * sc;
+      const wy = s.y + lift + oy * syB * sc;
+      const wz = s.z + (-sy * ox + cy * oz) * sxzB * sc;
+      pushPuff(wx, wy, wz, r * swell * sc, s.seed + i * 1.7, 1.0, 1.0, hl);
+    }
+    appendSheepAnatomy(s.x, s.y, s.z, s.yaw, sc, s.walkPhase, s.grazeDip, s.lookYaw, 1.0, s.inflate, s.squashY);
+  }
+
+  // Condensing falling pieces (appear progressively as wool/legs emerge)
+  for (const p of world.pieces) {
+    if (p.snapBack) continue;
+    const u = clamp(p.t / p.dur, 0, 1);
+    const cond = smoothstep(0.18, 0.92, u);
+    const appear = smoothstep(0.38, 0.92, u);
+    if (cond > 0.45) {
+      const cy = cos(p.yaw), sy = sin(p.yaw);
+      for (let i = 0; i < p.blobs.length; i++) {
+        const b = p.blobs[i];
+        const wx = p.x + lerp(b.cloudOx, cy * b.woolOx + sy * b.woolOz, cond);
+        const wy = p.y + lerp(b.cloudOy, b.woolOy, cond);
+        const wz = p.z + lerp(b.cloudOz, -sy * b.woolOx + cy * b.woolOz, cond);
+        const wr = lerp(b.cloudR, b.woolR, cond);
+        pushPuff(wx, wy, wz, wr, b.seed, 1.0, cond, 0.0);
+      }
+      appendSheepAnatomy(p.x, p.y, p.z, p.yaw, p.scale, u * 16, 0, 0, appear, 0, 1.0);
+    }
+  }
+  const opaquePuffCount = puffCount;
+
+  // Translucent puffs: sky clouds + active drag + early falling cloud pieces + pop puffs
+  const softPuffs = [];
+  const pushSoft = (x, y, z, r, seed, type, cond, hl) => {
+    const dx = x - camPos[0], dy = y - camPos[1], dz = z - camPos[2];
+    softPuffs.push({ x, y, z, r, seed, type, cond, hl, d2: dx * dx + dy * dy + dz * dz });
+  };
+
+  for (const cl of world.clouds) {
+    for (const pf of cl.puffs) {
+      pushSoft(cl.x + pf.ox + pf.pullX, cl.y + pf.oy + pf.pullY, cl.z + pf.oz + pf.pullZ, pf.r, pf.seed, 0.0, 0.0, cl.highlight);
+    }
+  }
+  if (world.drag) {
+    const d = world.drag;
+    const ax = d.cloud.x + d.anchorOffX, ay = d.cloud.y + d.anchorOffY, az = d.cloud.z + d.anchorOffZ;
+    // Elastic cloud tether stubs connecting cloud to pulled wool
+    for (let s = 1; s <= 4; s++) {
+      const f = s / 5;
+      pushSoft(lerp(ax, d.x, f), lerp(ay, d.y, f), lerp(az, d.z, f), lerp(0.82, 0.42, f) * (1 - d.pullNorm * 0.25), s * 3.1, 0.0, 0.0, 0.65);
+    }
+    for (const b of d.blobs) {
+      pushSoft(d.x + b.ox, d.y + b.oy, d.z + b.oz, b.r, b.seed, 1.0, 0.22, 0.6);
+    }
+  }
+  for (const p of world.pieces) {
+    const u = clamp(p.t / p.dur, 0, 1);
+    if (p.snapBack) {
+      for (const b of p.blobs) {
+        pushSoft(p.x + b.cloudOx * (1 - u), p.y + b.cloudOy * (1 - u), p.z + b.cloudOz * (1 - u), b.cloudR * (1 - u * 0.5), b.seed, 0.0, 0.0, 0.4);
+      }
+    } else {
+      const cond = smoothstep(0.18, 0.92, u);
+      if (cond <= 0.45) {
+        const cy = cos(p.yaw), sy = sin(p.yaw);
+        for (const b of p.blobs) {
+          const wx = p.x + lerp(b.cloudOx, cy * b.woolOx + sy * b.woolOz, cond);
+          const wy = p.y + lerp(b.cloudOy, b.woolOy, cond);
+          const wz = p.z + lerp(b.cloudOz, -sy * b.woolOx + cy * b.woolOz, cond);
+          const wr = lerp(b.cloudR, b.woolR, cond);
+          pushSoft(wx, wy, wz, wr, b.seed, 1.0, cond, 0.3);
+        }
+      }
+    }
+  }
+  for (const pt of world.particles) {
+    if (pt.kind === 'puff') {
+      const u = pt.age / pt.life;
+      pushSoft(pt.x, pt.y, pt.z, pt.scale * (1 + u * 0.7), pt.age * 5, 0.0, 0.0, (1 - u) * 0.35);
+    }
+  }
+
+  softPuffs.sort((a, b) => b.d2 - a.d2);
+  for (const sp of softPuffs) {
+    pushPuff(sp.x, sp.y, sp.z, sp.r, sp.seed, sp.type, sp.cond, sp.hl);
+  }
+
+  // Hearts packed at the end of bodyMatData
+  const opaqueBodyCount = bodyCount;
+  for (const pt of world.particles) {
+    if (pt.kind === 'heart') {
+      const u = pt.age / pt.life;
+      const sc = pt.scale * sin(min(1, u * 4) * PI * 0.5) * (1 - pow(u, 2.5) * 0.4);
+      const alpha = 1 - smoothstep(0.55, 1.0, u);
+      pushBody(pt.x, pt.y, pt.z, sin(pt.age * 3) * 0.25, 0, 0, sc, sc, sc, 0.98, 0.52, 0.48, alpha);
+    }
+  }
+  const heartCount = bodyCount - opaqueBodyCount;
+
+  // 3. Main Scene Pass
+  gl.viewport(0, 0, viewW, viewH);
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthFunc(gl.LESS);
+  gl.depthMask(true);
+  gl.disable(gl.BLEND);
+  gl.clearColor(0.72, 0.78, 0.91, 1.0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+  // 3a. Sky dome
+  gl.depthFunc(gl.LEQUAL);
+  gl.depthMask(false);
+  gl.useProgram(progSky.p);
+  gl.uniformMatrix4fv(progSky.u.uInvVP, false, INV_VP);
+  gl.uniform3fv(progSky.u.uCamPos, camPos);
+  gl.uniform3fv(progSky.u.uSunDir, SUN_DIR);
+  gl.uniform1f(progSky.u.uTime, time);
+  gl.bindVertexArray(vaoSky);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.depthMask(true);
+  gl.depthFunc(gl.LESS);
+
+  // 3b. Rolling Meadow Terrain
+  gl.enable(gl.CULL_FACE);
+  gl.useProgram(progTerrain.p);
+  gl.uniformMatrix4fv(progTerrain.u.uVP, false, VP);
+  gl.uniform3fv(progTerrain.u.uCamPos, camPos);
+  gl.uniform3fv(progTerrain.u.uSunDir, SUN_DIR);
+  gl.uniform3fv(progTerrain.u.uSunColor, SUN_COLOR);
+  gl.uniform3fv(progTerrain.u.uSkyAmbient, SKY_AMBIENT);
+  gl.uniform3fv(progTerrain.u.uGroundBounce, GROUND_BOUNCE);
+  gl.uniform4fv(progTerrain.u.uFieldBounds, FIELD_BOUNDS);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, fieldTex);
+  gl.uniform1i(progTerrain.u.uFieldTex, 0);
+  gl.bindVertexArray(vaoTerrain);
+  gl.drawElements(gl.TRIANGLES, terrainGeo.indices.length, gl.UNSIGNED_INT, 0);
+
+  // 3c. Wind-Rippled Instanced Grass & Wildflowers
+  gl.disable(gl.CULL_FACE);
+  gl.useProgram(progGrass.p);
+  gl.uniformMatrix4fv(progGrass.u.uVP, false, VP);
+  gl.uniform3fv(progGrass.u.uCamPos, camPos);
+  gl.uniform2fv(progGrass.u.uWindDir, WIND_DIR);
+  gl.uniform1f(progGrass.u.uTime, time);
+  gl.uniform3f(progGrass.u.uPoke, pokeX, pokeZ, pokeStrength);
+  gl.uniform3fv(progGrass.u.uSunDir, SUN_DIR);
+  gl.uniform3fv(progGrass.u.uSunColor, SUN_COLOR);
+  gl.uniform3fv(progGrass.u.uSkyAmbient, SKY_AMBIENT);
+  gl.uniform3fv(progGrass.u.uGroundBounce, GROUND_BOUNCE);
+  gl.uniform4fv(progGrass.u.uFieldBounds, FIELD_BOUNDS);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, fieldTex);
+  gl.uniform1i(progGrass.u.uFieldTex, 0);
+  gl.bindVertexArray(vaoGrass);
+  gl.drawElementsInstanced(gl.TRIANGLES, bladeGeo.indices.length, gl.UNSIGNED_SHORT, 0, grassInst.count);
+
+  // 3d. Opaque Bodies (tree trunks, sheep heads/ears/legs/eyes)
+  gl.enable(gl.CULL_FACE);
+  if (bodyCount > 0) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbBodyInst);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, bodyMatData.subarray(0, bodyCount * 16));
+  }
+  if (opaqueBodyCount > 0) {
+    gl.useProgram(progBody.p);
+    gl.uniformMatrix4fv(progBody.u.uVP, false, VP);
+    gl.uniform3fv(progBody.u.uCamPos, camPos);
+    gl.uniform3fv(progBody.u.uSunDir, SUN_DIR);
+    gl.uniform3fv(progBody.u.uSunColor, SUN_COLOR);
+    gl.uniform3fv(progBody.u.uSkyAmbient, SKY_AMBIENT);
+    gl.bindVertexArray(vaoBodySphere);
+    gl.drawElementsInstanced(gl.TRIANGLES, sphereGeo.indices.length, gl.UNSIGNED_SHORT, 0, opaqueBodyCount);
+  }
+
+  // 3e. Opaque Wool & Distant Tree Canopies
+  if (puffCount > 0) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbPuffCenter);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, puffCenterData.subarray(0, puffCount * 4));
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbPuffParam);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, puffParamData.subarray(0, puffCount * 4));
+  }
+  gl.useProgram(progPuff.p);
+  gl.uniformMatrix4fv(progPuff.u.uVP, false, VP);
+  gl.uniform3fv(progPuff.u.uCamPos, camPos);
+  gl.uniform3fv(progPuff.u.uSunDir, SUN_DIR);
+  gl.uniform3fv(progPuff.u.uSunColor, SUN_COLOR);
+  gl.uniform3fv(progPuff.u.uSkyAmbient, SKY_AMBIENT);
+  gl.uniform1f(progPuff.u.uTime, time);
+  gl.bindVertexArray(vaoPuff);
+  if (opaquePuffCount > 0) {
+    gl.drawElementsInstanced(gl.TRIANGLES, sphereGeo.indices.length, gl.UNSIGNED_SHORT, 0, opaquePuffCount);
+  }
+
+  // 3f. Soft Translucent Clouds & Condensing Wool
+  const softCount = puffCount - opaquePuffCount;
+  if (softCount > 0) {
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    // Offset instance attributes cleanly via base-instance rebind
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbPuffCenter);
+    gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, opaquePuffCount * 16);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbPuffParam);
+    gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, opaquePuffCount * 16);
+    gl.drawElementsInstanced(gl.TRIANGLES, sphereGeo.indices.length, gl.UNSIGNED_SHORT, 0, softCount);
+    // Restore attribute pointers to 0 for next frame
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbPuffCenter);
+    gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbPuffParam);
+    gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+  }
+
+  // 3g. Floating Petting Hearts
+  if (heartCount > 0) {
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    gl.useProgram(progBody.p);
+    gl.bindVertexArray(vaoHeart);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbBodyInst);
+    for (let i = 0; i < 4; i++) {
+      gl.vertexAttribPointer(2 + i, 4, gl.FLOAT, false, 64, opaqueBodyCount * 64 + i * 16);
+    }
+    gl.drawElementsInstanced(gl.TRIANGLES, heartGeo.indices.length, gl.UNSIGNED_SHORT, 0, heartCount);
+    for (let i = 0; i < 4; i++) {
+      gl.vertexAttribPointer(2 + i, 4, gl.FLOAT, false, 64, i * 16);
+    }
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+  }
+
+  requestAnimationFrame(frame);
+}
+
+requestAnimationFrame(frame);
+
+})();</script></body></html>
