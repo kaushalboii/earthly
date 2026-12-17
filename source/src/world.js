@@ -134,6 +134,45 @@ function buildSpacecraftParts() {
   ];
 }
 
+// Articulated 3D EVA Astronaut with MMU Jetpack, Gold Visor & Handheld Welder
+function buildAstronautParts() {
+  const torso = new MeshPack();
+  torso.addLathe([[0.34, 0.14], [0.28, 0.21], [0.06, 0.22], [-0.14, 0.19], [-0.24, 0.16]], 18, 0.94, 0.95, 0.97, 0);
+  torso.addBox(0, 0.13, 0.20, 0.11, 0.09, 0.045, 0.82, 0.84, 0.88, 0);
+  torso.addBox(-0.04, 0.15, 0.245, 0.024, 0.016, 0.01, 0.2, 0.85, 1.0, 5);
+  torso.addBox(0.04, 0.15, 0.245, 0.024, 0.016, 0.01, 1.0, 0.72, 0.22, 6);
+  torso.addBox(0, 0.10, -0.22, 0.18, 0.25, 0.11, 0.88, 0.90, 0.93, 0);
+  torso.addBox(0, 0.26, -0.28, 0.12, 0.06, 0.04, 0.94, 0.70, 0.20, 1);
+  for (const side of [-1, 1]) {
+    torso.addBox(side * 0.21, 0.02, -0.05, 0.035, 0.04, 0.18, 0.78, 0.80, 0.84, 0);
+    torso.addBox(side * 0.17, 0.26, -0.32, 0.035, 0.035, 0.04, 0.25, 0.28, 0.32, 3);
+    torso.addBox(side * 0.17, -0.08, -0.32, 0.035, 0.035, 0.04, 0.25, 0.28, 0.32, 3);
+  }
+
+  const head = new MeshPack();
+  head.addLathe([[0.24, 0.06], [0.20, 0.14], [0.10, 0.17], [-0.02, 0.15], [-0.08, 0.11]], 18, 0.95, 0.96, 0.98, 0);
+  head.addLathe([[0.18, 0.11], [0.11, 0.155], [0.02, 0.14]], 16, 1.0, 0.78, 0.22, 1, 0.12, 0, 0, 0, 0.02, 0.05);
+  head.addBox(0.16, 0.10, 0.04, 0.025, 0.035, 0.045, 0.95, 0.96, 0.98, 0);
+  head.addBox(0.16, 0.10, 0.088, 0.018, 0.018, 0.01, 0.2, 0.85, 1.0, 5);
+
+  const armL = new MeshPack();
+  armL.addLathe([[0.05, 0.075], [-0.22, 0.065], [-0.46, 0.055]], 12, 0.93, 0.94, 0.96, 0);
+  armL.addBox(0, -0.50, 0, 0.045, 0.055, 0.045, 0.30, 0.33, 0.38, 3);
+
+  const armR = new MeshPack();
+  armR.addLathe([[0.05, 0.075], [-0.22, 0.065], [-0.46, 0.055]], 12, 0.93, 0.94, 0.96, 0);
+  armR.addBox(0, -0.50, 0, 0.045, 0.055, 0.045, 0.30, 0.33, 0.38, 3);
+  armR.addBox(0, -0.52, 0.12, 0.028, 0.032, 0.14, 0.72, 0.75, 0.80, 0);
+  armR.addBox(0, -0.52, 0.27, 0.020, 0.020, 0.03, 0.2, 0.88, 1.0, 5);
+
+  const leg = new MeshPack();
+  leg.addLathe([[0.05, 0.095], [-0.26, 0.082], [-0.56, 0.068]], 14, 0.92, 0.93, 0.96, 0);
+  leg.addBox(0, -0.60, 0.04, 0.065, 0.055, 0.10, 0.84, 0.86, 0.90, 0);
+  leg.addBox(0, -0.65, 0.04, 0.068, 0.015, 0.105, 0.22, 0.24, 0.28, 3);
+
+  return { torso: torso.finish(), head: head.finish(), armL: armL.finish(), armR: armR.finish(), leg: leg.finish() };
+}
+
 function buildMicroShardMesh() {
   const pos = new Float32Array([
     0, 0.6, 0, -0.5, -0.4, 0.3, 0.5, -0.3, 0.3,
@@ -182,6 +221,23 @@ class SpaceWorld {
     this.spawnTimer = 1.5;
 
     for (let i = 0; i < 14; i++) this.spawnDebris(false, i % 4);
+
+    // Live EVA Astronaut patrolling & fixing satellites in orbit
+    this.astro = {
+      x: -4.2, y: 1.4, z: -15.5,
+      vx: 0, vy: 0, vz: 0,
+      yaw: 0.4, pitch: 0.05, roll: 0,
+      mode: 'patrol', // 'patrol' | 'fly_to' | 'fixing' | 'manual'
+      target: null,
+      cooldown: 1.2,
+      thrustCd: 0,
+      weldCd: 0,
+      armReach: 0,
+      weldSweep: 0,
+      weldingNow: false,
+      weldTip: [0, 0, 0],
+      manualInput: [0, 0, 0],
+    };
   }
 
   spawnDebris(fromEdge = true, forcedType = null) {
@@ -228,7 +284,19 @@ class SpaceWorld {
 
   beginPointer(rayO, rayD) {
     const hit = this.pickDebris(rayO, rayD, 1.38);
-    if (!hit) return false;
+    if (!hit) {
+      // Clicking open orbit sends the astronaut gliding to that orbital coordinate!
+      const t = 18.0;
+      this.astro.mode = 'patrol';
+      this.astro.target = null;
+      this.astro.navPoint = [
+        clamp(rayO[0] + rayD[0] * t, -14, 14),
+        clamp(rayO[1] + rayD[1] * t, -4, 6),
+        clamp(rayO[2] + rayD[2] * t, -28, -11),
+      ];
+      this.hasInteracted = true;
+      return false;
+    }
     const d = hit.d;
     this.hasInteracted = true;
 
@@ -242,6 +310,11 @@ class SpaceWorld {
       this.grab = { d, dist: hit.t, anchor: [ax, ay, az], target: [d.x, d.y, d.z], tension: 0, wasAlive: true };
       return true;
     }
+
+    // Command the EVA astronaut to navigate straight to this satellite and fix it!
+    this.astro.target = d;
+    this.astro.mode = 'fly_to';
+    this.astro.navPoint = null;
 
     d.state = 'held';
     d.startX = d.x; d.startY = d.y;
@@ -279,6 +352,7 @@ class SpaceWorld {
     if (alt < 17.5 || d.vy < -2.4) {
       d.state = 'reentry';
       d.vx = max(d.vx, 1.4); d.vy = min(d.vy, -3.2); d.vz = -1.6;
+      if (this.astro.target === d) { this.astro.target = null; this.astro.mode = 'patrol'; }
       AudioEngine.playRelease(true);
     } else if (g.wasAlive || d.repair >= 0.98) {
       d.state = 'alive';
@@ -287,6 +361,7 @@ class SpaceWorld {
       d.vy = 0; d.vz = 0;
       AudioEngine.playRelease(false);
     } else {
+      // Even after releasing, keep the astronaut flying over to finish fixing the selected satellite!
       d.state = 'orbit';
       d.vx = clamp(d.vx, 0.25, 0.65); d.vy = clamp(d.vy, -0.1, 0.1); d.vz = 0;
       AudioEngine.playRelease(false);
@@ -402,7 +477,9 @@ class SpaceWorld {
         d.vx += 1.6 * dt; d.vy -= 4.8 * dt; d.vz -= 1.4 * dt;
         d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
       } else {
-        d.repair = max(0, d.repair - dt * 2.2);
+        if (this.astro.target !== d || this.astro.mode !== 'fixing') {
+          d.repair = max(0, d.repair - dt * 1.4);
+        }
         d.rx += d.vrx * dt; d.ry += d.vry * dt; d.rz += d.vrz * dt;
         d.x += d.vx * dt;
         d.y += d.vy * dt + sin(time * 0.4 + d.rx) * 0.002;
@@ -432,12 +509,147 @@ class SpaceWorld {
     }
     AudioEngine.setReentry(maxHeat);
 
+    this.updateAstro(dt, time);
+
     for (let i = this.sparks.length - 1; i >= 0; i--) {
       const sp = this.sparks[i];
       sp.age += dt;
       if (sp.age >= sp.life) { this.sparks.splice(i, 1); continue; }
       sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.z += sp.vz * dt;
       sp.vx *= 0.97; sp.vy *= 0.97; sp.vz *= 0.97;
+    }
+  }
+
+  updateAstro(dt, time) {
+    const a = this.astro;
+    a.thrustCd = max(0, a.thrustCd - dt);
+    a.weldCd = max(0, a.weldCd - dt);
+    a.weldingNow = false;
+
+    const wrapYaw = (cur, tgt, spd) => {
+      let diff = ((tgt - cur + PI) % TAU + TAU) % TAU - PI;
+      if (diff < -PI) diff += TAU;
+      return cur + diff * clamp(dt * spd, 0, 1);
+    };
+
+    const [mx, my, mz] = a.manualInput;
+    if (abs(mx) > 0.01 || abs(my) > 0.01 || abs(mz) > 0.01) {
+      a.mode = 'manual'; a.target = null; a.navPoint = null;
+      a.vx += (mx * 7.5 - a.vx * 2.5) * dt;
+      a.vy += (my * 6.0 - a.vy * 2.5) * dt;
+      a.vz += (mz * 7.5 - a.vz * 2.5) * dt;
+      a.x = clamp(a.x + a.vx * dt, -16, 16);
+      a.y = clamp(a.y + a.vy * dt, -4.5, 6.8);
+      a.z = clamp(a.z + a.vz * dt, -34, -8);
+      if (hypot(mx, mz) > 0.1) a.yaw = wrapYaw(a.yaw, atan2(mx, mz), 5);
+      a.armReach = lerp(a.armReach, 0.15, clamp(dt * 4, 0, 1));
+      if (a.thrustCd <= 0) {
+        a.thrustCd = 0.06;
+        this.emitSparks(a.x - sin(a.yaw) * 0.4, a.y, a.z - cos(a.yaw) * 0.4, 1, -a.vx * 0.7, -a.vy * 0.7, -a.vz * 0.7, false);
+      }
+      return;
+    } else if (a.mode === 'manual') {
+      a.mode = 'patrol'; a.cooldown = 0.8;
+    }
+
+    if (a.target && (!this.debris.includes(a.target) || a.target.state === 'alive' || a.target.state === 'reentry')) {
+      a.target = null; a.mode = 'patrol'; a.cooldown = 1.6;
+    }
+
+    if (a.mode === 'patrol') {
+      a.armReach = lerp(a.armReach, 0, clamp(dt * 4, 0, 1));
+      if (a.navPoint) {
+        const dx = a.navPoint[0] - a.x, dy = a.navPoint[1] - a.y, dz = a.navPoint[2] - a.z;
+        const dist = hypot(dx, dy, dz);
+        a.vx += (dx * 3.5 - a.vx * 3.2) * dt;
+        a.vy += (dy * 3.5 - a.vy * 3.2) * dt;
+        a.vz += (dz * 3.5 - a.vz * 3.2) * dt;
+        a.x += a.vx * dt; a.y += a.vy * dt; a.z += a.vz * dt;
+        if (dist > 0.3) a.yaw = wrapYaw(a.yaw, atan2(dx, dz), 4);
+        if (dist < 0.8) a.navPoint = null;
+      } else {
+        a.vx *= 0.94; a.vy *= 0.94; a.vz *= 0.94;
+        a.x += a.vx * dt; a.y += a.vy * dt + sin(time * 1.1) * 0.004; a.z += a.vz * dt;
+        a.yaw = wrapYaw(a.yaw, 0.25, 1.5);
+        a.cooldown -= dt;
+        if (a.cooldown <= 0) {
+          let best = null, bestD = 1e9;
+          for (const d of this.debris) {
+            if (d.state !== 'orbit' || abs(d.x) > 13 || d.z < -34) continue;
+            const dist = hypot(d.x - a.x, d.y - a.y, d.z - a.z);
+            if (dist < bestD) { bestD = dist; best = d; }
+          }
+          if (best) { a.target = best; a.mode = 'fly_to'; }
+          else a.cooldown = 1.5;
+        }
+      }
+      a.pitch = lerp(a.pitch, clamp(-a.vy * 0.08, -0.35, 0.35), clamp(dt * 4, 0, 1));
+      a.roll = lerp(a.roll, clamp(-a.vx * 0.08, -0.35, 0.35), clamp(dt * 4, 0, 1));
+    } else if (a.mode === 'fly_to' && a.target) {
+      const t = a.target;
+      const hx = t.x - 1.15 * t.scale, hy = t.y + 0.08, hz = t.z + 0.62;
+      const dx = hx - a.x, dy = hy - a.y, dz = hz - a.z;
+      const dist = hypot(dx, dy, dz);
+      const speed = min(6.2, max(1.8, dist * 1.8));
+      const inv = 1 / (dist || 1);
+      a.vx = lerp(a.vx, dx * inv * speed, clamp(dt * 4.5, 0, 1));
+      a.vy = lerp(a.vy, dy * inv * speed, clamp(dt * 4.5, 0, 1));
+      a.vz = lerp(a.vz, dz * inv * speed, clamp(dt * 4.5, 0, 1));
+      a.x += a.vx * dt; a.y += a.vy * dt; a.z += a.vz * dt;
+
+      const faceAngle = dist > 1.4 ? atan2(dx, dz) : atan2(t.x - a.x, t.z - a.z);
+      a.yaw = wrapYaw(a.yaw, faceAngle, 5.5);
+      a.pitch = lerp(a.pitch, 0.14, clamp(dt * 4, 0, 1));
+      a.roll = lerp(a.roll, clamp(-a.vx * 0.06, -0.25, 0.25), clamp(dt * 4, 0, 1));
+      a.armReach = lerp(a.armReach, dist < 2.2 ? 0.5 : 0.1, clamp(dt * 4, 0, 1));
+
+      if (dist > 0.9 && a.thrustCd <= 0) {
+        a.thrustCd = 0.075;
+        this.emitSparks(a.x - sin(a.yaw) * 0.35, a.y + 0.1, a.z - cos(a.yaw) * 0.35, 1, -dx * inv * 2.2, -dy * inv * 2.2, -dz * inv * 2.2, false);
+      }
+      if (dist < 0.55) a.mode = 'fixing';
+    } else if (a.mode === 'fixing' && a.target) {
+      const t = a.target;
+      const hx = t.x - 1.02 * t.scale, hy = t.y + 0.08, hz = t.z + 0.56;
+      a.x = lerp(a.x, hx, clamp(dt * 6, 0, 1));
+      a.y = lerp(a.y, hy, clamp(dt * 6, 0, 1));
+      a.z = lerp(a.z, hz, clamp(dt * 6, 0, 1));
+      a.vx = t.vx; a.vy = 0; a.vz = 0;
+
+      a.yaw = wrapYaw(a.yaw, atan2(t.x - a.x, t.z - a.z), 7);
+      a.pitch = lerp(a.pitch, 0.12, clamp(dt * 5, 0, 1));
+      a.roll = lerp(a.roll, 0, clamp(dt * 5, 0, 1));
+      a.armReach = lerp(a.armReach, 1.0, clamp(dt * 6, 0, 1));
+      a.weldSweep = sin(time * 9.5) * 0.32;
+      a.weldingNow = true;
+
+      const tipX = lerp(a.x, t.x, 0.62) + sin(time * 11) * 0.12;
+      const tipY = lerp(a.y + 0.12, t.y, 0.5) + cos(time * 9) * 0.10;
+      const tipZ = lerp(a.z, t.z, 0.62);
+      a.weldTip = [tipX, tipY, tipZ];
+
+      this.stabilizeAttitude(t, dt, 4.5);
+      const userAssisting = this.grab && this.grab.d === t && !t.dragMoved;
+      t.repair = clamp(t.repair + dt * (userAssisting ? 0.65 : 0.44), 0, 1);
+      AudioEngine.setRepair(t.repair);
+
+      if (a.weldCd <= 0) {
+        a.weldCd = 0.045;
+        this.emitSparks(tipX, tipY, tipZ, 2, rr(this.rng, -1.2, 1.2), rr(this.rng, -0.8, 1.1), rr(this.rng, -0.8, 0.8), this.rng() < 0.65);
+      }
+
+      if (t.repair >= 1.0) {
+        t.state = 'alive';
+        t.alive = 1.0;
+        t.vx = t.type === 1 ? 0.88 : rr(this.rng, 0.26, 0.50);
+        t.vy = 0; t.vz = 0;
+        if (this.grab && this.grab.d === t) this.grab = null;
+        AudioEngine.setTether(0);
+        AudioEngine.setRepair(0);
+        AudioEngine.playBootSuccess(clamp(t.x / 18, -0.8, 0.8));
+        this.emitSparks(t.x, t.y, t.z, 22, t.vx * 0.3, 0.3, 0, false);
+        a.target = null; a.mode = 'patrol'; a.cooldown = 2.0;
+      }
     }
   }
 }

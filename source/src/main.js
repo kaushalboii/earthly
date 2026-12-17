@@ -160,6 +160,14 @@ const craftVAOs = buildSpacecraftParts().map((p) => ({
   wingR: makeDebrisVAO(p.wingR),
   head: makeDebrisVAO(p.head),
 }));
+const astroParts = buildAstronautParts();
+const astroVAOs = {
+  torso: makeDebrisVAO(astroParts.torso),
+  head: makeDebrisVAO(astroParts.head),
+  armL: makeDebrisVAO(astroParts.armL),
+  armR: makeDebrisVAO(astroParts.armR),
+  leg: makeDebrisVAO(astroParts.leg),
+};
 
 const microGeo = buildMicroShardMesh();
 const microInst = buildMicroDebrisInstances(MICRO_COUNT);
@@ -349,7 +357,12 @@ function releasePtr(e) {
 }
 canvas.addEventListener('pointerup', releasePtr);
 canvas.addEventListener('pointercancel', releasePtr);
-window.addEventListener('keydown', (e) => { if (e.key === 'm' || e.key === 'M') AudioEngine.toggleMute(); });
+const keys = new Set();
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'm' || e.key === 'M') AudioEngine.toggleMute();
+  else keys.add(e.key.toLowerCase());
+});
+window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 
 // ---- Main Frame Loop -------------------------------------------------------
 let prevNow = performance.now();
@@ -387,6 +400,11 @@ function frame(now) {
   mat4Invert(V, V_INV);
   mat4Invert(P, P_INV);
   mat4Invert(VP, VP_INV);
+
+  const mx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
+  const my = (keys.has('e') || keys.has(' ') ? 1 : 0) - (keys.has('q') ? 1 : 0);
+  const mz = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
+  world.astro.manualInput = [mx, my, mz];
 
   world.update(dt, time);
   AudioEngine.update(dt);
@@ -508,6 +526,40 @@ function frame(now) {
     }
   }
 
+  // 1c-2. Articulated 3D EVA Astronaut (patrolling, navigating & welding satellites live!)
+  {
+    const a = world.astro;
+    gl.uniform1f(progDebris.u.uHeat, 0);
+    gl.uniform3f(progDebris.u.uVelDir, 0, 1, 0);
+    gl.uniform1f(progDebris.u.uHighlight, 0);
+    gl.uniform1f(progDebris.u.uRepair, a.weldingNow ? 0.5 : 0);
+    gl.uniform1f(progDebris.u.uAlive, 1);
+    gl.uniform1f(progDebris.u.uSeed, 0.37);
+
+    mat4FromEulerPos(a.x, a.y, a.z, a.pitch, a.yaw, a.roll, 1.15, 1.15, 1.15, MODEL_MAT);
+    mat4FromEulerPos(0, 0, 0, 0, 0, 0, 1, 1, 1, SUB_MAT);
+    drawSubPart(astroVAOs.torso, SUB_MAT);
+
+    // Helmet & golden visor nodding attentively toward target
+    mat4FromEulerPos(0, 0.40, 0.02, a.weldingNow ? 0.16 : 0.04 * sin(time * 1.4), a.weldSweep * 0.25, 0, 1, 1, 1, SUB_MAT);
+    drawSubPart(astroVAOs.head, SUB_MAT);
+
+    // Left arm & right arm with plasma welder sweeping over damaged joints
+    const driftA = sin(time * 1.6) * 0.09;
+    mat4FromEulerPos(-0.24, 0.24, 0.02, -0.18 - a.armReach * 1.15 + driftA, 0.15 * a.armReach, -0.14 + a.armReach * 0.12, 1, 1, 1, SUB_MAT);
+    drawSubPart(astroVAOs.armL, SUB_MAT);
+
+    mat4FromEulerPos(0.24, 0.24, 0.02, -0.22 - a.armReach * 1.32 + a.weldSweep * 0.45, -0.15 * a.armReach + a.weldSweep, 0.14 - a.armReach * 0.10, 1, 1, 1, SUB_MAT);
+    drawSubPart(astroVAOs.armR, SUB_MAT);
+
+    // Zero-G floating legs
+    const legSw = sin(time * 1.7) * 0.14 + clamp(hypot(a.vx, a.vz) * 0.05, 0, 0.25);
+    mat4FromEulerPos(-0.10, -0.22, 0, legSw, 0, -0.04, 1, 1, 1, SUB_MAT);
+    drawSubPart(astroVAOs.leg, SUB_MAT);
+    mat4FromEulerPos(0.10, -0.22, 0, -legSw * 0.85, 0, 0.04, 1, 1, 1, SUB_MAT);
+    drawSubPart(astroVAOs.leg, SUB_MAT);
+  }
+
   // 1d. HDR Sparks (Re-entry Embers & Sweep Sparkles)
   if (world.sparks.length > 0) {
     const sCount = min(MAX_SPARKS, world.sparks.length);
@@ -554,6 +606,15 @@ function frame(now) {
     const r2 = 2 * 128 * 4;
     fxDataArr[r2] = g.anchor[0]; fxDataArr[r2 + 1] = g.anchor[1]; fxDataArr[r2 + 2] = g.anchor[2]; fxDataArr[r2 + 3] = 1;
     fxDataArr[r2 + 4] = g.d.x; fxDataArr[r2 + 5] = g.d.y; fxDataArr[r2 + 6] = g.d.z; fxDataArr[r2 + 7] = g.tension;
+  } else if (world.astro.weldingNow && world.astro.target) {
+    // Render crisp glowing cyan-gold welding arc between astronaut's welder & target satellite
+    const a = world.astro;
+    const handX = a.x + sin(a.yaw) * 0.55 + cos(a.yaw) * 0.24;
+    const handY = a.y + 0.16;
+    const handZ = a.z + cos(a.yaw) * 0.55 - sin(a.yaw) * 0.24;
+    const r2 = 2 * 128 * 4;
+    fxDataArr[r2] = handX; fxDataArr[r2 + 1] = handY; fxDataArr[r2 + 2] = handZ; fxDataArr[r2 + 3] = 1;
+    fxDataArr[r2 + 4] = a.weldTip[0]; fxDataArr[r2 + 5] = a.weldTip[1]; fxDataArr[r2 + 6] = a.weldTip[2]; fxDataArr[r2 + 7] = 0.85;
   }
   gl.bindTexture(gl.TEXTURE_2D, fxDataTex);
   gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 128, 4, gl.RGBA, gl.FLOAT, fxDataArr);
