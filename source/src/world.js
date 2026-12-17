@@ -1,10 +1,11 @@
 // ============================================================================
-// procedural world: infinite terrain grid, articulated Samurai, Moyogi bonsai, wrapping grass
+// procedural world: infinite terrain, granite Toro sanctuary, Woolgathering meadow
 // ============================================================================
 const TERRAIN_STEP = 2.6;
-const TILE_HI = 52;
-const TILE_LO = 92;
+const TILE_HI = 50;
+const TILE_LO = 96;
 const BONSAI_BASE = [-10.8, -15.4];
+const SANCTUARY_BASE = [-3.6, -13.2];
 
 function buildTerrainMesh() {
   // Grid snaps in TERRAIN_STEP increments around the camera/player so terrain extends infinitely with zero vertex swim
@@ -36,94 +37,72 @@ function buildTerrainMesh() {
   return { vb, ib, ni: ib.length };
 }
 
-// First-website iconic Ronin Samurai aligned properly: wide Kasa hat, matte flowing Haori cloak (zero cap ring),
-// articulated striding Hakama legs & arms, and crisp shoulder-to-hip diagonal Katana & Tsuba.
-function buildRonin() {
+// Carved mossy granite Japanese Toro stone lantern + river boulders beside the Moyogi bonsai.
+// Zero artificial humanoid figures — purely organic weathered stone & warm firelight at dusk/night.
+function buildSanctuary() {
   const m = new MeshBuilder();
+  const [sx, sz] = SANCTUARY_BASE;
+  const sy = terrainY(sx, sz) - 0.10;
 
-  // 1. Classic wide woven-bamboo Kasa conical hat (r = 0.49m, centered & seated cleanly over brow)
-  m.lathe(0, 1.60, 0.015, [
-    [0.001,  0.245, 0],
-    [0.022,  0.236, 0],
-    [0.030,  0.215, 0],
-    [0.020,  0.200, 0],
-    [0.135,  0.132, 0],
-    [0.285,  0.042, 0],
-    [0.435, -0.044, 0],
-    [0.490, -0.078, 0],
-    [0.495, -0.086, 0],
-    [0.465, -0.090, 0],
-    [0.375, -0.070, 0],
-    [0.160, -0.008, 0],
-    [0.001,  0.036, 0],
-  ], 56, 1, 0.055, 0.0, 1.0, 1.02, 0.018, 30);
+  // 1. Weathered Granite Pedestal, Post, Chudai Platform, Flared Roof & Hoju Finial (mat = 10)
+  m.lathe(sx, sy, sz, [
+    [0.001, 0.00, 0.0],
+    [0.52,  0.00, 0.0],
+    [0.50,  0.14, 0.0],
+    [0.36,  0.22, 0.15], // kiso base step
+    [0.24,  0.28, 0.25],
+    [0.19,  0.34, 0.30], // sao post base
+    [0.155, 0.72, 0.35],
+    [0.165, 1.08, 0.40],
+    [0.24,  1.15, 0.55], // chudai lotus middle platform
+    [0.44,  1.25, 0.65],
+    [0.46,  1.34, 0.75],
+    [0.32,  1.37, 0.60],
+    [0.24,  1.38, 0.50], // chamber floor
+    [0.001, 1.38, 0.40],
+  ], 12, 10, 0.0, 0.0, 1.0, 1.0, 0.02, 6);
 
-  // 2. Sculpted Head & Neck tucked cleanly inside hat cavity & high kimono collar (mat = 8)
-  m.lathe(0, 0, 0.015, [
-    [0.001, 1.68, 0],
-    [0.072, 1.62, 0],
-    [0.080, 1.55, 0],
-    [0.072, 1.49, 0],
-    [0.056, 1.44, 0],
-    [0.048, 1.39, 0],
-    [0.001, 1.37, 0],
-  ], 24, 8, 0.0, 0.0, 0.88, 1.04);
-
-  // 3. Flowing Haori Cloak & Kimono Torso (mat = 2, clean tunic hem at y=0.72 with dark downward seam, zero grey bottom cap)
-  m.lathe(0, 0, 0, [
-    [0.068, 1.44, 0.00], // high kimono collar wrapping neck cleanly
-    [0.178, 1.39, 0.02], // natural cloak shoulders
-    [0.210, 1.28, 0.10], // chest drape
-    [0.188, 1.05, 0.20], // cinched waist
-    [0.205, 0.94, 0.25], // obi sash contour
-    [0.215, 0.80, 0.36], // upper haori coat flare
-    [0.220, 0.72, 0.44], // clean tunic hem
-    [0.185, 0.71, 0.30], // downward-facing shadow seam (no bright inner disk)
-    [0.001, 0.71, 0.15],
-  ], 40, 2, 0.0, 0.0, 1.08, 0.78, 0.012, 12);
-
-  // 4. Emerging Kimono Sleeves & Hands (mat = 6, rooted smoothly inside cloak shoulders)
-  m.tube([
-    [-0.165, 1.33,  0.02, 0.058],
-    [-0.205, 1.18,  0.04, 0.065],
-    [-0.210, 1.04,  0.11, 0.050],
-    [-0.192, 0.96,  0.18, 0.030],
-  ], 12, 6, -1.0, -1.0);
-  m.limb(-0.192, 0.96, 0.175, -0.188, 0.94, 0.235, 0.027, 0.021, 10, 6, -2.0);
-
-  m.tube([
-    [0.165, 1.33,  0.02, 0.058],
-    [0.205, 1.18,  0.02, 0.065],
-    [0.208, 1.02,  0.05, 0.048],
-    [0.198, 0.88,  0.09, 0.028],
-  ], 12, 6, 1.0, 1.0);
-  m.limb(0.198, 0.88, 0.09, 0.194, 0.81, 0.105, 0.026, 0.020, 10, 6, 2.0);
-
-  // 5. Articulated Striding Hakama Legs, Tied Calf Wraps & Sandals visible below the flowing cloak (mat = 4)
-  for (const side of [-1, 1]) {
-    const sx = side * 0.098;
-    const mask = side < 0 ? 1.0 : -1.0;
-    const zOff = side < 0 ? 0.025 : -0.025;
-    m.tube([
-      [sx, 0.94,  0.00 + zOff * 0.2, 0.112],
-      [sx, 0.72,  0.02 + zOff * 0.5, 0.122],
-      [sx, 0.50,  0.035 + zOff * 0.8, 0.102],
-      [sx, 0.36,  0.01 + zOff,       0.054],
-      [sx, 0.18, -0.01 + zOff,       0.045],
-      [sx, 0.06,  0.00 + zOff,       0.038],
-      [sx, 0.026, 0.08 + zOff,       0.038],
-      [sx, 0.020, 0.16 + zOff,       0.028],
-    ], 14, 4, mask, mask);
+  // 4 carved corner lattice posts around lantern firebox chamber
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * TAU + PI * 0.25;
+    const px = sx + cos(a) * 0.24, pz = sz + sin(a) * 0.24;
+    m.limb(px, sy + 1.36, pz, px, sy + 1.80, pz, 0.042, 0.038, 6, 10, 0.72);
   }
 
-  // 6. Iconic Diagonal Katana along Left Shoulder-to-Hip Plane (mat = 9, concentric Tsuba, zero chest clipping)
-  m.tube([
-    [-0.175, 1.46, -0.28, 0.014], // hilt pommel rising behind left shoulder
-    [-0.185, 1.37, -0.18, 0.015], // tsuba guard seat
-    [-0.195, 1.13,  0.08, 0.016], // scabbard passing cleanly outside hip
-    [-0.192, 0.87,  0.34, 0.012], // tapered scabbard tip
-  ], 12, 9, 0, 0);
-  m.limb(-0.184, 1.377, -0.188, -0.186, 1.363, -0.172, 0.048, 0.048, 16, 9, 0); // circular Tsuba perpendicular to blade
+  // Sweeping overhanging Kasa stone roof eaves + lotus Hoju finial (mat = 10)
+  m.lathe(sx, sy + 1.78, sz, [
+    [0.001, 0.00, 0.5],
+    [0.28,  0.00, 0.6],
+    [0.64, -0.04, 0.90], // upturned stone eaves
+    [0.68,  0.02, 0.95],
+    [0.54,  0.14, 1.0],  // mossy top slope
+    [0.28,  0.29, 1.0],
+    [0.14,  0.38, 0.95],
+    [0.16,  0.46, 0.88], // hoju neck
+    [0.11,  0.54, 0.92],
+    [0.03,  0.64, 0.95],
+    [0.001, 0.68, 0.95],
+  ], 12, 10, 0.0, 0.0, 1.0, 1.0, 0.025, 6);
+
+  // 2. Warm glowing flame / paper lantern core inside hibukuro chamber (mat = 11)
+  m.lathe(sx, sy + 1.42, sz, [
+    [0.001, 0.00, 1.0],
+    [0.115, 0.03, 1.0],
+    [0.135, 0.17, 1.0],
+    [0.105, 0.30, 1.0],
+    [0.001, 0.35, 1.0],
+  ], 14, 11, 0.0, 0.0, 1.0, 1.0);
+
+  // 3. Moss-draped river boulders nestling into the grass beside the lantern & bonsai (mat = 10)
+  const boulders = [
+    [sx - 1.35, terrainY(sx - 1.35, sz + 0.55) - 0.18, sz + 0.55, 0.85, 0.48, 0.68],
+    [sx + 1.15, terrainY(sx + 1.15, sz + 0.72) - 0.15, sz + 0.72, 0.62, 0.36, 0.54],
+    [BONSAI_BASE[0] + 1.65, terrainY(BONSAI_BASE[0] + 1.65, BONSAI_BASE[1] + 0.85) - 0.20, BONSAI_BASE[1] + 0.85, 0.98, 0.52, 0.76],
+    [sx - 0.45, terrainY(sx - 0.45, sz + 1.55) - 0.22, sz + 1.55, 0.52, 0.16, 0.44], // stepping stone
+  ];
+  for (const [bx, by, bz, rx, ry, rz] of boulders) {
+    m.cloudPad(bx, by + ry * 0.45, bz, rx, ry, rz, 10, 0.9, 10, 16);
+  }
 
   return m.build();
 }
@@ -201,43 +180,94 @@ function buildProps() {
   return m.build();
 }
 
+function grassClump(x, z) {
+  const S = 0.78, j = 0.28;
+  const gx = x * S, gz = z * S;
+  const ix0 = floor(gx), iz0 = floor(gz);
+  let minD2 = 1e9, cX = x, cZ = z, tone = 0.5, phase = 0, idHash = 0;
+  for (let dz = -1; dz <= 1; dz++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const cx = ix0 + dx, cz = iz0 + dz;
+      const hx = h12(cx * 1.13 + 3.1, cz * 1.71 + 7.4);
+      const hz = h12(cx * 2.31 + 9.2, cz * 0.87 + 1.9);
+      const px = (cx + 0.5 + (hx - 0.5) * 2 * j) / S;
+      const pz = (cz + 0.5 + (hz - 0.5) * 2 * j) / S;
+      const dxw = x - px, dzw = z - pz;
+      const d2 = dxw * dxw + dzw * dzw;
+      if (d2 < minD2) {
+        minD2 = d2; cX = px; cZ = pz;
+        tone = h12(cx * 3.7 + 5.1, cz * 4.3 + 2.7);
+        phase = tone * TAU;
+        idHash = hx;
+      }
+    }
+  }
+  const dx = x - cX, dz = z - cZ;
+  const dist = hypot(dx, dz);
+  const rad = 0.42 + 0.34 * idHash;
+  const flow = atan2(0.36 + (fbm2(cX * 0.08 + 2.1, cZ * 0.08 - 4.3, 2) - 0.5) * 0.9, 0.92);
+  return { dx, dz, dist, rootRatio: dist / rad, angle: atan2(dz, dx), phase, flow, tone, posture: h12(cX * 2.7, cZ * 3.1) };
+}
+
 function makeWorld() {
   rseed(303);
 
-  // 1. Dense High-Detail Grass Tile (8 rows, wraps infinitely around viewer within +/- TILE_HI/2)
-  const nHi = round(76000 * GRASS_MUL);
-  const grassHi = new Float32Array(nHi * 8);
-  for (let i = 0; i < nHi; i++) {
-    const x = rr(-TILE_HI * 0.5, TILE_HI * 0.5);
-    const z = rr(-TILE_HI * 0.5, TILE_HI * 0.5);
-    const isPlume = rnd() > 0.86;
-    const h = isPlume ? rr(1.05, 1.50) : rr(0.50, 1.15);
-    const w = rr(0.0085, 0.0155) * (1 + (1 - GRASS_MUL) * 0.35);
-    const swirl = (fbm2(x * 0.16 - 1.2, z * 0.16 + 2.8, 2) - 0.5) * 0.65;
-    const yaw = 1.18 + swirl + rr(-0.34, 0.34);
-    const seed = isPlume ? rr(0.87, 0.995) : rr(0.01, 0.84);
-    const o = i * 8;
-    grassHi[o] = x; grassHi[o + 1] = TILE_HI; grassHi[o + 2] = z; grassHi[o + 3] = h;
-    grassHi[o + 4] = yaw; grassHi[o + 5] = w; grassHi[o + 6] = rr(0.16, 0.42); grassHi[o + 7] = seed;
-  }
+  const packGrass = (count, span, dense) => {
+    const arr = new Float32Array(count * 12);
+    for (let i = 0; i < count; i++) {
+      const x = rr(-span * 0.5, span * 0.5);
+      const z = rr(-span * 0.5, span * 0.5);
+      const cl = grassClump(x, z);
+      const isOuter = cl.rootRatio > 0.9;
+      const isLush = !isOuter && cl.posture < 0.34;
+      const isFlat = !dense && (isOuter || cl.posture > 0.76);
+      const sec = floor(((cl.angle + PI) / TAU) * 6);
+      const u = h12(cl.phase * 7.1 + sec * 3.7, cl.tone * 19.3 + sec * 1.9);
+      const f = (u - 0.5) * 1.25;
+      const g = isFlat ? 0.44 : 0.9, m = isFlat ? 0.2 : 0.36;
+      const ang = cl.flow + sin(cl.angle * 2 + cl.phase) * g + sin(cl.angle * 5 - cl.phase * 0.72) * m + f;
+      const radX = cl.dist > 0.01 ? cl.dx / cl.dist : cos(ang);
+      const radZ = cl.dist > 0.01 ? cl.dz / cl.dist : sin(ang);
+      const bx = cos(ang) * 0.76 + radX * 0.24, bz = sin(ang) * 0.76 + radZ * 0.24;
+      const wild = rnd() < 0.3 + (isFlat ? 0.1 : 0) ? 1 : 0;
+      const outAng = atan2(bz, bx) + (rnd() - 0.5) * (isFlat ? 0.55 : 0.78) + wild * (rnd() - 0.5) * 2;
 
-  // 2. Broad Infinite Meadow Carpet Tile (4 rows, wraps infinitely out to +/- TILE_LO/2)
-  const nLo = round(115000 * GRASS_MUL);
-  const grassLo = new Float32Array(nLo * 8);
-  for (let i = 0; i < nLo; i++) {
-    const x = rr(-TILE_LO * 0.5, TILE_LO * 0.5);
-    const z = rr(-TILE_LO * 0.5, TILE_LO * 0.5);
-    const cl = fbm2(x * 0.18 + 3.1, z * 0.18 - 5.4, 2);
-    const h = mix(0.45, 1.28, cl) * rr(0.75, 1.25);
-    const w = rr(0.010, 0.0185) * (1 + (1 - GRASS_MUL) * 0.35);
-    const swirl = (fbm2(x * 0.14 - 1.2, z * 0.14 + 2.8, 2) - 0.5) * 0.72;
-    const yaw = 1.18 + swirl + rr(-0.38, 0.38);
-    const o = i * 8;
-    grassLo[o] = x; grassLo[o + 1] = TILE_LO; grassLo[o + 2] = z; grassLo[o + 3] = h;
-    grassLo[o + 4] = yaw; grassLo[o + 5] = w; grassLo[o + 6] = rr(0.14, 0.38); grassLo[o + 7] = rnd();
-  }
+      const roll = rnd();
+      const isStray = !dense && roll > 0.88;
+      const isShort = roll < 0.18;
+      const macro = fbm2(x * 0.055 + 3, z * 0.055 - 7, 3);
+      const B = isLush ? 1.22 : isFlat ? 0.82 : 0.98;
+      const V = pow(max(0, 1 - min(1, cl.rootRatio)), 1.15);
+      const X = 0.9 + sin(cl.angle * 2 + cl.phase) * 0.12 + sin(cl.angle * 5 - cl.phase * 0.7) * 0.07;
 
-  // 3. Static Moyogi Bonsai Foliage Needles (anchored directly to tree world position)
+      let H = rr(0.46, 0.82) * B * X * (0.78 + 0.52 * macro);
+      if (isStray) H *= rr(1.38, 1.85);
+      else if (isShort) H *= rr(0.66, 0.84);
+
+      const W = rr(0.011, 0.019) * (isLush ? 1.08 : 0.95) * (1 + (1 - GRASS_MUL) * 0.32);
+      const bladeYaw = outAng + PI * 0.5 + (rnd() - 0.5) * 0.5;
+      const lean = clamp((0.28 + 0.34 * (1 - V) + (isFlat ? 0.34 : 0) + (rnd() - 0.5) * 0.18), 0.12, 1.02);
+      const dry = sstep(0.48, 0.82, fbm2(x * 0.018 + 20, z * 0.018 - 14, 2));
+      const shadeBase = clamp(0.18 + 0.58 * cl.tone + dry * 0.28 + (rnd() - 0.5) * 0.12, 0.02, 0.98);
+      const shadeFlag = (isStray ? 2 : isFlat ? 1 : 0) + shadeBase;
+
+      const o = i * 12;
+      arr[o] = x; arr[o + 1] = span; arr[o + 2] = z; arr[o + 3] = H;
+      arr[o + 4] = W; arr[o + 5] = bladeYaw; arr[o + 6] = lean; arr[o + 7] = outAng;
+      arr[o + 8] = shadeFlag; arr[o + 9] = cl.phase; arr[o + 10] = rr(0.02, 0.99); arr[o + 11] = 0;
+    }
+    return arr;
+  };
+
+  // 1. Dense Botanical Near Meadow (8 rows, clumps, curled taper, coherent rolling waves)
+  const nHi = round(84000 * GRASS_MUL);
+  const grassHi = packGrass(nHi, TILE_HI, true);
+
+  // 2. Broad Rolling Horizon Meadow Carpet (4 rows, lush + stray plume silhouettes)
+  const nLo = round(112000 * GRASS_MUL);
+  const grassLo = packGrass(nLo, TILE_LO, false);
+
+  // 3. Static Moyogi Bonsai Foliage Needles (packed in same 48-byte layout with negative seed marker)
   rseed(77);
   const needleArr = [];
   {
@@ -250,7 +280,11 @@ function makeWorld() {
         const pz = cz + sin(a) * radZ * r;
         const dome = sqrt(max(0, 1 - r * r));
         const py = cy + (rnd() - 0.35) * 1.95 * radY * (0.35 + 0.65 * dome);
-        needleArr.push(px, py, pz, rr(0.24, 0.48), rr(0, TAU), rr(0.024, 0.048), -rr(0.28, 0.72), -rr(0.02, 0.98));
+        needleArr.push(
+          px, py, pz, rr(0.24, 0.48),
+          rr(0.024, 0.048), rr(0, TAU), rr(0.28, 0.72), rr(0, TAU),
+          rnd(), rr(0, TAU), -rr(0.02, 0.98), 0
+        );
       }
     }
   }
@@ -271,8 +305,19 @@ function makeWorld() {
     birds[o + 7] = rr(5.5, 9.5);
   }
 
-  // 5. Atmospheric motes/fireflies/embers wrapping seamlessly around the viewer
-  const nEmbers = round(450 * GRASS_MUL);
+  // 5. Wild meadow daisies (white & pink-blush petals) wrapping seamlessly in lush flower patches
+  const nDaisies = round(3200 * GRASS_MUL);
+  const daisies = new Float32Array(nDaisies * 8);
+  for (let i = 0; i < nDaisies; i++) {
+    const x = rr(-TILE_HI * 0.5, TILE_HI * 0.5);
+    const z = rr(-TILE_HI * 0.5, TILE_HI * 0.5);
+    const o = i * 8;
+    daisies[o] = x; daisies[o + 1] = TILE_HI; daisies[o + 2] = z; daisies[o + 3] = rr(0.22, 0.48);
+    daisies[o + 4] = rr(0.052, 0.092); daisies[o + 5] = rnd(); daisies[o + 6] = rnd() < 0.28 ? rr(0.35, 0.95) : 0.0; daisies[o + 7] = rnd();
+  }
+
+  // 6. Atmospheric motes/fireflies/embers wrapping seamlessly around the viewer
+  const nEmbers = round(480 * GRASS_MUL);
   const embers = new Float32Array(nEmbers * 8);
   for (let i = 0; i < nEmbers; i++) {
     const x = rr(-45, 45), z = rr(-45, 45);
@@ -281,5 +326,5 @@ function makeWorld() {
     embers[o + 4] = rr(0, TAU); embers[o + 5] = rr(0.7, 1.5); embers[o + 6] = rr(0.4, 0.9); embers[o + 7] = 0;
   }
 
-  return { grassHi, nHi, grassLo, nLo, needles, nNeedles: needles.length / 8, birds, nBirds, embers, nEmbers };
+  return { grassHi, nHi, grassLo, nLo, needles, nNeedles: needles.length / 12, birds, nBirds, daisies, nDaisies, embers, nEmbers };
 }

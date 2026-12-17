@@ -1,5 +1,5 @@
 // ============================================================================
-// WGSL shaders: Infinite Terrain & Grass, Time-of-Day Climate, Articulated Ronin
+// WGSL shaders: Infinite Terrain, Woolgathering Grass & Daisies, Granite Sanctuary
 // ============================================================================
 
 const W_COMMON = /*wgsl*/`
@@ -11,11 +11,11 @@ struct U {
   camUp: vec4f,      // 28..31: xyz = up, w = drawDist
   sunDir: vec4f,     // 32..35: xyz = dir to sun, w = sunRad
   params: vec4f,     // 36..39: x = exposure, y = bloom, z = wind, w = dayLight
-  ronin: vec4f,      // 40..43: xyz = world pos, w = yaw
+  sanctuary: vec4f,  // 40..43: xyz = lantern fire pos, w = lanternGlow
   tod: vec4f,        // 44..47: x = tod [0..1), y = hours [0..24), z = sunVis, w = moonVis
-  roninAnim: vec4f,  // 48..51: x = walkPhase, y = walkBlend [0..1], z = breath, w = unused
+  poke: vec4f,       // 48..51: xy = grass wake/poke XZ, z = poke strength, w = unused
   moonDir: vec4f,    // 52..55: xyz = dir to moon, w = moonRad
-  terrainOff: vec4f, // 56..59: xy = grid snap offset, z = climateWind, w = climateMist
+  terrainOff: vec4f, // 56..59: xy = grid snap offset, z = climateWind, w = focusDist
 };
 
 struct Pal {
@@ -104,6 +104,31 @@ fn terrainN(x: f32, z: f32) -> vec3f {
   let hx = terrainY(x - e, z) - terrainY(x + e, z);
   let hz = terrainY(x, z - e) - terrainY(x, z + e);
   return normalize(vec3f(hx, 2.0 * e, hz));
+}
+
+fn gustAt(p: vec2f, time: f32) -> f32 {
+  let wDir = normalize(vec2f(0.92, 0.36));
+  let perp = vec2f(-wDir.y, wDir.x);
+  let w = dot(p, wDir);
+  let u = dot(p, perp);
+  let g1 = 0.5 + 0.5 * sin(w * 0.14 - time * 1.95 + sin(u * 0.11 + time * 0.35) * 1.6);
+  let g2 = vn2(p * 0.065 - wDir * (time * 0.95));
+  let g3 = vn2(p * 0.16 - wDir * (time * 1.75) + vec2f(5.1, 2.3));
+  return clamp((g1 * 0.48 + g2 * 0.34 + g3 * 0.18) * 1.15, 0.02, 1.45);
+}
+
+fn lanternLit(wPos: vec3f, n: vec3f, time: f32) -> vec3f {
+  let glow = u.sanctuary.w;
+  if (glow < 0.01) { return vec3f(0.0); }
+  let toL = u.sanctuary.xyz - wPos;
+  let d2 = dot(toL, toL);
+  if (d2 > 180.0) { return vec3f(0.0); }
+  let d = sqrt(max(d2, 0.04));
+  let lDir = toL / d;
+  let flicker = 0.90 + 0.10 * sin(time * 7.3) * cos(time * 11.1);
+  let atten = glow * flicker / (1.0 + d2 * 0.18);
+  let diff = max(dot(n, lDir), 0.18);
+  return vec3f(2.45, 1.25, 0.42) * atten * diff;
 }
 
 fn palKey(idx: i32) -> Pal {
@@ -242,20 +267,57 @@ fn skyColorAt(rd: vec3f, pal: Pal, uSun: vec4f, uMoon: vec4f, sunVis: f32, moonV
     }
   }
 
-  // Distinct scattered cumulus & cirrus clouds leaving clear open sky between patches
-  if (rd.y > 0.012) {
-    let uvC = rd.xz / (rd.y + 0.20) * 0.95;
-    let drift = vec2f(time * 0.011, time * 0.004);
-    let cMacro = fbm2(uvC + drift, 4);
-    let cDetail = fbm2(uvC * 2.8 - drift * 1.3, 3);
-    let shape = cMacro * 0.74 + cDetail * 0.26;
-    let loT = mix(0.68, 0.52, pal.cloudCov);
-    let dens = smoothstep(loT, loT + 0.24, shape) * smoothstep(0.012, 0.20, rd.y);
+  // 3D Volumetric Raymarched Cumulus Clouds (Beer-Lambert + Henyey-Greenstein silver lining)
+  if (rd.y > 0.02) {
+    let t0 = 190.0 / max(rd.y, 0.02);
+    let t1 = 355.0 / max(rd.y, 0.02);
+    let span = min(t1 - t0, 1150.0);
+    let steps = 10;
+    let dt = span / f32(steps);
     let lightV = normalize(mix(moonDir, sunDir, smoothstep(0.05, 0.25, sunVis)));
-    let muC = max(dot(rd, lightV), 0.0);
-    let cRim = pow(muC, 4.5) * 0.55;
-    let cShadow = mix(pal.skyTop * 0.65 + pal.skyHor * 0.35, pal.cloudCol, 0.58 + 0.42 * (1.0 - cDetail)) + pal.haloCol * cRim;
-    col = mix(col, cShadow, dens * 0.82);
+    let cosTh = dot(rd, lightV);
+    let g = 0.62;
+    let hg = (1.0 - g * g) / (4.0 * 3.14159 * pow(max(1.0 + g * g - 2.0 * g * cosTh, 0.05), 1.5));
+    let phase = mix(0.28, 0.95 * hg + 0.22, smoothstep(0.05, 0.25, sunVis));
+    let thresh = mix(0.62, 0.44, pal.cloudCov);
+    let drift = vec2f(time * 8.5, time * 3.2);
+
+    var trans = 1.0;
+    var accum = vec3f(0.0);
+    let jitter = h12(rd.xz * 417.3 + vec2f(fract(time) * 19.7)) * dt;
+    let baseAmb = mix(pal.skyTop * 0.62 + pal.skyHor * 0.38, pal.cloudCol * 0.55, 0.45);
+    let litCol = pal.cloudCol * 1.15 + pal.haloCol * (0.45 * pow(max(cosTh, 0.0), 4.0));
+
+    for (var i = 0; i < steps; i++) {
+      if (trans < 0.03) { break; }
+      let tm = t0 + (f32(i) + 0.35) * dt + jitter * 0.5;
+      let p = rd * tm;
+      let h = clamp((p.y - 190.0) / 165.0, 0.0, 1.0);
+      let env = smoothstep(0.0, 0.22, h) * (1.0 - smoothstep(0.48, 1.0, h));
+      if (env > 0.01) {
+        let q = p.xz * 0.0024 + drift * 0.0024 + vec2f(h * 0.14, -h * 0.08);
+        let baseN = fbm2(q, 4);
+        let detailN = fbm2(q * 2.9 - vec2f(h * 0.45, time * 0.018), 3);
+        let shape = baseN * 0.76 + detailN * 0.24;
+        let dens = max(shape - thresh, 0.0) * 3.4 * env * (0.65 + 0.75 * pal.cloudCov);
+        if (dens > 0.005) {
+          // 2-step shadow ray toward sun/moon for volumetric self-shadowing & powder silver lining
+          let pL1 = p + lightV * 34.0;
+          let hL1 = clamp((pL1.y - 190.0) / 165.0, 0.0, 1.0);
+          let qL1 = pL1.xz * 0.0024 + drift * 0.0024 + vec2f(hL1 * 0.14, -hL1 * 0.08);
+          let dL1 = max(fbm2(qL1, 3) - thresh, 0.0) * 2.6 * smoothstep(0.0, 0.25, hL1) * (1.0 - smoothstep(0.55, 1.0, hL1));
+          let sunTrans = exp(-dL1 * 1.8);
+          let powder = 1.0 - exp(-dens * 1.9);
+          let stepScat = baseAmb * (0.72 + 0.28 * h) + litCol * sunTrans * phase * mix(0.65, 1.35, powder);
+          let stepTrans = exp(-dens * dt * 0.011);
+          accum += trans * stepScat * (1.0 - stepTrans);
+          trans *= stepTrans;
+        }
+      }
+    }
+    let horFade = smoothstep(0.02, 0.16, rd.y);
+    let cloudAlpha = (1.0 - trans) * horFade * 0.94;
+    col = mix(col, accum / max(1.0 - trans, 0.001), cloudAlpha);
   }
 
   // Sun disc + Mie atmospheric glare
@@ -323,18 +385,18 @@ struct VSOut {
     u.camUp.xyz * (in.ndc.y * u.camFwd.w)
   );
   let pal = samplePalette(u.tod.y);
-  return vec4f(skyColorAt(rd, pal, u.sunDir, u.moonDir, u.tod.z, u.tod.w, u.cam.w), 1.0);
+  return vec4f(skyColorAt(rd, pal, u.sunDir, u.moonDir, u.tod.z, u.tod.w, u.cam.w), 500.0);
 }
 `;
 
-// ---------------------------------------------------------------- Infinite Terrain & Articulated Ronin
+// ---------------------------------------------------------------- Infinite Velvet Terrain, Sanctuary Lantern & Moyogi Bonsai
 const W_SOLID = W_COMMON + /*wgsl*/`
 @group(0) @binding(0) var<uniform> u: U;
 
 struct VIn {
   @location(0) pos: vec3f,
   @location(1) norm: vec3f,
-  @location(2) data: vec2f, // x = matId (0=terrain, 1=Kasa hat, 2=kimono/Obi, 3=bark, 4=hakama, 5=foliage, 6=sleeves/hands, 8=head, 9=katana), y = mask
+  @location(2) data: vec2f, // x = matId (0=terrain, 3=bark, 5=bonsai pads, 10=mossy granite, 11=lantern flame), y = mask
 };
 
 struct VOut {
@@ -345,22 +407,11 @@ struct VOut {
   @location(3) lPos: vec3f,
 };
 
-fn rotX(p: vec3f, pivY: f32, ang: f32) -> vec3f {
-  let dy = p.y - pivY;
-  let c = cos(ang); let s = sin(ang);
-  return vec3f(p.x, pivY + dy * c - p.z * s, dy * s + p.z * c);
-}
-fn rotNX(n: vec3f, ang: f32) -> vec3f {
-  let c = cos(ang); let s = sin(ang);
-  return vec3f(n.x, n.y * c - n.z * s, n.y * s + n.z * c);
-}
-fn rotY(p: vec3f, ang: f32) -> vec3f {
-  let c = cos(ang); let s = sin(ang);
-  return vec3f(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
-}
-fn rotNY(n: vec3f, ang: f32) -> vec3f {
-  let c = cos(ang); let s = sin(ang);
-  return vec3f(n.x * c + n.z * s, n.y, -n.x * s + n.z * c);
+fn microRelief(p: vec2f) -> f32 {
+  let a = vn2(p * 0.14);
+  let b = vn2(p * 0.38 + vec2f(11.3, 4.7));
+  let c = vn2(p * 1.15 + vec2f(3.1, 19.4));
+  return a * 0.50 + b * 0.32 + c * 0.18;
 }
 
 @vertex fn vs(v: VIn) -> VOut {
@@ -371,87 +422,10 @@ fn rotNY(n: vec3f, ang: f32) -> vec3f {
   let wt = u.cam.w * u.params.z;
 
   if (mat == 0) {
-    // Infinite snapping terrain evaluation in world coordinates
     let wx = p.x + u.terrainOff.x;
     let wz = p.z + u.terrainOff.y;
     p = vec3f(wx, terrainY(wx, wz), wz);
     n = terrainN(wx, wz);
-  } else if (mat == 1 || mat == 2 || mat == 4 || mat == 6 || mat == 8 || mat == 9) {
-    // Natural multi-jointed Samurai locomotion + living wind & breathing presence
-    let walkPhase = u.roninAnim.x;
-    let walkBlend = u.roninAnim.y;
-    let breath = u.roninAnim.z;
-    let windStr = u.terrainOff.z;
-    let sinP = sin(walkPhase);
-    let cosP = cos(walkPhase);
-
-    let bob = (abs(sinP) * 0.038) * walkBlend + breath * 0.006 * (1.0 - walkBlend);
-    let hipSway = sinP * 0.018 * walkBlend + sin(wt * 0.72) * 0.008 * (1.0 - walkBlend) * smoothstep(0.45, 1.35, p.y);
-    let idleScan = sin(wt * 0.45) * 0.08 * (1.0 - walkBlend);
-    let walkLean = (0.065 * walkBlend + u.roninAnim.w * 0.14) * smoothstep(0.88, 1.45, p.y);
-    let torsoTwist = -sinP * 0.085 * walkBlend * smoothstep(0.90, 1.40, p.y);
-
-    if (mat == 4) {
-      // Multi-jointed leg: knee flex (y < 0.52), ankle lift, then hip swing around y=0.94
-      let side = select(1.0, -1.0, mask < 0.0);
-      let kWeight = smoothstep(0.55, 0.41, p.y);
-      let kneeAng = (max(-side * sinP, 0.0) * 0.56 + max(side * sinP, 0.0) * 0.16) * walkBlend * kWeight;
-      p = rotX(p, 0.49, kneeAng);
-      n = rotNX(n, kneeAng);
-
-      let hipAng = side * sinP * 0.42 * walkBlend;
-      p = rotX(p, 0.94, hipAng);
-      n = rotNX(n, hipAng);
-      let lift = max(side * sinP, 0.0) * walkBlend;
-      p.y += lift * 0.045 * smoothstep(0.62, 0.10, p.y);
-    } else if (mat == 6) {
-      // Articulated shoulder swing + natural elbow flexion + breeze sway
-      let isLeft = mask < 0.0;
-      let sideScale = select(0.40, 0.18, isLeft);
-      let armAng = select(-sinP, sinP, isLeft) * sideScale * walkBlend;
-      let elWeight = smoothstep(1.16, 1.02, p.y);
-      let elAng = -max(armAng, 0.0) * 0.55 * elWeight;
-      p = rotX(p, 1.12, elAng);
-      n = rotNX(n, elAng);
-      p = rotX(p, 1.32, armAng);
-      n = rotNX(n, armAng);
-      let cuff = clamp((1.34 - p.y) / 0.50, 0.0, 1.0);
-      p.x += sin(wt * 2.5 + p.y * 4.0) * 0.012 * windStr * cuff;
-      p = rotY(p, torsoTwist); n = rotNY(n, torsoTwist);
-      p = rotX(p, 0.94, walkLean); n = rotNX(n, walkLean);
-    } else if (mat == 2) {
-      // Breathing chest expansion, spine counter-twist & dynamic wind/stride haori flutter
-      p.z += breath * 0.008 * smoothstep(1.05, 1.36, p.y);
-      if (mask > 0.01) {
-        let w1 = sin(p.y * 5.2 + p.z * 3.8 - wt * 3.2);
-        let w2 = cos(p.y * 9.0 - p.x * 4.5 - wt * 4.8) * 0.35;
-        p.z -= (0.014 + 0.075 * walkBlend + 0.032 * (w1 + w2) * windStr) * mask;
-        p.x += (0.022 * w1 + 0.016 * w2) * windStr * mask;
-      }
-      p = rotY(p, torsoTwist); n = rotNY(n, torsoTwist);
-      p = rotX(p, 0.94, walkLean); n = rotNX(n, walkLean);
-      p.x += hipSway * (1.0 - mask * 0.45);
-    } else if (mat == 8 || mat == 1) {
-      // Head & Kasa hat calmly look across the horizon while idle and counterbalance stride
-      p = rotY(p, idleScan + torsoTwist * 0.35);
-      n = rotNY(n, idleScan + torsoTwist * 0.35);
-      p = rotX(p, 0.94, walkLean);
-      n = rotNX(n, walkLean);
-      p.x += hipSway * 0.45;
-    } else if (mat == 9) {
-      p = rotY(p, torsoTwist * 0.45);
-      n = rotNY(n, torsoTwist * 0.45);
-      p = rotX(p, 0.94, walkLean * 0.5);
-      n = rotNX(n, walkLean * 0.5);
-      p.x += hipSway * 0.85;
-    }
-    p.y += bob;
-
-    let cy = cos(u.ronin.w); let sy = sin(u.ronin.w);
-    let wx = p.x * cy + p.z * sy;
-    let wz = -p.x * sy + p.z * cy;
-    p = vec3f(u.ronin.x + wx, u.ronin.y + p.y, u.ronin.z + wz);
-    n = vec3f(n.x * cy + n.z * sy, n.y, -n.x * sy + n.z * cy);
   } else if ((mat == 3 || mat == 5) && mask > 0.01) {
     let sway = sin(p.x * 0.35 + p.y * 0.55 - wt * 1.8) + 0.3 * cos(p.y * 1.2 - wt * 2.9);
     p.x += sway * 0.11 * mask * u.terrainOff.z;
@@ -468,7 +442,7 @@ fn rotNY(n: vec3f, ang: f32) -> vec3f {
 }
 
 @fragment fn fs(in: VOut) -> @location(0) vec4f {
-  let n = normalize(in.norm);
+  var n = normalize(in.norm);
   let V = normalize(u.cam.xyz - in.wPos);
   let lightDir = normalize(mix(u.moonDir.xyz, u.sunDir.xyz, smoothstep(0.05, 0.25, u.tod.z)));
   let pal = samplePalette(u.tod.y);
@@ -476,218 +450,375 @@ fn rotNY(n: vec3f, ang: f32) -> vec3f {
   let dist = length(in.wPos - u.cam.xyz);
 
   let skyFill = mix(pal.skyHor * 0.45, pal.skyTop * 0.55, 0.5 + 0.5 * n.y);
-  let ndl = max(dot(n, lightDir), 0.0);
-  let dirLight = mix(vec3f(0.14, 0.22, 0.34), pal.sunCol * 0.34, smoothstep(0.05, 0.35, u.tod.z)) * ndl;
+  let ndlBase = max(dot(n, lightDir), 0.0);
+  let dirLight = mix(vec3f(0.14, 0.22, 0.34), pal.sunCol * 0.34, smoothstep(0.05, 0.35, u.tod.z)) * ndlBase;
   let totalLight = skyFill * (0.28 + 0.22 * pal.sunAmb) + dirLight * pal.sunAmb;
   let minAmb = mix(0.024, 0.15, min(pal.sunAmb, 1.0));
+  let lGlow = lanternLit(in.wPos, n, u.cam.w);
 
   if (mat == 0) {
-    // Infinite landscape topography: crisp strata rock crags & meadow loam without muddy fog blur
-    let rockTex = fbm2(in.wPos.xz * 0.09, 4);
-    let fineTex = fbm2(in.wPos.xz * 0.48, 3);
+    // Woolgathering-grade seamless meadow hill surface + micro-relief normals + rocky crags
+    let hillMask = smoothstep(26.0, 82.0, dist);
+    if (hillMask > 0.01) {
+      let eps = mix(0.28, 0.90, smoothstep(80.0, 380.0, dist));
+      let h0 = microRelief(in.wPos.xz);
+      let hx = microRelief(in.wPos.xz + vec2f(eps, 0.0));
+      let hz = microRelief(in.wPos.xz + vec2f(0.0, eps));
+      let grad = vec2f(hx - h0, hz - h0) / eps;
+      let bump = hillMask * mix(0.55, 0.32, smoothstep(140.0, 480.0, dist));
+      n = normalize(vec3f(n.x - grad.x * bump, n.y, n.z - grad.y * bump));
+    }
+
+    let clumps = vn2(in.wPos.xz * 0.12) * 0.55 + vn2(in.wPos.xz * 0.27 + 4.0) * 0.45;
+    let fine = vn2(in.wPos.xz * 0.45) * 0.55 + vn2(in.wPos.xz * 1.85) * 0.45;
+    let wDir = normalize(vec2f(0.92, 0.36));
+    let perp = vec2f(-wDir.y, wDir.x);
+    let streak = vn2(vec2f(dot(in.wPos.xz, wDir) * 0.16, dot(in.wPos.xz, perp) * 0.65));
+    let dry = smoothstep(0.46, 0.78, fbm2(in.wPos.xz * 0.016 + 24.0, 3));
+
+    var meadowAlb = mix(pal.grassLush * 0.72, pal.grassLush * 1.38, fbm2(in.wPos.xz * 0.03, 3));
+    meadowAlb = mix(meadowAlb, pal.grassDry * 1.05, dry * 0.52);
+    meadowAlb *= mix(0.76, 1.18, fine) * mix(0.74, 1.20, clumps) * mix(0.88, 1.12, streak);
+
+    let underFloor = pal.grassLush * vec3f(0.62, 0.74, 0.56) * mix(0.82, 1.16, clumps);
+    let underMask = 1.0 - smoothstep(36.0, 82.0, dist);
+    var alb = mix(meadowAlb, underFloor, underMask);
+
+    let rockTex = fbm2(in.wPos.xz * 0.06, 4);
     let crispCrag = fbm2(vec2f(in.wPos.x * 0.22, in.wPos.y * 0.65), 3);
     let slope = clamp(1.0 - n.y, 0.0, 1.0);
-    let rockMask = smoothstep(0.16, 0.40, slope + (rockTex - 0.5) * 0.24 + smoothstep(20.0, 52.0, in.wPos.y) * 0.35);
+    let rockMask = smoothstep(0.18, 0.42, slope + (rockTex - 0.5) * 0.24 + smoothstep(24.0, 56.0, in.wPos.y) * 0.35);
+    let rockAlb = pal.mtnRock * (0.72 + 0.40 * fine + 0.24 * crispCrag) * mix(0.78, 1.16, clumps);
+    alb = mix(alb, rockAlb, rockMask);
 
-    let mtnAlbedo = mix(pal.mtnForest * (0.76 + 0.48 * rockTex), pal.mtnRock * (0.70 + 0.42 * fineTex + 0.26 * crispCrag), rockMask);
-    let mtnLit = mtnAlbedo * (0.44 + 0.96 * ndl + 0.22 * (0.5 + 0.5 * n.y));
-    let soilCol = pal.grassLush * vec3f(0.45, 0.38, 0.28) * (0.65 + 0.35 * fineTex);
+    let ndl = dot(n, lightDir);
+    let wrap = clamp((ndl + 0.26) / 1.26, 0.0, 1.0);
+    let facing = clamp(dot(n, V), 0.0, 1.0);
+    let velvet = pow(max(1.0 - facing, 1e-4), 2.2) * (1.0 - rockMask);
+    let toward = pow(clamp(dot(-V, lightDir), 0.0, 1.0), 3.0);
+    let sheen = velvet * (0.28 + 0.48 * toward) * max(pal.sunAmb, 0.15) * 0.55;
+    let sunTerm = mix(vec3f(0.08, 0.13, 0.20), pal.sunCol * 0.36, smoothstep(0.05, 0.35, u.tod.z)) * wrap * pal.sunAmb;
+    let skyTerm = skyFill * (0.34 + 0.26 * pal.sunAmb);
 
-    let nearMask = max(smoothstep(24.0, 52.0, dist), smoothstep(0.18, 0.38, slope));
-    var col = mix(soilCol, mtnLit, nearMask);
+    var col = alb * (vec3f(minAmb) + skyTerm + sunTerm + sheen) + alb * lGlow * 1.45;
 
-    // Subtle aerial perspective keeping distant mountain crags crisp
     let fogCol = mix(pal.skyHor, pal.mistCol, 0.35);
-    let hazeRate = mix(0.0015, 0.0034, pal.mistAmt);
-    let haze = 1.0 - exp(-max(dist - 42.0, 0.0) * hazeRate);
-    col = mix(col, fogCol, haze * mix(0.28, 0.58, pal.mistAmt));
+    let hazeRate = mix(0.0014, 0.0032, pal.mistAmt);
+    let haze = 1.0 - exp(-max(dist - 46.0, 0.0) * hazeRate);
+    col = mix(col, fogCol, haze * mix(0.26, 0.56, pal.mistAmt));
 
-    let mistBand = smoothstep(10.0, -4.0, in.wPos.y) * smoothstep(38.0, 88.0, dist) * (1.0 - smoothstep(175.0, 275.0, dist));
+    let mistBand = smoothstep(10.0, -4.0, in.wPos.y) * smoothstep(42.0, 92.0, dist) * (1.0 - smoothstep(175.0, 275.0, dist));
     let mistTex = fbm2(in.wPos.xz * 0.020 - vec2f(u.cam.w * 0.09, 0.0), 3);
-    col = mix(col, pal.mistCol, mistBand * (0.14 + 0.30 * mistTex) * pal.mistAmt);
-    return vec4f(col, 1.0);
+    col = mix(col, pal.mistCol, mistBand * (0.14 + 0.28 * mistTex) * pal.mistAmt);
+    return vec4f(col, clamp(dist, 0.0, 500.0));
   }
 
   if (mat == 3) {
     let bark = fbm2(vec2f(in.lPos.x * 18.0 + in.lPos.z * 18.0, in.lPos.y * 5.0), 3);
     let albedo = mix(vec3f(0.055, 0.038, 0.028), vec3f(0.115, 0.082, 0.058), bark);
-    return vec4f(albedo * (vec3f(minAmb) + totalLight), 1.0);
+    return vec4f(albedo * (vec3f(minAmb) + totalLight + lGlow), clamp(dist, 0.0, 500.0));
   }
 
   if (mat == 5) {
     let topShade = 0.45 + 0.55 * clamp(n.y * 0.7 + 0.3, 0.0, 1.0);
     let albedo = pal.grassLush * vec3f(0.55, 0.72, 0.55);
-    return vec4f(albedo * (vec3f(minAmb * 1.2) + totalLight) * topShade, 1.0);
+    return vec4f(albedo * (vec3f(minAmb * 1.2) + totalLight + lGlow) * topShade, clamp(dist, 0.0, 500.0));
   }
 
-  // Articulated Samurai materials: bamboo Kasa hat (1), kimono/Obi (2), hakama/shin ties/sandals (4), sleeves/hands (6), head/hair (8), lacquered katana (9)
-  var albedo = vec3f(0.026, 0.032, 0.048);
-  var specAmt = 0.05;
-  if (mat == 1) {
-    // Woven bamboo Kasa hat with warm outer straw ribs & deep shadowed inner underside
-    let weave = 0.84 + 0.26 * sin(atan2(in.lPos.z - 0.015, in.lPos.x) * 30.0);
-    let isKnot = smoothstep(0.05, 0.02, length(in.lPos.xz - vec2f(0.0, 0.015))) * smoothstep(1.76, 1.80, in.lPos.y);
-    let topMask = smoothstep(-0.12, 0.25, n.y);
-    let topCol = mix(vec3f(0.145, 0.100, 0.054) * weave, vec3f(0.048, 0.034, 0.022), isKnot);
-    albedo = mix(vec3f(0.036, 0.024, 0.016), topCol, topMask);
-    specAmt = 0.08 * topMask;
-  } else if (mat == 8) {
-    // Hair cranium under hat vs warm natural skin on jaw/face/neck
-    let hairMask = smoothstep(1.52, 1.59, in.lPos.y) + smoothstep(0.02, -0.04, in.lPos.z) * smoothstep(1.42, 1.50, in.lPos.y);
-    albedo = mix(vec3f(0.165, 0.112, 0.082), vec3f(0.020, 0.018, 0.022), clamp(hairMask, 0.0, 1.0));
-    specAmt = 0.03;
-  } else if (mat == 6 && abs(in.data.y) > 1.5) {
-    // Articulated left/right hands emerging from kimono sleeves
-    albedo = vec3f(0.160, 0.108, 0.078);
-    specAmt = 0.03;
-  } else if (mat == 9) {
-    // Lacquered dark diagonal katana scabbard, cord hilt, and circular tsuba guard
-    let isTsuba = step(-0.22, in.lPos.z) * step(in.lPos.z, -0.15) * step(1.32, in.lPos.y);
-    albedo = mix(vec3f(0.024, 0.024, 0.030), vec3f(0.068, 0.062, 0.054), isTsuba);
-    specAmt = 0.38;
-  } else if (mat == 2 && in.lPos.y >= 0.92 && in.lPos.y <= 1.02) {
-    // Woven deep burgundy/slate silk Obi sash
-    albedo = vec3f(0.068, 0.026, 0.028);
-    specAmt = 0.09;
-  } else if (mat == 4) {
-    // Dark pleated hakama, tied calf wraps (kyahan), and woven waraji sandals
-    let isShin = smoothstep(0.38, 0.32, in.lPos.y);
-    let isSandal = smoothstep(0.065, 0.035, in.lPos.y);
-    albedo = mix(vec3f(0.022, 0.025, 0.036), vec3f(0.034, 0.032, 0.038), isShin);
-    albedo = mix(albedo, vec3f(0.085, 0.062, 0.038), isSandal);
-    specAmt = 0.05;
+  if (mat == 11) {
+    // Warm flickering flame paper lantern core inside Toro firebox
+    let flk = 0.90 + 0.12 * sin(u.cam.w * 7.8) * cos(u.cam.w * 12.3);
+    let paper = vec3f(0.55, 0.46, 0.36) * (vec3f(minAmb) + totalLight);
+    let fire = vec3f(3.2, 1.55, 0.42) * flk * u.sanctuary.w;
+    return vec4f(paper * (1.0 - u.sanctuary.w * 0.65) + fire, clamp(dist, 0.0, 500.0));
   }
 
-  let H = normalize(lightDir + V);
-  let spec = pow(max(dot(n, H), 0.0), 28.0) * specAmt * pal.sunAmb;
-  let rimUp = smoothstep(-0.20, 0.35, n.y);
-  let rim = pal.haloCol * pow(1.0 - clamp(abs(dot(n, V)), 0.0, 1.0), 6.0) * (0.03 + 0.14 * pow(max(dot(-V, lightDir), 0.0), 2.5)) * rimUp;
-  return vec4f(albedo * (vec3f(minAmb) + totalLight * 1.15) + pal.sunCol * spec * 0.25 + rim, 1.0);
+  // mat == 10: Weathered speckled granite with lush emerald moss on top-facing eaves & river stones
+  let speck = vn2(in.wPos.xz * 26.0 + vec2f(in.wPos.y * 19.0)) * 0.6 + fbm2(in.wPos.xz * 4.5 + in.wPos.y * 2.5, 3) * 0.4;
+  let stoneAlb = mix(vec3f(0.11, 0.115, 0.12), vec3f(0.24, 0.235, 0.225), speck);
+  let mossTex = fbm2(in.wPos.xz * 3.8 + vec2f(2.1, -1.7), 3);
+  let mossMask = smoothstep(0.36, 0.78, n.y) * smoothstep(0.34, 0.66, mossTex) * smoothstep(0.25, 0.85, in.data.y);
+  let mossAlb = mix(pal.grassLush * 0.95, vec3f(0.08, 0.16, 0.04), 0.45);
+  let alb = mix(stoneAlb, mossAlb, mossMask * 0.85);
+  let spec = pow(max(dot(n, normalize(lightDir + V)), 0.0), 18.0) * 0.06 * (1.0 - mossMask) * pal.sunAmb;
+  return vec4f(alb * (vec3f(minAmb) + totalLight + lGlow) + pal.sunCol * spec, clamp(dist, 0.0, 500.0));
 }
 `;
 
-// ---------------------------------------------------------------- Infinite Wrapping Grass & Bonsai Needles
+// ---------------------------------------------------------------- Infinite Woolgathering-Grade Grass & Bonsai Needles
 const W_GRASS = W_COMMON + /*wgsl*/`
 @group(0) @binding(0) var<uniform> u: U;
 
 override ROWS: u32 = 8u;
 
 struct Inst {
-  @location(0) posH: vec4f, // xyz = base/tile pos (y = tileSpan when grass), w = blade height
-  @location(1) data: vec4f, // x = yaw, y = width, z = curveBias, w = seed
+  @location(0) posH: vec4f,   // xyz = base/tile pos (y = span for grass), w = blade H
+  @location(1) shape: vec4f,  // x = W, y = bladeYaw, z = lean, w = outAng (clump radial)
+  @location(2) motion: vec4f, // x = shadeFlag, y = clumpPhase, z = seed (<0 = bonsai needle), w = unused
 };
 
 struct VOut {
   @builtin(position) clip: vec4f,
   @location(0) wPos: vec3f,
-  @location(1) uv: vec2f,   // x = across, y = t (0..1)
-  @location(2) info: vec2f, // x = seed, y = gust
+  @location(1) norm: vec3f,
+  @location(2) uv: vec2f,     // x = t (0..1), y = shadeFlag
+  @location(3) info: vec2f,   // x = seed (<0 = needle), y = gust
 };
+
+fn bladePalette(s: f32, pal: Pal) -> vec3f {
+  let deep  = pal.grassLush * vec3f(0.55, 0.62, 0.72);
+  let lush  = pal.grassLush * 1.15;
+  let fresh = mix(pal.grassLush * 1.65, pal.grassTip * 0.62, 0.42);
+  let straw = pal.grassDry * 1.35;
+  if (s < 0.32) { return mix(deep, lush, s / 0.32); }
+  if (s < 0.84) { return mix(lush, fresh, (s - 0.32) / 0.52); }
+  return mix(fresh, straw, (s - 0.84) / 0.16 * 0.35);
+}
 
 @vertex fn vs(inst: Inst, @builtin(vertex_index) vid: u32) -> VOut {
   let row = vid >> 1u;
   let side = f32(i32(vid & 1u) * 2 - 1);
   let t = f32(row) / f32(ROWS);
-
-  let curve = inst.data.z;
-  let isNeedle = select(0.0, 1.0, curve < 0.0);
+  let seed = inst.motion.z;
+  let isNeedle = select(0.0, 1.0, seed < 0.0);
 
   var root = inst.posH.xyz;
   var slopeGrass = 1.0;
   if (isNeedle < 0.5) {
-    // Wrap infinite meadow grass tile seamlessly around camera XZ and evaluate live terrain height!
     let span = inst.posH.y;
     let wx = u.cam.x + (fract((inst.posH.x - u.cam.x) / span + 0.5) * span - 0.5 * span);
     let wz = u.cam.z + (fract((inst.posH.z - u.cam.z) / span + 0.5) * span - 0.5 * span);
     let wy = terrainY(wx, wz);
     let tn = terrainN(wx, wz);
-    slopeGrass = smoothstep(0.68, 0.88, tn.y) * (1.0 - smoothstep(38.0, 68.0, wy));
-    root = vec3f(wx, wy - 0.05, wz);
+    slopeGrass = smoothstep(0.66, 0.88, tn.y) * (1.0 - smoothstep(36.0, 66.0, wy));
+    root = vec3f(wx, wy - 0.04, wz);
   }
-
-  let h = inst.posH.w * select(1.0, 0.35 + 0.65 * slopeGrass, isNeedle < 0.5);
-  let yaw = inst.data.x;
-  let wBase = inst.data.y;
-  let seed = inst.data.w;
-  let isPlume = smoothstep(0.85, 0.90, seed) * (1.0 - isNeedle);
 
   let distCam = length(root - u.cam.xyz);
   let fadeMax = select(u.camUp.w, inst.posH.y * 0.48, isNeedle < 0.5);
   let fade = (1.0 - smoothstep(fadeMax * 0.72, fadeMax, distCam)) * select(1.0, smoothstep(0.04, 0.25, slopeGrass), isNeedle < 0.5);
-  let taper = pow(max(1.0 - t * 0.96, 0.015), 0.75);
-  let plumeSwell = 1.0 + isPlume * smoothstep(0.62, 0.80, t) * (1.0 - smoothstep(0.88, 1.0, t)) * 1.4;
-  let halfW = wBase * taper * plumeSwell * fade;
 
+  let H = inst.posH.w * select(1.0, (0.36 + 0.64 * slopeGrass) * fade, isNeedle < 0.5);
+  let W = inst.shape.x * fade;
+  let bYaw = inst.shape.y;
+  let lean = clamp(inst.shape.z, 0.1, 1.05);
+  let radial = vec2f(cos(inst.shape.w), sin(inst.shape.w));
+  let clumpPhase = inst.motion.y;
+
+  let wDir = normalize(vec2f(0.92, 0.36));
+  let crossW = vec2f(-wDir.y, wDir.x);
+  let clumpLag = sin(clumpPhase * 1.37) * 0.55;
   let wt = u.cam.w * u.terrainOff.z;
-  let g1 = sin(root.x * 0.16 + root.z * 0.12 - wt * 2.4 + seed * 1.8);
-  let g2 = cos(root.x * 0.38 - root.z * 0.30 - wt * 4.1 + seed * 5.7) * 0.40;
-  let gust = (g1 + g2) * (0.55 + 0.45 * u.terrainOff.z);
+  let g = gustAt(root.xz + wDir * clumpLag, wt);
+  let peak = pow(max(g, 1e-4), 2.1);
+  let breath = sin(wt * (0.86 + sin(clumpPhase) * 0.14) + clumpPhase) * 0.5 + 0.5;
+  let wind = clamp((0.10 + g * 0.64 + breath * 0.10) * u.terrainOff.z, 0.03, 2.2);
 
-  let cY = cos(yaw); let sY = sin(yaw);
-  let right = vec3f(cY, 0.0, -sY);
-  let fwd = vec3f(sY, 0.0, cY);
-  let windDir = normalize(vec3f(0.94, 0.0, 0.34));
+  if (isNeedle > 0.5) {
+    // Moyogi bonsai pine needle clusters anchored to branches
+    let cY = cos(bYaw); let sY = sin(bYaw);
+    let right = vec3f(cY, 0.0, -sY);
+    let fwd = vec3f(sY, 0.0, cY);
+    let taper = pow(max(1.0 - t * 0.96, 0.015), 0.75);
+    let nLift = 0.08 + 0.30 * fract(abs(seed) * 13.7);
+    let bendN = (0.04 + 0.06 * (g - 0.5)) * H * t;
+    let wPos = root + vec3f(0.0, H * t * nLift, 0.0) + right * (side * W * taper) + fwd * (H * lean * t * t) + vec3f(wDir.x, 0.0, wDir.y) * bendN;
+    var o: VOut;
+    o.clip = u.vp * vec4f(wPos, 1.0);
+    o.wPos = wPos;
+    o.norm = vec3f(0.0, 1.0, 0.0);
+    o.uv = vec2f(t, 0.0);
+    o.info = vec2f(-1.0, g);
+    return o;
+  }
 
-  let bendG = (0.22 * u.terrainOff.z + 0.16 * gust) * h * (0.45 * t * t + 0.55 * t * t * t);
-  let bendN = (0.04 + 0.06 * gust) * h * t;
-  let bend = select(bendG, bendN, isNeedle > 0.5);
+  // Full Woolgathering botanical blade physics + player/cursor poke wake
+  let ts = max(t, 1e-4);
+  let arch = pow(ts, 1.38);
+  let curve = t * t;
+  let tipw = pow(ts, 2.15);
+  let taper = pow(max(1.0 - t, 1e-4), 0.68);
 
-  let droopG = t * t * t * (0.14 + 0.07 * max(gust, 0.0));
-  let yGrass = h * (t - droopG);
-  let nLift = 0.08 + 0.30 * fract(abs(seed) * 13.7);
-  let yNeedle = h * t * nLift;
-  let yGrow = select(yGrass, yNeedle, isNeedle > 0.5);
+  let curlAngle = sin(seed * 27.3) * 0.34 * arch + sin(seed * 13.7) * 0.12 * tipw;
+  let cc = cos(curlAngle); let cs = sin(curlAngle);
+  var rawBend = radial * (1.28 * lean + 0.08 - wind * 0.22) + wDir * (0.06 + wind * 0.72);
 
-  var wPos = root;
-  wPos += vec3f(0.0, yGrow * fade, 0.0);
-  wPos += right * (side * halfW);
-  wPos += fwd * (h * abs(curve) * (t * t));
-  wPos += windDir * bend;
+  let toPoke = root.xz - u.poke.xy;
+  let pokeD = length(toPoke);
+  if (pokeD < 2.2 && pokeD > 0.001 && u.poke.z > 0.01) {
+    rawBend += normalize(toPoke) * (1.0 - pokeD / 2.2) * u.poke.z * 1.15;
+  }
+  let bendBase = select(wDir, normalize(rawBend), length(rawBend) > 1e-4);
+  let bendDir = vec2f(bendBase.x * cc - bendBase.y * cs, bendBase.x * cs + bendBase.y * cc);
+
+  let flutter = sin(seed * 41.0 + wt * (4.8 + seed * 2.4) + t * 3.1) + 0.48 * sin(seed * 17.0 - wt * (7.1 + seed) + t * 5.0);
+  let reachLean = lean * 0.72;
+  let reachWind = wind * (0.18 + 0.26 * peak);
+  let reach = H * (0.04 * t + reachLean * arch + reachWind * curve);
+
+  let bladeSide = vec2f(cos(bYaw), sin(bYaw));
+  var p = root;
+  p.x += bendDir.x * reach + crossW.x * flutter * H * (0.014 + g * 0.042) * tipw;
+  p.z += bendDir.y * reach + crossW.y * flutter * H * (0.014 + g * 0.042) * tipw;
+  let lift = max(0.08, 1.0 - lean * 0.56 * arch - wind * 0.20 * tipw - peak * 0.38 * tipw);
+  p.y += H * t * lift;
+  p.x += bladeSide.x * side * W * taper;
+  p.z += bladeSide.y * side * W * taper;
+
+  let dReach = H * (0.04 + reachLean * 1.38 * pow(ts, 0.38) + reachWind * 2.0 * t);
+  let tangent = normalize(vec3f(bendDir.x * dReach, max(H * lift, 1e-3), bendDir.y * dReach));
+  let sideV = vec3f(bladeSide.x, 0.0, bladeSide.y);
+  let rawN = cross(sideV, tangent);
+  let n = select(vec3f(0.0, 1.0, 0.0), normalize(rawN), dot(rawN, rawN) > 1e-6);
+  let bentN = n + sideV * side * 0.38;
 
   var o: VOut;
-  o.clip = u.vp * vec4f(wPos, 1.0);
-  o.wPos = wPos;
-  o.uv = vec2f(side, t);
-  o.info = vec2f(select(seed, -1.0, isNeedle > 0.5), clamp(0.5 + 0.5 * gust, 0.0, 1.0));
+  o.clip = u.vp * vec4f(p, 1.0);
+  o.wPos = p;
+  o.norm = select(vec3f(0.0, 1.0, 0.0), normalize(bentN), dot(bentN, bentN) > 1e-6);
+  o.uv = vec2f(t, inst.motion.x);
+  o.info = vec2f(seed, g * 0.78 + wind * 0.15);
   return o;
 }
 
 @fragment fn fs(in: VOut) -> @location(0) vec4f {
-  let t = in.uv.y;
+  let t = in.uv.x;
+  let shadeFlag = in.uv.y;
   let seed = in.info.x;
   let gust = in.info.y;
   let pal = samplePalette(u.tod.y);
 
   let V = normalize(u.cam.xyz - in.wPos);
+  var N = normalize(in.norm);
+  if (dot(N, V) < 0.0) { N = -N; }
+
   let lightDir = normalize(mix(u.moonDir.xyz, u.sunDir.xyz, smoothstep(0.05, 0.25, u.tod.z)));
-  let skyLight = pal.skyHor * 0.38 + pal.skyTop * 0.30;
-  let dirLight = pal.sunCol * 0.25 * max(lightDir.y, 0.15) * smoothstep(0.05, 0.35, u.tod.z);
+  let skyLight = pal.skyHor * 0.38 + pal.skyTop * 0.34;
+  let dirLight = pal.sunCol * 0.26 * max(lightDir.y, 0.15) * smoothstep(0.05, 0.35, u.tod.z);
+  let lGlow = lanternLit(in.wPos, N, u.cam.w);
+  let dist = length(in.wPos - u.cam.xyz);
 
   if (seed < 0.0) {
     let pineBase = pal.grassLush * vec3f(0.45, 0.65, 0.52);
     let nightMin = mix(0.03, 0.22, min(pal.sunAmb, 1.0));
-    let tip = (0.35 + 0.65 * t) * (vec3f(nightMin) + skyLight * 0.4 + dirLight * 0.55);
-    return vec4f(pineBase * tip, 1.0);
+    let tip = (0.35 + 0.65 * t) * (vec3f(nightMin) + skyLight * 0.4 + dirLight * 0.55 + lGlow);
+    return vec4f(pineBase * tip, clamp(dist, 0.0, 500.0));
   }
 
-  let ao = mix(0.20, 1.0, smoothstep(0.0, 0.44, t));
-  let isDry = smoothstep(0.35, 0.90, fract(seed * 27.3));
-  let bladeTint = mix(pal.grassLush, pal.grassDry, isDry * 0.52);
+  let strayStem = step(2.0, shadeFlag);
+  let flattened = step(1.0, shadeFlag) * (1.0 - strayStem);
+  let shade = fract(shadeFlag);
 
-  let back = pow(max(dot(-V, lightDir), 0.0), 2.4);
-  let sunSheen = pow(max(dot(normalize(vec3f(0.0, 1.0, 0.0) + lightDir), V), 0.0), 6.0) * 0.18 * pal.sunAmb;
+  var alb = bladePalette(shade, pal);
+  alb = mix(alb, alb * vec3f(0.84, 0.90, 0.88), flattened * 0.32);
+  alb = mix(alb, pal.grassDry * 1.45, strayStem * smoothstep(0.55, 1.0, t) * 0.24);
+  alb *= mix(0.88, 1.12, fract(shade * 7.31));
+
+  let selfShadow = mix(0.18, 1.0, smoothstep(0.0, 0.78, t));
+  alb = mix(alb * vec3f(0.76, 0.86, 0.68), alb, smoothstep(0.0, 0.48, t));
+
+  let ndl = dot(N, lightDir);
+  let direct = max(ndl, 0.0) * 0.82 + 0.18;
+  let toward = pow(clamp(dot(-V, lightDir), 0.0, 1.0), 3.0);
+  let through = max(-ndl, 0.0);
+  let hv = lightDir + V;
+  let H = select(N, normalize(hv), dot(hv, hv) > 1e-6);
+  let spec = pow(max(dot(N, H), 0.0), 34.0);
+  let rim = pow(clamp(1.0 - abs(dot(N, V)), 0.0, 1.0), 5.0);
+
   let nightDim = smoothstep(0.05, 0.35, pal.sunAmb);
-  let sss = pal.grassTip * (0.28 + 0.72 * back) * smoothstep(0.45, 0.99, t) * (0.30 + 0.70 * gust) * mix(0.28, 1.0, nightDim);
-  let isPlume = smoothstep(0.85, 0.92, seed);
-  let plumeGlow = isPlume * smoothstep(0.65, 0.95, t) * pal.grassTip * mix(0.18, 0.45, nightDim);
+  let sunLit = pal.sunCol * 0.38 * pal.sunAmb * selfShadow;
+  let skyTerm = (skyLight * 0.95 + pal.grassLush * 0.25) * mix(0.32, 1.0, t) * mix(0.24, 0.85, nightDim);
+  let glowCol = alb * vec3f(1.45, 1.50, 0.58) + pal.grassTip * 0.32;
 
-  var col = (bladeTint * (mix(0.25, 0.55, nightDim) + 0.75 * pal.sunAmb + skyLight * 0.45) + sunSheen + sss + plumeGlow) * ao;
+  var col = alb * (mix(0.18, 0.45, nightDim) + skyTerm + sunLit * direct + lGlow * 1.65);
+  col += glowCol * (sunLit * 1.35 + pal.grassTip * 0.22 * nightDim) * (toward * 0.92 + through * 0.40) * (0.35 + 0.65 * t);
+  col += sunLit * spec * 0.18 * t;
+  col += pal.skyHor * rim * 0.26 * t * nightDim;
+  col *= 1.0 + gust * 0.26 * t;
 
-  let dist = length(in.wPos - u.cam.xyz);
   let fogCol = mix(pal.skyHor, pal.mistCol, 0.35);
-  let fog = (1.0 - exp(-max(dist - 34.0, 0.0) * mix(0.0018, 0.0036, pal.mistAmt))) * 0.45;
+  let fog = (1.0 - exp(-max(dist - 36.0, 0.0) * mix(0.0016, 0.0034, pal.mistAmt))) * 0.45;
   col = mix(col, fogCol, fog);
-  return vec4f(col, 1.0);
+  return vec4f(col, clamp(dist, 0.0, 500.0));
+}
+`;
+
+// ---------------------------------------------------------------- Infinite Wrapping Meadow Daisies
+const W_DAISY = W_COMMON + /*wgsl*/`
+@group(0) @binding(0) var<uniform> u: U;
+
+struct DIn {
+  @location(0) posH: vec4f, // xyz = base tile pos (y = span), w = stem height
+  @location(1) data: vec4f, // x = radius, y = seed, z = pinkTint, w = extra
+};
+
+struct VOut {
+  @builtin(position) clip: vec4f,
+  @location(0) wPos: vec3f,
+  @location(1) uv: vec2f,
+  @location(2) info: vec3f, // x = seed, y = pinkTint, z = distCam
+};
+
+@vertex fn vs(d: DIn, @builtin(vertex_index) vid: u32) -> VOut {
+  let sx = f32(i32(vid & 1u) * 2 - 1);
+  let sy = f32(i32(vid >> 1u) * 2 - 1);
+  let span = d.posH.y;
+  let wx = u.cam.x + (fract((d.posH.x - u.cam.x) / span + 0.5) * span - 0.5 * span);
+  let wz = u.cam.z + (fract((d.posH.z - u.cam.z) / span + 0.5) * span - 0.5 * span);
+  let wy = terrainY(wx, wz);
+  let tn = terrainN(wx, wz);
+  let slopeMask = smoothstep(0.70, 0.90, tn.y) * (1.0 - smoothstep(32.0, 58.0, wy));
+
+  let distCam = length(vec3f(wx, wy, wz) - u.cam.xyz);
+  let fade = (1.0 - smoothstep(span * 0.34, span * 0.47, distCam)) * slopeMask;
+  let wt = u.cam.w * u.terrainOff.z;
+  let g = gustAt(vec2f(wx, wz), wt);
+  let sway = (0.14 * u.terrainOff.z + 0.14 * (g - 0.5)) * d.posH.w;
+
+  let windDir = normalize(vec3f(0.92, 0.0, 0.36));
+  var center = vec3f(wx, wy + d.posH.w * fade, wz) + windDir * sway * fade;
+  let toPoke = vec2f(wx, wz) - u.poke.xy;
+  let pokeD = length(toPoke);
+  if (pokeD < 2.2 && pokeD > 0.001 && u.poke.z > 0.01) {
+    let pk = (1.0 - pokeD / 2.2) * u.poke.z * 0.35;
+    center.x += normalize(toPoke).x * pk;
+    center.z += normalize(toPoke).y * pk;
+    center.y -= pk * 0.25;
+  }
+
+  let rad = d.data.x * fade;
+  let wPos = center + u.camRight.xyz * (sx * rad) + normalize(u.camUp.xyz + vec3f(0.0, 0.45, 0.0)) * (sy * rad);
+
+  var o: VOut;
+  o.clip = u.vp * vec4f(wPos, 1.0);
+  o.wPos = wPos;
+  o.uv = vec2f(sx, sy);
+  o.info = vec3f(d.data.y, d.data.z, distCam);
+  return o;
+}
+
+@fragment fn fs(in: VOut) -> @location(0) vec4f {
+  let r = length(in.uv);
+  if (r > 1.0) { discard; }
+  let ang = atan2(in.uv.y, in.uv.x) + in.info.x * 6.283;
+  let petals = 0.58 + 0.38 * cos(ang * 10.0);
+  let isCenter = 1.0 - smoothstep(0.22, 0.32, r);
+  let isPetal = (1.0 - smoothstep(petals * 0.88, petals, r)) * (1.0 - isCenter);
+  if (isCenter + isPetal < 0.12) { discard; }
+
+  let pal = samplePalette(u.tod.y);
+  let lGlow = lanternLit(in.wPos, vec3f(0.0, 1.0, 0.0), u.cam.w);
+  let lit = mix(0.22, 0.98, smoothstep(0.05, 0.35, pal.sunAmb)) * (0.45 + 0.55 * pal.sunAmb) + (pal.skyHor + pal.skyTop) * 0.18 + lGlow * 1.4;
+  let pinkCol = mix(vec3f(0.95, 0.93, 0.88), vec3f(0.96, 0.56, 0.66), in.info.y * smoothstep(0.32, 0.88, r));
+  let petalCol = mix(pinkCol, pal.grassTip * 1.12, 0.18);
+  let coreCol = vec3f(0.98, 0.72, 0.14);
+  var col = mix(petalCol, coreCol, isCenter) * lit;
+
+  let fogCol = mix(pal.skyHor, pal.mistCol, 0.35);
+  let fog = (1.0 - exp(-max(in.info.z - 26.0, 0.0) * mix(0.0022, 0.0042, pal.mistAmt))) * 0.55;
+  col = mix(col, fogCol, fog);
+  return vec4f(col, clamp(in.info.z, 0.0, 500.0));
 }
 `;
 
@@ -722,9 +853,9 @@ struct BIn {
   return u.vp * vec4f(wPos, 1.0);
 }
 
-@fragment fn fs() -> @location(0) vec4f {
+@fragment fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
   let pal = samplePalette(u.tod.y);
-  return vec4f(mix(vec3f(0.015, 0.016, 0.020), pal.mtnRock * 0.45, 0.4), 1.0);
+  return vec4f(mix(vec3f(0.015, 0.016, 0.020), pal.mtnRock * 0.45, 0.4), 140.0);
 }
 `;
 
@@ -853,17 +984,50 @@ fn agx(c: vec3f) -> vec3f {
 
 @fragment fn fsPost(in: VSOut) -> @location(0) vec4f {
   let tx = 1.0 / vec2f(textureDimensions(tSrc));
-  let hdr = textureSampleLevel(tSrc, sLin, in.uv, 0.0).rgb;
+  let center = textureSampleLevel(tSrc, sLin, in.uv, 0.0);
+  let hdr = center.rgb;
+  let depth = center.a;
+
   let n0 = textureSampleLevel(tSrc, sLin, in.uv + vec2f( tx.x, 0.0), 0.0).rgb;
   let n1 = textureSampleLevel(tSrc, sLin, in.uv + vec2f(-tx.x, 0.0), 0.0).rgb;
   let n2 = textureSampleLevel(tSrc, sLin, in.uv + vec2f(0.0,  tx.y), 0.0).rgb;
   let n3 = textureSampleLevel(tSrc, sLin, in.uv + vec2f(0.0, -tx.y), 0.0).rgb;
   let sharp = max(vec3f(0.0), hdr + (hdr * 4.0 - n0 - n1 - n2 - n3) * 0.16);
+
+  // Depth-of-Field golden-angle bokeh focused dynamically on the Sanctuary or Meadow Horizon
+  let focusDist = max(u.terrainOff.w, 1.5);
+  var coc = clamp(abs(depth - focusDist) / max(depth, 1.5) * 2.1, 0.0, 2.8);
+  if (depth > 95.0) { coc = min(coc, 2.1); }
+  let dofBlend = smoothstep(0.45, 2.0, coc) * 0.72;
+
+  var sceneCol = sharp;
+  if (dofBlend > 0.02) {
+    var acc = sharp;
+    var wsum = 1.0;
+    let ga = 2.39996323;
+    for (var i = 1; i <= 8; i++) {
+      let fi = f32(i);
+      let rad = sqrt(fi / 8.0) * coc;
+      let ang = fi * ga;
+      let s = textureSampleLevel(tSrc, sLin, in.uv + vec2f(cos(ang), sin(ang)) * rad * tx * 2.2, 0.0);
+      let w = 0.20 + 0.80 * smoothstep(0.35, 1.6, abs(s.a - focusDist) / max(s.a, 1.5));
+      acc += max(s.rgb, vec3f(0.0)) * w;
+      wsum += w;
+    }
+    sceneCol = mix(sharp, acc / wsum, dofBlend);
+  }
+
   let blm = textureSampleLevel(tAux, sLin, in.uv, 0.0).rgb;
-  let col = (sharp + blm * u.params.y) * u.params.x;
-  let q = in.uv - 0.5;
-  let vig = 1.0 - dot(q, q) * 0.14;
+  var col = (sceneCol + blm * u.params.y) * u.params.x;
+
+  // Signature cool shadow tint + AgX + subtle vibrance + aspect-aware film vignette + dither
+  let lum = dot(col, vec3f(0.2126, 0.7152, 0.0722));
+  col = mix(col, col * vec3f(0.92, 0.91, 1.10) + vec3f(0.004, 0.003, 0.009), (1.0 - smoothstep(0.0, 0.32, lum)) * 0.45);
+  let q = (in.uv - 0.5) * vec2f(u.camRight.w, 1.0);
+  let vig = 1.0 - 0.22 * smoothstep(0.42, 1.18, length(q));
   var mapped = agx(col * vig);
+  let gray = dot(mapped, vec3f(0.2126, 0.7152, 0.0722));
+  mapped = clamp(mix(vec3f(gray), mapped, 1.07), vec3f(0.0), vec3f(1.0));
   mapped += (h12(in.pos.xy) - 0.5) / 255.0;
   return vec4f(mapped, 1.0);
 }

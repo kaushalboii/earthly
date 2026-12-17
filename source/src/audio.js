@@ -87,9 +87,35 @@ function mkSound(ac) {
 }
 
 let tickAudio = null;
-function sound() {
-  if (!AC) { AC = new AudioContext({ latencyHint: 'playback' }); tickAudio = mkSound(AC); }
-  if (AC.state === 'suspended' && !document.hidden) AC.resume();
+const audioListeners = [];
+const notifyAudio = () => {
+  const state = { ready: Boolean(AC), active: Boolean(AC && !muted) };
+  for (const fn of audioListeners) fn(state);
+};
+function onAudioState(fn) {
+  audioListeners.push(fn);
+  fn({ ready: Boolean(AC), active: Boolean(AC && !muted) });
 }
-const mute = () => { muted = !muted; if (OUT) OUT.gain.setTargetAtTime(muted ? 0 : VOL, AC.currentTime, 0.08); };
-document.addEventListener('visibilitychange', () => { if (AC) document.hidden ? AC.suspend() : AC.resume(); });
+function sound() {
+  if (!AC) {
+    AC = new AudioContext({ latencyHint: 'playback' });
+    tickAudio = mkSound(AC);
+    if (muted && OUT) OUT.gain.setValueAtTime(0, AC.currentTime);
+  }
+  if (AC.state === 'suspended' && !document.hidden) AC.resume();
+  notifyAudio();
+}
+const mute = () => {
+  if (!AC) {
+    muted = false;
+    sound();
+    return;
+  }
+  muted = !muted;
+  if (AC.state === 'suspended' && !muted) AC.resume();
+  if (OUT) OUT.gain.setTargetAtTime(muted ? 0 : VOL, AC.currentTime, 0.08);
+  notifyAudio();
+};
+document.addEventListener('visibilitychange', () => {
+  if (AC) document.hidden ? AC.suspend() : AC.resume();
+});

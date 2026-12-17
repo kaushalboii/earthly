@@ -4,33 +4,49 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Earthly</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%231b3554'/%3E%3Cstop offset='1' stop-color='%23d95a2b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Ccircle cx='39' cy='25' r='13' fill='%23ff9d5c'/%3E%3Cpath d='M0 44 L18 33 L38 40 L64 31 L64 64 L0 64 Z' fill='%2310151c'/%3E%3Cpath d='M16 40 L26 32 L36 40 Z' fill='%23090c10'/%3E%3Crect x='23' y='40' width='6' height='12' rx='2' fill='%23090c10'/%3E%3Cpath d='M16 45 L37 33' stroke='%23090c10' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%231b3554'/%3E%3Cstop offset='1' stop-color='%23d95a2b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Ccircle cx='40' cy='23' r='12' fill='%23ff9d5c'/%3E%3Cpath d='M0 44 L18 33 L38 40 L64 31 L64 64 L0 64 Z' fill='%231b3818'/%3E%3Cpath d='M16 32 L32 28 L29 33 L19 33 Z' fill='%23121416'/%3E%3Crect x='21' y='33' width='6' height='7' rx='1' fill='%23ffbb66'/%3E%3Crect x='22' y='40' width='4' height='12' fill='%23121416'/%3E%3C/svg%3E">
 <style>
+:root{--ink:#f6f8ff;--display:"Iowan Old Style","Palatino Linotype",Georgia,serif;color-scheme:dark}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html,body{width:100%;height:100%;overflow:hidden;background:#080b10;color:#f5ede8;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;user-select:none}
-#c{position:fixed;inset:0;width:100%;height:100%;display:block;transition:filter .45s ease}
+html,body{width:100%;height:100%;overflow:hidden;background:#080b10;color:var(--ink);font-family:var(--display);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:grab;transition:filter .45s ease}
+#c.grabbing{cursor:grabbing}
 body.l #c{filter:blur(10px) brightness(.65)}
 body.g.p #c{cursor:none}
-#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:20;pointer-events:none;opacity:0;transition:opacity .45s}
+#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:20;pointer-events:none;opacity:0;transition:opacity .45s ease;padding:24px;text-align:center}
 body.l #load{opacity:1;pointer-events:auto}
-#load h1{font-size:22px;letter-spacing:.42em;font-weight:300;text-transform:uppercase;color:#ffb498}
-#bar{width:260px;height:2px;background:rgba(255,150,115,.22);overflow:hidden;border-radius:2px}
+#load h1{font-size:22px;letter-spacing:.42em;font-weight:400;text-transform:uppercase;color:#ffb498}
+#bar{width:240px;height:2px;background:rgba(255,150,115,.22);overflow:hidden;border-radius:2px}
 #b{width:100%;height:100%;background:linear-gradient(90deg,#cc381c,#ff9b6a);transform-origin:left;transform:scaleX(0)}
-#s{font-size:12px;letter-spacing:.08em;color:#e6c4b8;text-align:center;max-width:440px;line-height:1.5}
-body.e #bar{display:none}
-body.e #s{color:#ff9e9e;font-size:14px}
-#i{position:fixed;top:14px;left:16px;z-index:10;font:11.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:rgba(255,248,242,.92);text-shadow:0 1px 6px rgba(0,0,0,.95);pointer-events:none;white-space:pre;opacity:0;transition:opacity .25s}
+#s{font-family:var(--display);font-size:13px;letter-spacing:.05em;color:rgba(246,232,222,.82);max-width:440px;line-height:1.5}
+body.e #bar,body.e #load h1{display:none}
+body.e #load{background:linear-gradient(#080b10,#141d2e)}
+body.e #s{color:#f6f8ff;font-size:20px;line-height:1.35}
+.hint{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:12;pointer-events:none;font-size:15px;letter-spacing:.03em;color:rgba(255,250,240,.88);text-shadow:0 1px 12px rgba(0,0,0,.78);opacity:0;transition:opacity .9s ease;white-space:nowrap}
+.hint.show{opacity:1}
+@media(max-width:680px){.hint{font-size:13px;bottom:calc(74px + env(safe-area-inset-bottom,0px))}}
+#i{position:fixed;left:calc(20px + env(safe-area-inset-left,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:12;font:11.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;color:rgba(246,248,255,.88);text-shadow:0 1px 10px rgba(0,0,0,.92);pointer-events:none;white-space:pre;opacity:0;transition:opacity .25s ease}
 #i.on{opacity:1}
+.floating-controls{position:fixed;right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;gap:10px;z-index:15;pointer-events:none}
+.floating-icon-btn{pointer-events:auto;width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;padding:0;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(12,16,28,.48);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:rgba(246,248,255,.9);opacity:.82;cursor:pointer;touch-action:manipulation;box-shadow:0 6px 20px rgba(0,0,0,.28);transition:background .18s ease,border-color .18s ease,transform .14s ease,opacity .18s ease}
+.floating-icon-btn:hover{background:rgba(18,24,38,.74);border-color:rgba(255,255,255,.38);opacity:1}
+.floating-icon-btn:active{transform:scale(.96)}
+.floating-icon-btn svg{display:block;flex-shrink:0}
+.sound-toggle-icon{display:inline-flex;align-items:center}
+.floating-icon-btn.is-on{background:rgba(255,155,106,.22);border-color:rgba(255,190,150,.55);opacity:1}
+.gyro-toggle.is-hidden{opacity:0;transform:scale(.9);pointer-events:none;display:none}
 </style>
 </head>
 <body class="l">
-<canvas id="c"></canvas>
+<canvas id="c" aria-label="Infinite 24-hour WebGPU countryside meadow with Moyogi bonsai and granite stone lantern"></canvas>
 <div id="load">
   <h1>Earthly</h1>
   <div id="bar"><div id="b"></div></div>
   <div id="s">Waking WebGPU…</div>
 </div>
+<p class="hint" id="hint">Sweep across the meadow, drag to look, or walk with WASD</p>
 <div id="i"></div>
+<div class="floating-controls" id="controls"></div>
 <script>/*SCRIPT*/</script>
 </body>
 </html>
