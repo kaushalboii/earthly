@@ -363,11 +363,10 @@ void main() {
   vec3 V = normalize(uCamPos - vW);
   float ndl = max(dot(N, uSunDir), 0.0);
   vec3 H = normalize(uSunDir + V);
-  float glint = pow(max(dot(N, H), 0.0), 52.0);
-  vec3 metal = mix(vec3(0.78, 0.84, 0.92), vec3(1.0, 0.80, 0.38), step(0.68, vSeed));
-  // Strong Earthshine + soft glow so shards glint brightly instead of showing as dark black specks over Earth
-  vec3 col = metal * (0.36 + ndl * 1.6) + vec3(2.8, 2.4, 1.9) * glint * 1.9;
-  col += vec3(0.18, 0.34, 0.62) * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0);
+  float glint = pow(max(dot(N, H), 0.0), 84.0);
+  vec3 metal = mix(vec3(0.72, 0.80, 0.92), vec3(1.0, 0.80, 0.42), step(0.68, vSeed));
+  // Subtle sunlit glints without dark/repeated dot clutter over Earth
+  vec3 col = metal * (0.22 + ndl * 0.65) + vec3(2.8, 2.4, 1.9) * glint * 2.4;
   col += vec3(0.45, 1.35, 1.85) * vSweepGlow * 2.2;
   outColor = vec4(col, 1.0);
 }
@@ -628,6 +627,28 @@ void main() {
 
   outColor = vec4(col, alpha);
   outDepth = vec4(alpha > 0.001 ? (depthAcc / alpha) * cosF : 0.0, alpha, 0.0, 1.0);
+}
+`;
+
+// ---- Hairline Orbital Trajectory Arcs --------------------------------------
+const ORBIT_VS = /*glsl*/`#version 300 es
+layout(location=0) in vec3 aPos;
+layout(location=1) in float aFade;
+uniform mat4 uVP;
+out float vFade;
+void main() {
+  vFade = aFade;
+  gl_Position = uVP * vec4(aPos, 1.0);
+}
+`;
+
+const ORBIT_FS = /*glsl*/`#version 300 es
+precision highp float;
+uniform vec4 uColorA;
+in float vFade;
+layout(location = 0) out vec4 outColor;
+void main() {
+  outColor = vec4(uColorA.rgb, uColorA.a * vFade);
 }
 `;
 

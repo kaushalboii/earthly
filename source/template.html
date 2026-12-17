@@ -16,6 +16,8 @@ html,body{height:100%;margin:0;background:#040712;color:var(--ink);overflow:hidd
 .fallback[hidden]{display:none}
 .hint{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:12;pointer-events:none;font-size:15px;letter-spacing:.03em;color:rgba(246,248,255,.86);text-shadow:0 1px 12px rgba(0,0,0,.75);opacity:0;transition:opacity .9s ease}
 .hint.show{opacity:1}
+.telemetry{position:fixed;left:calc(20px + env(safe-area-inset-left,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:12;pointer-events:none;font:11.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;color:rgba(220,236,255,.88);text-shadow:0 1px 8px rgba(0,0,0,.85);opacity:0;transition:opacity .25s ease}
+.telemetry.show{opacity:1}
 .floating-controls{position:fixed;right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;gap:10px;z-index:15;pointer-events:none}
 .floating-icon-btn{pointer-events:auto;width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;padding:0;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(12,16,28,.48);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:rgba(246,248,255,.9);opacity:.82;cursor:pointer;touch-action:manipulation;box-shadow:0 6px 20px rgba(0,0,0,.28);transition:background .18s ease,border-color .18s ease,transform .14s ease,opacity .18s ease}
 .floating-icon-btn:hover{background:rgba(16,22,38,.72);border-color:rgba(255,255,255,.36);opacity:1}
@@ -30,6 +32,7 @@ html,body{height:100%;margin:0;background:#040712;color:var(--ink);overflow:hidd
 <canvas id="scene" aria-label="Low Earth Orbit with sunlit Earth, starfield, and orbital debris you can de-orbit"></canvas>
 <p class="fallback" id="fallback" hidden>This scene needs WebGL2. Open it in a current browser with hardware acceleration turned on.</p>
 <p class="hint" id="hint">Pull debris to Earth, or hold to bring it back to life</p>
+<div class="telemetry" id="telemetry"></div>
 <div class="floating-controls" id="controls"></div>
 <script>/*SCRIPT*/</script>
 </body>

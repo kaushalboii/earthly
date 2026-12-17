@@ -4,6 +4,7 @@
 const canvas = document.getElementById('scene');
 const fallback = document.getElementById('fallback');
 const hintEl = document.getElementById('hint');
+const telemetryEl = document.getElementById('telemetry');
 const controlsEl = document.getElementById('controls');
 
 const gl = canvas.getContext('webgl2', {
@@ -19,7 +20,7 @@ if (!gl) {
 const extFloat = gl.getExtension('EXT_color_buffer_float');
 const isCoarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 const MAX_DPR = isCoarse ? 1.5 : 2.0;
-const MICRO_COUNT = isCoarse ? 9000 : 16000;
+const MICRO_COUNT = isCoarse ? 700 : 1200;
 const FX_SCALE = isCoarse ? 0.5 : 0.6;
 const HDR_IFMT = extFloat ? gl.RGBA16F : gl.RGBA8;
 const HDR_TYPE = extFloat ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
@@ -106,6 +107,7 @@ const progNoise3D = makeProg(QUAD_VS, NOISE3D_FS);
 const progSpaceEarth = makeProg(QUAD_VS, SPACE_EARTH_FS);
 const progMicro = makeProg(MICRO_VS, MICRO_FS);
 const progDebris = makeProg(DEBRIS_VS, DEBRIS_FS);
+const progOrbit = makeProg(ORBIT_VS, ORBIT_FS);
 const progFx = makeProg(QUAD_VS, FX_FS);
 const progSpark = makeProg(SPARK_VS, SPARK_FS);
 const progComp = makeProg(QUAD_VS, COMP_FS);
@@ -179,6 +181,21 @@ const vbSparkPos = makeBuf(sparkPosData.byteLength, gl.DYNAMIC_DRAW);
 gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
 const vbSparkCol = makeBuf(sparkColData.byteLength, gl.DYNAMIC_DRAW);
 gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0);
+
+// Hairline Orbital Trajectory Arc VAO (48 segments)
+const ORBIT_PTS = 48;
+const orbitPosData = new Float32Array(ORBIT_PTS * 3);
+const orbitFadeData = new Float32Array(ORBIT_PTS);
+for (let i = 0; i < ORBIT_PTS; i++) {
+  const u = i / (ORBIT_PTS - 1);
+  orbitFadeData[i] = sin(u * PI);
+}
+const vaoOrbit = gl.createVertexArray();
+gl.bindVertexArray(vaoOrbit);
+const vbOrbitPos = makeBuf(orbitPosData.byteLength, gl.DYNAMIC_DRAW);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+makeBuf(orbitFadeData);
+gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 0, 0);
 gl.bindVertexArray(null);
 
 // FX Data Texture (128 x 4 RGBA32F)
@@ -478,22 +495,26 @@ function frame(now) {
         drawSubPart(parts.wingL, SUB_MAT);
         drawSubPart(parts.wingR, SUB_MAT);
       } else if (d.type === 2) {
-        // Webb Telescope: diamond sunshields & hex wings fan open symmetrically
         const fan = (1 - wEase) * 0.95;
         mat4FromEulerPos((1 - wEase) * 0.25, 0, 0, 0, fan, -fan * 0.5, wEase, 1, wEase, SUB_MAT);
         drawSubPart(parts.wingL, SUB_MAT);
         mat4FromEulerPos(-(1 - wEase) * 0.25, 0, 0, 0, -fan, fan * 0.5, wEase, 1, wEase, SUB_MAT);
         drawSubPart(parts.wingR, SUB_MAT);
-      } else {
-        // Research Station: crossing lab module slides in + copper arrays hinge flat
+      } else if (d.type === 3) {
         mat4FromEulerPos(0, 0, (1 - wEase) * 0.75, 0, 0, 0, 1, 1, wEase, SUB_MAT);
         drawSubPart(parts.wingL, SUB_MAT);
         mat4FromEulerPos(0, 0, 0, (1 - wEase) * 1.3, 0, 0, wEase, 1, wEase, SUB_MAT);
         drawSubPart(parts.wingR, SUB_MAT);
+      } else {
+        // Starlink Node: tall cobalt solar sail unfolds upright 90deg + cyan laser links deploy
+        mat4FromEulerPos(0, 0, 0, (1 - wEase) * 1.5, 0, 0, 1, wEase, 1, SUB_MAT);
+        drawSubPart(parts.wingL, SUB_MAT);
+        mat4FromEulerPos(0, 0, 0, 0, 0, 0, wEase, wEase, wEase, SUB_MAT);
+        drawSubPart(parts.wingR, SUB_MAT);
       }
     }
 
-    // 4. Dish / Ion Collar / Hex Mirror & Boom / Cupola (deploys & locks 0.48 -> 1.0)
+    // 4. Dish / Ion Collar / Hex Mirror & Boom / Cupola / Star Tracker
     const hEase = smoothstep(0.48, 1.0, prog);
     if (hEase > 0.01) {
       if (d.type === 0) {
@@ -501,13 +522,59 @@ function frame(now) {
       } else if (d.type === 1) {
         mat4FromEulerPos(0, (1 - hEase) * -0.20, 0, 0, 0, 0, 1, hEase, 1, SUB_MAT);
       } else if (d.type === 2) {
-        // Secondary tripod boom swings forward 80 deg & hex mirrors lift into place
         mat4FromEulerPos(0, 0, 0, (1 - hEase) * -1.35, 0, 0, hEase, hEase, hEase, SUB_MAT);
-      } else {
+      } else if (d.type === 3) {
         mat4FromEulerPos(0, (1 - hEase) * -0.16, 0, 0, 0, 0, hEase, hEase, hEase, SUB_MAT);
+      } else {
+        mat4FromEulerPos(0, (1 - hEase) * -0.06, 0, 0, 0, 0, hEase, hEase, hEase, SUB_MAT);
       }
       drawSubPart(parts.head, SUB_MAT);
     }
+  }
+
+  // 1c-2. Hairline Orbital Trajectory Arcs around Earth's Curvature
+  gl.disable(gl.CULL_FACE);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(false);
+  gl.useProgram(progOrbit.p);
+  gl.uniformMatrix4fv(progOrbit.u.uVP, false, VP);
+  gl.bindVertexArray(vaoOrbit);
+  for (const d of world.debris) {
+    const isHover = world.hoverDebris === d || (world.grab && world.grab.d === d);
+    if (d.state !== 'alive' && !isHover) continue;
+    const span = isHover ? 16.0 : 11.5;
+    const dz = d.z - EARTH_CENTER[2];
+    const R = d.orbitR || hypot(d.x - EARTH_CENTER[0], d.y - EARTH_CENTER[1], dz);
+    for (let i = 0; i < ORBIT_PTS; i++) {
+      const u = i / (ORBIT_PTS - 1) - 0.5;
+      const px = d.x + u * span * 2.0;
+      const dx = px - EARTH_CENTER[0];
+      const r2 = max(1, R * R - dx * dx - dz * dz);
+      orbitPosData[i * 3] = px;
+      orbitPosData[i * 3 + 1] = EARTH_CENTER[1] + sqrt(r2);
+      orbitPosData[i * 3 + 2] = d.z;
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbOrbitPos);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, orbitPosData);
+    const col = d.state === 'alive'
+      ? [0.42, 0.85, 1.0, isHover ? 0.52 : 0.16]
+      : [1.0, 0.72, 0.32, 0.40];
+    gl.uniform4fv(progOrbit.u.uColorA, col);
+    gl.drawArrays(gl.LINE_STRIP, 0, ORBIT_PTS);
+  }
+  gl.depthMask(true); gl.disable(gl.BLEND);
+
+  // Subtle whisper hover telemetry
+  const activeHover = (world.grab && world.grab.d) || world.hoverDebris;
+  if (activeHover) {
+    const cat = CRAFT_CATALOG[activeHover.type];
+    const km = Math.round(max(80, earthAltitude(activeHover.x, activeHover.y, activeHover.z) * 18));
+    const status = activeHover.state === 'alive' ? 'ACTIVE' : (activeHover.repair > 0.05 ? `REPAIRING ${Math.round(activeHover.repair * 100)}%` : 'DEBRIS');
+    const title = activeHover.state === 'alive' ? cat.alive : cat.debris;
+    telemetryEl.textContent = `${title} · ${km} KM · ${status}`;
+    telemetryEl.classList.add('show');
+  } else {
+    telemetryEl.classList.remove('show');
   }
 
   // 1d. HDR Sparks (Re-entry Embers & Sweep Sparkles)

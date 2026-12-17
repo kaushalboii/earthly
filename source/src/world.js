@@ -126,11 +126,33 @@ function buildSpacecraftParts() {
   const stHead = new MeshPack(); // Amber cupola observation dome
   stHead.addLathe([[0.32, 0.09], [0.24, 0.16], [0.18, 0.17]], 18, 1.0, 0.76, 0.28, 6);
 
+  // 4: Flat-Sat Shard -> Starlink-Style Optical Constellation Node (Flat Bus + Standing Solar Sail + Cyan Crosslinks)
+  const linkCore = new MeshPack();
+  linkCore.addBox(0, -0.06, 0, 0.42, 0.03, 0.26, 0.86, 0.88, 0.92, 0); // sleek flat silver chassis
+  linkCore.addBox(0, -0.095, 0, 0.36, 0.01, 0.20, 0.16, 0.18, 0.22, 3); // underside phased array
+
+  const linkStub = new MeshPack();
+  linkStub.addBox(0.14, 0.06, 0.04, 0.22, 0.015, 0.14, 0.07, 0.15, 0.36, 2, 0.3, -0.2, 0.4); // bent broken wing
+
+  const linkWingL = new MeshPack(); // Standing tall single-wing cobalt solar sail
+  linkWingL.addBox(0, 0.44, 0, 0.40, 0.42, 0.014, 0.07, 0.18, 0.44, 2);
+  linkWingL.addBox(0.41, 0.44, 0, 0.014, 0.43, 0.018, 0.85, 0.87, 0.92, 0);
+  linkWingL.addBox(-0.41, 0.44, 0, 0.014, 0.43, 0.018, 0.85, 0.87, 0.92, 0);
+
+  const linkWingR = new MeshPack(); // Laser optical crosslink pods on front & rear
+  linkWingR.addBox(0.44, -0.04, 0, 0.03, 0.03, 0.03, 0.2, 0.85, 1.0, 5);
+  linkWingR.addBox(-0.44, -0.04, 0, 0.03, 0.03, 0.03, 0.2, 0.85, 1.0, 5);
+
+  const linkHead = new MeshPack(); // Star-tracker optical dome + amber beacon
+  linkHead.addLathe([[0.06, 0.04], [0.01, 0.07]], 14, 0.96, 0.74, 0.22, 1, 0, 0, 0, -0.24, -0.02, 0);
+  linkHead.addBox(-0.24, 0.04, 0, 0.025, 0.025, 0.025, 1.0, 0.74, 0.24, 6);
+
   return [
     { core: satCore.finish(), stub: satStub.finish(), wingL: satWingL.finish(), wingR: satWingR.finish(), head: satHead.finish() },
     { core: tugCore.finish(), stub: tugStub.finish(), wingL: tugWingL.finish(), wingR: tugWingR.finish(), head: tugHead.finish() },
     { core: webbCore.finish(), stub: webbStub.finish(), wingL: webbWingL.finish(), wingR: webbWingR.finish(), head: webbHead.finish() },
     { core: stCore.finish(), stub: stStub.finish(), wingL: stWingL.finish(), wingR: stWingR.finish(), head: stHead.finish() },
+    { core: linkCore.finish(), stub: linkStub.finish(), wingL: linkWingL.finish(), wingR: linkWingR.finish(), head: linkHead.finish() },
   ];
 }
 
@@ -157,20 +179,28 @@ function buildMicroDebrisInstances(count) {
   const orbit = new Float32Array(count * 4);
   const misc = new Float32Array(count * 4);
   for (let i = 0; i < count; i++) {
-    const r = rr(rng, 16, 62);
+    const r = rr(rng, 22, 66);
     const ang0 = rr(rng, -0.95, 0.95);
-    const yOff = rr(rng, -1.5, 8.8);
-    const speed = (0.042 / pow(r / 20, 0.5)) * (rng() < 0.15 ? -0.6 : 1);
+    const yOff = rr(rng, 0.2, 4.8); // Clean thin orbital dust band above horizon
+    const speed = (0.036 / pow(r / 20, 0.5)) * (rng() < 0.12 ? -0.6 : 1);
     orbit[i * 4] = ang0; orbit[i * 4 + 1] = r; orbit[i * 4 + 2] = yOff; orbit[i * 4 + 3] = speed;
-    misc[i * 4] = rr(rng, 0.018, 0.058);
-    misc[i * 4 + 1] = rr(rng, 0.6, 3.2);
+    misc[i * 4] = rr(rng, 0.014, 0.036);
+    misc[i * 4 + 1] = rr(rng, 0.6, 2.8);
     misc[i * 4 + 2] = rng();
     misc[i * 4 + 3] = rng() * TAU;
   }
   return { orbit, misc, count };
 }
 
-// ---- Interactive Orbital World: De-orbit OR Live Mechanical Fixing --------
+const CRAFT_CATALOG = [
+  { alive: 'GEOSYNC RELAY SAT', debris: 'DAMAGED COMM BUS' },
+  { alive: 'ORBITAL ION TUG', debris: 'SPENT BOOSTER STAGE' },
+  { alive: 'JWST OBSERVATORY', debris: 'TORN SOLAR ARRAY' },
+  { alive: 'ISS-CLASS STATION', debris: 'DERELICT PAYLOAD POD' },
+  { alive: 'STARLINK NODE', debris: 'DRIFTING FLAT-SAT' },
+];
+
+// ---- Interactive Orbital World: Live Satellites + Debris Sweep/Repair ----
 class SpaceWorld {
   constructor() {
     this.rng = mkRng(2099);
@@ -179,37 +209,57 @@ class SpaceWorld {
     this.grab = null;
     this.hoverDebris = null;
     this.hasInteracted = false;
-    this.spawnTimer = 1.5;
+    this.spawnTimer = 2.0;
 
-    for (let i = 0; i < 14; i++) this.spawnDebris(false, i % 4);
+    // Seed live real-world satellites already orbiting Earth cleanly!
+    this.spawnLiveSat(3, -3.5, 2.1, -20.5, 0.98, 0.34);  // ISS-Class Station
+    this.spawnLiveSat(2, 6.2, 3.4, -27.0, 0.94, 0.28);   // JWST Observatory
+    this.spawnLiveSat(0, -10.5, 1.8, -24.5, 0.92, 0.38); // Geosync Relay Sat
+    // Graceful Starlink-style optical constellation train in high orbit
+    for (let k = 0; k < 3; k++) {
+      this.spawnLiveSat(4, -7.5 + k * 2.2, 4.9 + k * 0.12, -33.0, 0.72, 0.56);
+    }
+
+    // Broken orbital debris objects ready to fix into live satellites OR de-orbit
+    for (let i = 0; i < 8; i++) this.spawnDebris(false, i % 5);
+  }
+
+  spawnLiveSat(type, x, y, z, scale, vx) {
+    const s = this.spawnDebris(false, type);
+    s.x = x; s.y = y; s.z = z;
+    s.scale = scale; s.radius = 0.95 * scale;
+    s.vx = vx; s.vy = 0; s.vz = 0;
+    s.state = 'alive';
+    s.repair = 1; s.alive = 1;
+    s.orbitR = hypot(x - EARTH_CENTER[0], y - EARTH_CENTER[1], z - EARTH_CENTER[2]);
+    this.stabilizeAttitude(s, 1, 20);
+    return s;
   }
 
   spawnDebris(fromEdge = true, forcedType = null) {
-    const type = forcedType !== null ? forcedType : ((this.rng() * 4) | 0);
-    const z = rr(this.rng, -38, -13);
+    const type = forcedType !== null ? forcedType : ((this.rng() * 5) | 0);
+    const z = rr(this.rng, -36, -14);
     const maxX = abs(z) * 0.42 + 3.5;
     const x = fromEdge ? -maxX - rr(this.rng, 1, 5) : rr(this.rng, -maxX, maxX);
-    const y = rr(this.rng, -1.5, 5.8);
-    const vx = rr(this.rng, 0.25, 0.58);
-    const scale = rr(this.rng, 0.85, 1.15);
+    const y = rr(this.rng, -1.2, 5.2);
+    const vx = rr(this.rng, 0.24, 0.52);
+    const scale = type === 4 ? 0.76 : rr(this.rng, 0.85, 1.12);
     const radius = 0.95 * scale;
-    this.debris.push({
-      type, x, y, z, vx, vy: rr(this.rng, -0.04, 0.04), vz: 0,
+    const d = {
+      type, x, y, z, vx, vy: rr(this.rng, -0.03, 0.03), vz: 0,
       rx: this.rng() * TAU, ry: this.rng() * TAU, rz: this.rng() * TAU,
-      vrx: rr(this.rng, -0.45, 0.45), vry: rr(this.rng, -0.5, 0.5), vrz: rr(this.rng, -0.35, 0.35),
+      vrx: rr(this.rng, -0.4, 0.4), vry: rr(this.rng, -0.45, 0.45), vrz: rr(this.rng, -0.3, 0.3),
       scale, radius,
-      state: 'orbit', // 'orbit' | 'held' | 'reentry' | 'alive'
-      heat: 0,
-      repair: 0,
-      alive: 0,
-      holdTime: 0,
-      sparkCd: 0,
-      weldCd: 0,
-      rcsCd: rr(this.rng, 1.5, 4.0),
+      state: 'orbit',
+      heat: 0, repair: 0, alive: 0, holdTime: 0,
+      sparkCd: 0, weldCd: 0,
       dragMoved: false,
       startX: x, startY: y,
+      orbitR: hypot(x - EARTH_CENTER[0], y - EARTH_CENTER[1], z - EARTH_CENTER[2]),
       seed: this.rng(),
-    });
+    };
+    this.debris.push(d);
+    return d;
   }
 
   pickDebris(rayO, rayD, pad = 1.35) {
@@ -285,6 +335,7 @@ class SpaceWorld {
       d.alive = 1; d.repair = 1;
       d.vx = d.type === 1 ? 0.85 : clamp(d.vx, 0.25, 0.55);
       d.vy = 0; d.vz = 0;
+      d.orbitR = hypot(d.x - EARTH_CENTER[0], d.y - EARTH_CENTER[1], d.z - EARTH_CENTER[2]);
       AudioEngine.playRelease(false);
     } else {
       d.state = 'orbit';
@@ -317,6 +368,7 @@ class SpaceWorld {
     else if (d.type === 1) { trx = 0.08; try_ = 0.10; trz = -PI * 0.5; }
     else if (d.type === 2) { trx = -0.18; try_ = 0.45; trz = 0.05; }
     else if (d.type === 3) { trx = 0.22; try_ = -0.25; trz = 0.08; }
+    else { trx = 0.10; try_ = 0.18; trz = 0.0; }
 
     const wrapAngle = (a, target) => {
       let diff = ((target - a + PI) % TAU + TAU) % TAU - PI;
@@ -331,9 +383,9 @@ class SpaceWorld {
   update(dt, time) {
     const brokenCount = this.debris.filter((o) => o.state !== 'alive').length;
     this.spawnTimer -= dt;
-    if (brokenCount < 10 && this.debris.length < 22 && this.spawnTimer <= 0) {
+    if (brokenCount < 7 && this.debris.length < 18 && this.spawnTimer <= 0) {
       this.spawnDebris(true);
-      this.spawnTimer = 2.0;
+      this.spawnTimer = 2.5;
     }
 
     let maxHeat = 0;
@@ -370,6 +422,7 @@ class SpaceWorld {
                 d.alive = 1.0;
                 d.vx = d.type === 1 ? 0.88 : rr(this.rng, 0.26, 0.50);
                 d.vy = 0; d.vz = 0;
+                d.orbitR = hypot(d.x - EARTH_CENTER[0], d.y - EARTH_CENTER[1], d.z - EARTH_CENTER[2]);
                 this.grab = null;
                 AudioEngine.setTether(0);
                 AudioEngine.setRepair(0);
@@ -385,18 +438,13 @@ class SpaceWorld {
       } else if (d.state === 'alive') {
         this.stabilizeAttitude(d, dt, 3.0);
         d.x += d.vx * dt;
-        d.y += sin(time * 0.55 + d.seed * TAU) * 0.003;
+        // Follow curved Keplerian orbital arc around Earth's center!
+        const dxC = d.x - EARTH_CENTER[0], dzC = d.z - EARTH_CENTER[2];
+        const r2 = d.orbitR * d.orbitR - dxC * dxC - dzC * dzC;
+        if (r2 > 1) d.y = lerp(d.y, EARTH_CENTER[1] + sqrt(r2), clamp(dt * 8, 0, 1));
         const wrapX = abs(d.z) * 0.52 + 8;
         if (d.x > wrapX) d.x = -wrapX;
         if (d.x < -wrapX) d.x = wrapX;
-
-        if (d.type !== 1) {
-          d.rcsCd -= dt;
-          if (d.rcsCd <= 0) {
-            d.rcsCd = rr(this.rng, 2.8, 6.0);
-            this.emitSparks(d.x, d.y, d.z, 2, -d.vx * 0.5, 0.35, 0, false);
-          }
-        }
       } else if (d.state === 'reentry') {
         d.rx += d.vrx * dt; d.ry += d.vry * dt; d.rz += d.vrz * dt;
         d.vx += 1.6 * dt; d.vy -= 4.8 * dt; d.vz -= 1.4 * dt;
