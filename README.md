@@ -67,12 +67,21 @@ npm start                # serves ../ at http://localhost:8080/
 | [`source/template.html`](source/template.html) | Inline SVG favicon, full-bleed viewport, transient loading bar, toggleable HUD (`#i`) |
 | [`source/build.mjs`](source/build.mjs) | Bundles `source/src/*` and minifies WGSL/JS/CSS into `../index.html` |
 
+## Branches & Separate Experiences
+
+| Branch | Experience | Release Prefix | Live Demo |
+|---|---|---|---|
+| `main` | **Earthly** — Infinite 24h WebGPU Samurai horizon | `v*` | [kaushalboii.github.io/earthly](https://kaushalboii.github.io/earthly/) |
+| `woolgathering` | **Woolgathering** — Golden-hour cloud-to-sheep meadow | `woolgathering-v*` | [kaushalboii.github.io/earthly/woolgathering](https://kaushalboii.github.io/earthly/woolgathering/) |
+| `sweepdebris` | **SweepDebris** — Low Earth Orbit debris & live satellites | `sweepdebris-v*` | [kaushalboii.github.io/earthly/sweepdebris](https://kaushalboii.github.io/earthly/sweepdebris/) |
+
 ## Releases
 
-Every version and every push to `main` is archived on **[GitHub Releases](https://github.com/kaushalboii/earthly/releases)** with its standalone playable `index.html` attached:
+Every version and every push to `main`, `woolgathering`, or `sweepdebris` is archived separately on **[GitHub Releases](https://github.com/kaushalboii/earthly/releases)** with its standalone playable `index.html` attached:
 
 | Release | Edition |
 |---|---|
+| `v4.6.1` | **Multi-Branch GitHub Pages & Release Workflows** — deploys `main` at `/earthly/`, `woolgathering` at `/earthly/woolgathering/`, and `sweepdebris` at `/earthly/sweepdebris/` with branch-scoped releases |
 | `v4.6.0` | **Crisp Native HiDPI, Diagonal-Katana Samurai & Natural Locomotion** — eliminated dynamic pixel downscaling blur (`W = DW, H = DH`), added HDR clarity filter & sharper rocky mountain crags, aligned first-website conical-Kasa & diagonal-katana Samurai silhouette with multi-jointed knee/hip/elbow locomotion |
 | `v4.5.0` | **Procedural Samurai Rebuild & Infinite Horizon** — reverted external Mizu model back to pure procedural world (`~84 kB`), rebuilt full anatomical Samurai body while keeping infinite GPU roaming and real-time 24h climates |
 | `v4.4.0` | **Mizu & Infinite Horizon Roaming** — Mizu 3D sculpt experiment with infinite GPU-snapped mountain terrain & real-time climate progression |
