@@ -153,8 +153,8 @@ function makeDebrisVAO(mesh) {
   makeBuf(mesh.idx, gl.STATIC_DRAW, gl.ELEMENT_ARRAY_BUFFER);
   return { vao, count: mesh.idx.length };
 }
-const debrisVAOs = buildDebrisArchetypes().map(makeDebrisVAO);
-const repairVAOs = buildRepairModules().map(makeDebrisVAO);
+const brokenVAOs = buildDebrisArchetypes().map(makeDebrisVAO);
+const aliveVAOs = buildAliveSpacecraft().map(makeDebrisVAO);
 
 const microGeo = buildMicroShardMesh();
 const microInst = buildMicroDebrisInstances(MICRO_COUNT);
@@ -421,8 +421,6 @@ function frame(now) {
   gl.uniform1f(progDebris.u.uTime, time);
 
   for (const d of world.debris) {
-    mat4FromEulerPos(d.x, d.y, d.z, d.rx, d.ry, d.rz, d.scale, d.scale, d.scale, MODEL_MAT);
-    gl.uniformMatrix4fv(progDebris.u.uModel, false, MODEL_MAT);
     gl.uniform1f(progDebris.u.uHeat, d.heat);
     const vl = hypot(d.vx, d.vy, d.vz) || 1;
     gl.uniform3f(progDebris.u.uVelDir, d.vx / vl, d.vy / vl, d.vz / vl);
@@ -431,26 +429,27 @@ function frame(now) {
     gl.uniform1f(progDebris.u.uRepair, d.repair);
     gl.uniform1f(progDebris.u.uAlive, d.alive);
     gl.uniform1f(progDebris.u.uSeed, d.seed);
-    const vao = debrisVAOs[d.type];
-    gl.bindVertexArray(vao.vao);
-    gl.drawElements(gl.TRIANGLES, vao.count, gl.UNSIGNED_SHORT, 0);
 
-    // Unique restoration module per archetype (blooms smoothly as repair 0 -> 1)
-    const modAmt = max(d.repair, d.alive);
-    if (modAmt > 0.02) {
-      const easeMod = smoothstep(0.05, 1.0, modAmt);
-      const ms = d.scale * (0.05 + 0.95 * easeMod);
-      mat4FromEulerPos(d.x, d.y, d.z, d.rx, d.ry, d.rz, ms, ms, ms, MODEL_MAT);
-      gl.uniformMatrix4fv(progDebris.u.uModel, false, MODEL_MAT);
-      if (d.type === 3) {
-        gl.disable(gl.CULL_FACE);
-        gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    // Clean non-overlapping cross-morph: broken junk shrinks out -> unique alive hero spacecraft blooms in!
+    const prog = max(d.repair, d.alive);
+    if (prog < 0.56) {
+      const bScale = d.scale * (1 - smoothstep(0.36, 0.56, prog));
+      if (bScale > 0.02) {
+        mat4FromEulerPos(d.x, d.y, d.z, d.rx, d.ry, d.rz, bScale, bScale, bScale, MODEL_MAT);
+        gl.uniformMatrix4fv(progDebris.u.uModel, false, MODEL_MAT);
+        const bVao = brokenVAOs[d.type];
+        gl.bindVertexArray(bVao.vao);
+        gl.drawElements(gl.TRIANGLES, bVao.count, gl.UNSIGNED_SHORT, 0);
       }
-      const rVao = repairVAOs[d.type];
-      gl.bindVertexArray(rVao.vao);
-      gl.drawElements(gl.TRIANGLES, rVao.count, gl.UNSIGNED_SHORT, 0);
-      if (d.type === 3) {
-        gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE);
+    }
+    if (prog > 0.38) {
+      const aScale = d.scale * smoothstep(0.38, 0.94, prog);
+      if (aScale > 0.02) {
+        mat4FromEulerPos(d.x, d.y, d.z, d.rx, d.ry, d.rz, aScale, aScale, aScale, MODEL_MAT);
+        gl.uniformMatrix4fv(progDebris.u.uModel, false, MODEL_MAT);
+        const aVao = aliveVAOs[d.type];
+        gl.bindVertexArray(aVao.vao);
+        gl.drawElements(gl.TRIANGLES, aVao.count, gl.UNSIGNED_SHORT, 0);
       }
     }
   }
@@ -478,11 +477,15 @@ function frame(now) {
     gl.depthMask(true); gl.disable(gl.BLEND);
   }
 
-  // 2. Half-Res Volumetric Magnetic Tether & Plasma Re-entry Trails
+  // 2. Half-Res Volumetric Magnetic Tether, Repair Halo & Plasma/Ion Trails
   fxDataArr.fill(0);
   let fxCount = 0;
+  let repRingX = 0, repRingY = 0, repRingZ = 0, repRingP = 0;
   for (const d of world.debris) {
-    if (fxCount >= 24) break;
+    if (d.state === 'held' && d.repair > 0.01) {
+      repRingX = d.x; repRingY = d.y; repRingZ = d.z; repRingP = d.repair;
+    }
+    if (fxCount >= 24) continue;
     if (d.heat > 0.02) {
       const i0 = fxCount * 4, i1 = (128 + fxCount) * 4;
       fxDataArr[i0] = d.x; fxDataArr[i0 + 1] = d.y; fxDataArr[i0 + 2] = d.z; fxDataArr[i0 + 3] = d.radius;
@@ -490,10 +493,9 @@ function frame(now) {
       fxDataArr[i1] = d.vx / vl; fxDataArr[i1 + 1] = d.vy / vl; fxDataArr[i1 + 2] = d.vz / vl; fxDataArr[i1 + 3] = d.heat;
       fxCount++;
     } else if (d.state === 'alive' && d.type === 1) {
-      // Restored Orbital Tug emits continuous cool sapphire Ion Thruster plume behind engine bell (-X)
       const i0 = fxCount * 4, i1 = (128 + fxCount) * 4;
-      fxDataArr[i0] = d.x - 0.85 * d.scale; fxDataArr[i0 + 1] = d.y; fxDataArr[i0 + 2] = d.z; fxDataArr[i0 + 3] = d.radius;
-      fxDataArr[i1] = 1.0; fxDataArr[i1 + 1] = 0.0; fxDataArr[i1 + 2] = 0.0; fxDataArr[i1 + 3] = -0.82;
+      fxDataArr[i0] = d.x - 1.0 * d.scale; fxDataArr[i0 + 1] = d.y; fxDataArr[i0 + 2] = d.z; fxDataArr[i0 + 3] = d.radius * 1.15;
+      fxDataArr[i1] = 1.0; fxDataArr[i1 + 1] = 0.0; fxDataArr[i1 + 2] = 0.0; fxDataArr[i1 + 3] = -0.95;
       fxCount++;
     }
   }
@@ -518,6 +520,7 @@ function frame(now) {
   gl.uniform3fv(progFx.u.uCamPos, camPos);
   gl.uniform1f(progFx.u.uNear, 0.1); gl.uniform1f(progFx.u.uFar, 4000.0);
   gl.uniform1i(progFx.u.uCount, fxCount);
+  gl.uniform4f(progFx.u.uRepairRing, repRingX, repRingY, repRingZ, repRingP);
   gl.uniform1f(progFx.u.uTime, time);
   gl.bindVertexArray(vaoQuad);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
