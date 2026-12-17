@@ -630,28 +630,6 @@ void main() {
 }
 `;
 
-// ---- Hairline Orbital Trajectory Arcs --------------------------------------
-const ORBIT_VS = /*glsl*/`#version 300 es
-layout(location=0) in vec3 aPos;
-layout(location=1) in float aFade;
-uniform mat4 uVP;
-out float vFade;
-void main() {
-  vFade = aFade;
-  gl_Position = uVP * vec4(aPos, 1.0);
-}
-`;
-
-const ORBIT_FS = /*glsl*/`#version 300 es
-precision highp float;
-uniform vec4 uColorA;
-in float vFade;
-layout(location = 0) out vec4 outColor;
-void main() {
-  outColor = vec4(uColorA.rgb, uColorA.a * vFade);
-}
-`;
-
 // ---- HDR Sparks (Shooting-Star Embers & Micro-Sweep Sparkles) --------------
 const SPARK_VS = /*glsl*/`#version 300 es
 layout(location=0) in vec4 aPosS; // xyz, size

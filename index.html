@@ -1057,26 +1057,6 @@ outColor = vec4(col, alpha);
 outDepth = vec4(alpha > 0.001 ? (depthAcc / alpha) * cosF : 0.0, alpha, 0.0, 1.0);
 }`;
 
-// ---- Hairline Orbital Trajectory Arcs --------------------------------------
-const ORBIT_VS = `#version 300 es
-layout(location=0) in vec3 aPos;
-layout(location=1) in float aFade;
-uniform mat4 uVP;
-out float vFade;
-void main() {
-vFade = aFade;
-gl_Position = uVP * vec4(aPos, 1.0);
-}`;
-
-const ORBIT_FS = `#version 300 es
-precision highp float;
-uniform vec4 uColorA;
-in float vFade;
-layout(location = 0) out vec4 outColor;
-void main() {
-outColor = vec4(uColorA.rgb, uColorA.a * vFade);
-}`;
-
 // ---- HDR Sparks (Shooting-Star Embers & Micro-Sweep Sparkles) --------------
 const SPARK_VS = `#version 300 es
 layout(location=0) in vec4 aPosS;
@@ -1834,7 +1814,6 @@ const progNoise3D = makeProg(QUAD_VS, NOISE3D_FS);
 const progSpaceEarth = makeProg(QUAD_VS, SPACE_EARTH_FS);
 const progMicro = makeProg(MICRO_VS, MICRO_FS);
 const progDebris = makeProg(DEBRIS_VS, DEBRIS_FS);
-const progOrbit = makeProg(ORBIT_VS, ORBIT_FS);
 const progFx = makeProg(QUAD_VS, FX_FS);
 const progSpark = makeProg(SPARK_VS, SPARK_FS);
 const progComp = makeProg(QUAD_VS, COMP_FS);
@@ -1908,21 +1887,6 @@ const vbSparkPos = makeBuf(sparkPosData.byteLength, gl.DYNAMIC_DRAW);
 gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
 const vbSparkCol = makeBuf(sparkColData.byteLength, gl.DYNAMIC_DRAW);
 gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0);
-
-// Hairline Orbital Trajectory Arc VAO (48 segments)
-const ORBIT_PTS = 48;
-const orbitPosData = new Float32Array(ORBIT_PTS * 3);
-const orbitFadeData = new Float32Array(ORBIT_PTS);
-for (let i = 0; i < ORBIT_PTS; i++) {
-  const u = i / (ORBIT_PTS - 1);
-  orbitFadeData[i] = sin(u * PI);
-}
-const vaoOrbit = gl.createVertexArray();
-gl.bindVertexArray(vaoOrbit);
-const vbOrbitPos = makeBuf(orbitPosData.byteLength, gl.DYNAMIC_DRAW);
-gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
-makeBuf(orbitFadeData);
-gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 0, 0);
 gl.bindVertexArray(null);
 
 // FX Data Texture (128 x 4 RGBA32F)
@@ -2258,38 +2222,6 @@ function frame(now) {
       drawSubPart(parts.head, SUB_MAT);
     }
   }
-
-  // 1c-2. Hairline Orbital Trajectory Arcs around Earth's Curvature
-  gl.disable(gl.CULL_FACE);
-  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-  gl.depthMask(false);
-  gl.useProgram(progOrbit.p);
-  gl.uniformMatrix4fv(progOrbit.u.uVP, false, VP);
-  gl.bindVertexArray(vaoOrbit);
-  for (const d of world.debris) {
-    const isHover = world.hoverDebris === d || (world.grab && world.grab.d === d);
-    if (d.state !== 'alive' && !isHover) continue;
-    const span = isHover ? 16.0 : 11.5;
-    const dz = d.z - EARTH_CENTER[2];
-    const R = d.orbitR || hypot(d.x - EARTH_CENTER[0], d.y - EARTH_CENTER[1], dz);
-    for (let i = 0; i < ORBIT_PTS; i++) {
-      const u = i / (ORBIT_PTS - 1) - 0.5;
-      const px = d.x + u * span * 2.0;
-      const dx = px - EARTH_CENTER[0];
-      const r2 = max(1, R * R - dx * dx - dz * dz);
-      orbitPosData[i * 3] = px;
-      orbitPosData[i * 3 + 1] = EARTH_CENTER[1] + sqrt(r2);
-      orbitPosData[i * 3 + 2] = d.z;
-    }
-    gl.bindBuffer(gl.ARRAY_BUFFER, vbOrbitPos);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, orbitPosData);
-    const col = d.state === 'alive'
-      ? [0.42, 0.85, 1.0, isHover ? 0.52 : 0.16]
-      : [1.0, 0.72, 0.32, 0.40];
-    gl.uniform4fv(progOrbit.u.uColorA, col);
-    gl.drawArrays(gl.LINE_STRIP, 0, ORBIT_PTS);
-  }
-  gl.depthMask(true); gl.disable(gl.BLEND);
 
   // Subtle whisper hover telemetry
   const activeHover = (world.grab && world.grab.d) || world.hoverDebris;
