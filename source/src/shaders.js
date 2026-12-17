@@ -171,56 +171,66 @@ void main() {
       float cr = cos(rot), sr = sin(rot);
       vec3 sp = vec3(N.x * cr - N.z * sr, N.y, N.x * sr + N.z * cr);
 
-      // Continents, mountains, polar ice, oceans
-      float cont = fbm3(sp * 2.8 + vec3(0.4, -0.7, 1.1));
-      float detail = vnoise3(sp * 14.0);
-      float landMask = smoothstep(0.48, 0.54, cont + (detail - 0.5) * 0.08);
-      float polar = smoothstep(0.68, 0.86, abs(sp.y) + (cont - 0.5) * 0.14);
+      // Continents, mountain ranges, polar ice, deep sapphire oceans
+      float cont = fbm3(sp * 2.6 + vec3(0.4, -0.7, 1.1));
+      float coast = vnoise3(sp * 11.0);
+      float detail = vnoise3(sp * 22.0);
+      float landMask = smoothstep(0.485, 0.525, cont + (coast - 0.5) * 0.09);
+      float polar = smoothstep(0.72, 0.88, abs(sp.y) + (cont - 0.5) * 0.12);
 
-      vec3 oceanCol = mix(vec3(0.012, 0.055, 0.155), vec3(0.025, 0.115, 0.24), smoothstep(0.25, 0.49, cont));
-      vec3 forestCol = vec3(0.048, 0.115, 0.038);
-      vec3 desertCol = vec3(0.24, 0.18, 0.105);
-      float arid = smoothstep(0.28, 0.65, vnoise3(sp * 4.5 + 3.2)) * (1.0 - smoothstep(0.35, 0.65, abs(sp.y)));
-      vec3 landCol = mix(forestCol, desertCol, arid) * (0.78 + 0.42 * detail);
+      vec3 oceanShallow = vec3(0.015, 0.135, 0.34);
+      vec3 oceanDeep = vec3(0.005, 0.042, 0.165);
+      vec3 oceanCol = mix(oceanDeep, oceanShallow, smoothstep(0.32, 0.50, cont));
+      vec3 forestCol = vec3(0.032, 0.115, 0.032);
+      vec3 desertCol = vec3(0.28, 0.20, 0.105);
+      float arid = smoothstep(0.36, 0.68, vnoise3(sp * 4.2 + 3.2)) * (1.0 - smoothstep(0.35, 0.65, abs(sp.y)));
+      vec3 landCol = mix(forestCol, desertCol, arid) * (0.76 + 0.44 * detail);
+      // Crisp white mountain ridges
+      float mtn = smoothstep(0.66, 0.78, cont + detail * 0.1);
+      landCol = mix(landCol, vec3(0.65, 0.68, 0.72), mtn * 0.7);
       vec3 surfAlb = mix(oceanCol, landCol, landMask);
-      surfAlb = mix(surfAlb, vec3(0.75, 0.82, 0.88), polar);
+      surfAlb = mix(surfAlb, vec3(0.84, 0.89, 0.94), polar);
 
-      // Volumetric 3D Perlin-Worley cloud layer + cast cloud shadow
-      vec3 cp = sp * 2.4 + vec3(uTime * 0.002, 0.0, 0.0);
-      vec4 cn = texture(uNoise, cp);
-      vec4 cn2 = texture(uNoise, cp * 2.4 + 0.37);
-      float cloudDens = smoothstep(0.48, 0.82, cn.r * 0.68 + cn2.g * 0.32);
-      vec4 cnSh = texture(uNoise, cp + uSunDir * 0.025);
-      float cloudSh = smoothstep(0.50, 0.82, cnSh.r);
+      // Patchy swirling 3D Perlin-Worley clouds (~45% coverage so blue oceans & continents shine clearly!)
+      vec3 cp = sp * 2.8 + vec3(uTime * 0.0022, 0.0, 0.0);
+      float swirl = fbm3(sp * 3.5 + vec3(1.7, 2.3, 0.9)) * 0.35;
+      vec4 cn = texture(uNoise, cp + swirl * 0.18);
+      vec4 cn2 = texture(uNoise, cp * 2.6 + 0.37);
+      float rawCloud = cn.r * 0.58 + cn2.g * 0.26 + swirl * 0.26;
+      float cloudDens = smoothstep(0.56, 0.82, rawCloud);
+      vec4 cnSh = texture(uNoise, cp + swirl * 0.18 + uSunDir * 0.022);
+      float cloudSh = smoothstep(0.58, 0.82, cnSh.r * 0.65 + swirl * 0.26);
 
       float ndl = dot(N, uSunDir);
-      float term = smoothstep(-0.18, 0.14, ndl);
+      float term = smoothstep(-0.14, 0.12, ndl);
       float sunDiff = max(ndl, 0.0);
-      vec3 terminatorWarm = mix(vec3(1.0, 0.48, 0.22), vec3(1.0, 0.97, 0.94), smoothstep(-0.08, 0.18, ndl));
-      vec3 sunLight = terminatorWarm * 3.4 * sunDiff * (1.0 - cloudSh * 0.58);
+      // Keep sunlit hemisphere crisp white/blue; warm orange glow strictly at the narrow sunset terminator
+      float sunsetBand = exp(-pow((ndl - 0.03) / 0.11, 2.0));
+      vec3 sunTint = mix(vec3(1.0, 0.98, 0.96), vec3(1.15, 0.56, 0.24), sunsetBand * 0.82);
+      vec3 sunLight = sunTint * 3.2 * sunDiff * (1.0 - cloudSh * 0.62);
 
-      // Broad sunrise ocean specular glint
+      // Crisp sunrise ocean specular glint
       vec3 H = normalize(uSunDir + V);
-      float specPow = mix(36.0, 12.0, landMask);
-      float spec = pow(max(dot(N, H), 0.0), specPow) * (1.0 - landMask) * (1.0 - polar) * (1.0 - cloudDens * 0.85);
+      float specPow = mix(48.0, 14.0, landMask);
+      float spec = pow(max(dot(N, H), 0.0), specPow) * (1.0 - landMask) * (1.0 - polar) * (1.0 - cloudDens * 0.88);
 
-      vec3 col = surfAlb * (sunLight + vec3(0.022, 0.045, 0.095) * term);
-      col += vec3(1.5, 1.15, 0.72) * spec * 0.75 * term;
+      vec3 col = surfAlb * (sunLight + vec3(0.014, 0.038, 0.095) * term);
+      col += vec3(1.4, 1.15, 0.82) * spec * 0.65 * term;
 
       // Night-side golden city lights across land
-      float nightMask = 1.0 - smoothstep(-0.14, 0.04, ndl);
+      float nightMask = 1.0 - smoothstep(-0.14, 0.03, ndl);
       float cities = pow(max(vnoise3(sp * 32.0) * vnoise3(sp * 11.0 + 2.0), 0.0), 4.5);
-      col += vec3(1.45, 0.88, 0.38) * cities * landMask * (1.0 - polar) * nightMask * (1.0 - cloudDens * 0.7) * 2.6;
+      col += vec3(1.45, 0.88, 0.38) * cities * landMask * (1.0 - polar) * nightMask * (1.0 - cloudDens * 0.7) * 2.8;
 
-      // Crisp bright white cloud tops warming gently at the terminator
-      vec3 cloudCol = mix(vec3(0.02, 0.035, 0.075), vec3(1.05, 1.03, 1.0) * terminatorWarm * (0.38 + 1.35 * sunDiff), term);
-      col = mix(col, cloudCol, cloudDens * 0.88);
+      // Crisp bright white cloud swirls
+      vec3 cloudCol = mix(vec3(0.018, 0.032, 0.072), vec3(1.12, 1.12, 1.15) * sunTint * (0.28 + 1.15 * sunDiff), term);
+      col = mix(col, cloudCol, cloudDens * 0.92);
 
-      // Rayleigh atmospheric limb Fresnel scatter over the curved horizon
-      float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.4);
-      float sunTerm = pow(max(dot(N, uSunDir) * 0.5 + 0.5, 0.0), 1.4);
-      vec3 limbBlue = mix(vec3(0.24, 0.58, 1.32), vec3(1.25, 0.65, 0.30), pow(max(dot(rd, uSunDir), 0.0), 4.0) * 0.45);
-      col += limbBlue * fresnel * (0.35 + 1.55 * sunTerm);
+      // Tight electric-blue Rayleigh atmospheric limb (keeps foreground surface crystal clear!)
+      float fresnel = pow(1.0 - max(dot(N, V), 0.0), 5.6);
+      float sunTerm = pow(max(dot(N, uSunDir) * 0.5 + 0.5, 0.0), 1.3);
+      vec3 limbBlue = mix(vec3(0.14, 0.52, 1.45), vec3(1.35, 0.64, 0.28), sunsetBand * pow(max(dot(rd, uSunDir), 0.0), 2.5) * 0.6);
+      col += limbBlue * fresnel * (0.45 + 1.85 * sunTerm);
 
       // Write exact depth so foreground orbital debris properly occludes/occludes behind Earth
       vec4 clip = uVP * vec4(wp, 1.0);
@@ -461,7 +471,6 @@ uniform vec3 uCamPos;
 uniform float uNear;
 uniform float uFar;
 uniform int uCount;
-uniform vec4 uRepairRing; // xyz, progress (0..1)
 uniform float uTime;
 
 in vec2 vUv;
@@ -531,39 +540,6 @@ void main() {
           depthAcc += (1.0 - alpha) * t * clamp(add, 0.0, 1.0);
           alpha = clamp(alpha + add * 0.65, 0.0, 1.0);
           t += ds;
-        }
-      }
-    }
-  }
-
-  // 1b. Volumetric Nanite Repair Ring Halo (charges 0..2PI around spacecraft on long-press)
-  if (uRepairRing.w > 0.01) {
-    float prog = uRepairRing.w;
-    float t0, t1;
-    if (sphereHit(ro, rd, vec4(uRepairRing.xyz, 2.2), t0, t1)) {
-      t0 = max(t0, 0.0); t1 = min(t1, sceneT);
-      if (t1 > t0) {
-        // Plane intersection facing camera around uRepairRing.xyz
-        vec3 nCam = normalize(ro - uRepairRing.xyz);
-        float denom = dot(rd, nCam);
-        if (abs(denom) > 0.05) {
-          float tPl = dot(uRepairRing.xyz - ro, nCam) / denom;
-          if (tPl > t0 && tPl < t1) {
-            vec3 hp = ro + rd * tPl - uRepairRing.xyz;
-            vec3 rightV = normalize(cross(vec3(0.0, 1.0, 0.0), nCam));
-            vec3 upV = cross(nCam, rightV);
-            vec2 rp = vec2(dot(hp, rightV), dot(hp, upV));
-            float rad = length(rp);
-            float ang = atan(rp.x, rp.y);
-            if (ang < 0.0) ang += 6.2831853;
-            float ringDist = abs(rad - 1.18);
-            float track = exp(-ringDist * 14.0) * 0.25;
-            float fillMask = smoothstep(prog * 6.2831853 + 0.15, prog * 6.2831853 - 0.15, ang);
-            float arc = exp(-ringDist * 9.0) * fillMask * 1.85;
-            vec3 rc = mix(vec3(0.28, 1.55, 2.55), vec3(2.4, 1.65, 0.45), prog);
-            col += (1.0 - alpha) * rc * (track + arc);
-            alpha = clamp(alpha + (track + arc) * 0.6, 0.0, 1.0);
-          }
         }
       }
     }

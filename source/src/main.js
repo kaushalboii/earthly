@@ -153,8 +153,13 @@ function makeDebrisVAO(mesh) {
   makeBuf(mesh.idx, gl.STATIC_DRAW, gl.ELEMENT_ARRAY_BUFFER);
   return { vao, count: mesh.idx.length };
 }
-const brokenVAOs = buildDebrisArchetypes().map(makeDebrisVAO);
-const aliveVAOs = buildAliveSpacecraft().map(makeDebrisVAO);
+const craftVAOs = buildSpacecraftParts().map((p) => ({
+  core: makeDebrisVAO(p.core),
+  stub: makeDebrisVAO(p.stub),
+  wingL: makeDebrisVAO(p.wingL),
+  wingR: makeDebrisVAO(p.wingR),
+  head: makeDebrisVAO(p.head),
+}));
 
 const microGeo = buildMicroShardMesh();
 const microInst = buildMicroDebrisInstances(MICRO_COUNT);
@@ -348,7 +353,14 @@ window.addEventListener('keydown', (e) => { if (e.key === 'm' || e.key === 'M') 
 
 // ---- Main Frame Loop -------------------------------------------------------
 let prevNow = performance.now();
-const MODEL_MAT = new Float32Array(16);
+const MODEL_MAT = new Float32Array(16), SUB_MAT = new Float32Array(16), PART_MAT = new Float32Array(16);
+
+function drawSubPart(vao, subMat) {
+  mat4Mul(MODEL_MAT, subMat, PART_MAT);
+  gl.uniformMatrix4fv(progDebris.u.uModel, false, PART_MAT);
+  gl.bindVertexArray(vao.vao);
+  gl.drawElements(gl.TRIANGLES, vao.count, gl.UNSIGNED_SHORT, 0);
+}
 
 function frame(now) {
   const dt = min(0.05, (now - prevNow) * 0.001);
@@ -430,27 +442,69 @@ function frame(now) {
     gl.uniform1f(progDebris.u.uAlive, d.alive);
     gl.uniform1f(progDebris.u.uSeed, d.seed);
 
-    // Clean non-overlapping cross-morph: broken junk shrinks out -> unique alive hero spacecraft blooms in!
+    const parts = craftVAOs[d.type];
     const prog = max(d.repair, d.alive);
-    if (prog < 0.56) {
-      const bScale = d.scale * (1 - smoothstep(0.36, 0.56, prog));
-      if (bScale > 0.02) {
-        mat4FromEulerPos(d.x, d.y, d.z, d.rx, d.ry, d.rz, bScale, bScale, bScale, MODEL_MAT);
-        gl.uniformMatrix4fv(progDebris.u.uModel, false, MODEL_MAT);
-        const bVao = brokenVAOs[d.type];
-        gl.bindVertexArray(bVao.vao);
-        gl.drawElements(gl.TRIANGLES, bVao.count, gl.UNSIGNED_SHORT, 0);
+    mat4FromEulerPos(d.x, d.y, d.z, d.rx, d.ry, d.rz, d.scale, d.scale, d.scale, MODEL_MAT);
+
+    // 1. Core bus/hull — always solid & visible
+    mat4FromEulerPos(0, 0, 0, 0, 0, 0, 1, 1, 1, SUB_MAT);
+    drawSubPart(parts.core, SUB_MAT);
+
+    // 2. Broken scrap stub — unbolts & drifts off during repair (0.18 -> 0.55)
+    if (prog < 0.55) {
+      const det = smoothstep(0.18, 0.55, prog);
+      const stScale = 1 - smoothstep(0.38, 0.55, prog);
+      const sx = d.type === 0 ? -0.34 - det * 0.8 : -det * 0.7;
+      const sy = det * 0.45;
+      mat4FromEulerPos(sx, sy, det * 0.3, det * 1.4, det * 0.9, det * 1.2, stScale, stScale, stScale, SUB_MAT);
+      drawSubPart(parts.stub, SUB_MAT);
+    }
+
+    // 3. Articulated Wings / Radiators / Sunshields / Lab Modules (hinge & slide open 0.20 -> 0.85)
+    const wEase = smoothstep(0.20, 0.85, prog);
+    if (wEase > 0.01) {
+      if (d.type === 0) {
+        // Sat wings: hinge open from folded-along-bus (90deg) and slide out
+        const fold = (1 - wEase) * (PI * 0.48);
+        mat4FromEulerPos(-0.34 * wEase, 0, 0, 0, fold, -fold * 0.4, wEase, 1, wEase, SUB_MAT);
+        drawSubPart(parts.wingL, SUB_MAT);
+        mat4FromEulerPos(0.34 * wEase, 0, 0, 0, -fold, fold * 0.4, wEase, 1, wEase, SUB_MAT);
+        drawSubPart(parts.wingR, SUB_MAT);
+      } else if (d.type === 1) {
+        // Rocket Tug: radiator wings hinge open radially & porthole ring locks in
+        mat4FromEulerPos(0, 0, 0, 0, (1 - wEase) * 1.2, 0, wEase, 1, wEase, SUB_MAT);
+        drawSubPart(parts.wingL, SUB_MAT);
+        drawSubPart(parts.wingR, SUB_MAT);
+      } else if (d.type === 2) {
+        // Webb Telescope: diamond sunshields & hex wings fan open symmetrically
+        const fan = (1 - wEase) * 0.95;
+        mat4FromEulerPos((1 - wEase) * 0.25, 0, 0, 0, fan, -fan * 0.5, wEase, 1, wEase, SUB_MAT);
+        drawSubPart(parts.wingL, SUB_MAT);
+        mat4FromEulerPos(-(1 - wEase) * 0.25, 0, 0, 0, -fan, fan * 0.5, wEase, 1, wEase, SUB_MAT);
+        drawSubPart(parts.wingR, SUB_MAT);
+      } else {
+        // Research Station: crossing lab module slides in + copper arrays hinge flat
+        mat4FromEulerPos(0, 0, (1 - wEase) * 0.75, 0, 0, 0, 1, 1, wEase, SUB_MAT);
+        drawSubPart(parts.wingL, SUB_MAT);
+        mat4FromEulerPos(0, 0, 0, (1 - wEase) * 1.3, 0, 0, wEase, 1, wEase, SUB_MAT);
+        drawSubPart(parts.wingR, SUB_MAT);
       }
     }
-    if (prog > 0.38) {
-      const aScale = d.scale * smoothstep(0.38, 0.94, prog);
-      if (aScale > 0.02) {
-        mat4FromEulerPos(d.x, d.y, d.z, d.rx, d.ry, d.rz, aScale, aScale, aScale, MODEL_MAT);
-        gl.uniformMatrix4fv(progDebris.u.uModel, false, MODEL_MAT);
-        const aVao = aliveVAOs[d.type];
-        gl.bindVertexArray(aVao.vao);
-        gl.drawElements(gl.TRIANGLES, aVao.count, gl.UNSIGNED_SHORT, 0);
+
+    // 4. Dish / Ion Collar / Hex Mirror & Boom / Cupola (deploys & locks 0.48 -> 1.0)
+    const hEase = smoothstep(0.48, 1.0, prog);
+    if (hEase > 0.01) {
+      if (d.type === 0) {
+        mat4FromEulerPos(0, 0.36 + (1 - hEase) * -0.15, 0, 0.22 * hEase, 0, 0, hEase, hEase, hEase, SUB_MAT);
+      } else if (d.type === 1) {
+        mat4FromEulerPos(0, (1 - hEase) * -0.20, 0, 0, 0, 0, 1, hEase, 1, SUB_MAT);
+      } else if (d.type === 2) {
+        // Secondary tripod boom swings forward 80 deg & hex mirrors lift into place
+        mat4FromEulerPos(0, 0, 0, (1 - hEase) * -1.35, 0, 0, hEase, hEase, hEase, SUB_MAT);
+      } else {
+        mat4FromEulerPos(0, (1 - hEase) * -0.16, 0, 0, 0, 0, hEase, hEase, hEase, SUB_MAT);
       }
+      drawSubPart(parts.head, SUB_MAT);
     }
   }
 
@@ -477,15 +531,11 @@ function frame(now) {
     gl.depthMask(true); gl.disable(gl.BLEND);
   }
 
-  // 2. Half-Res Volumetric Magnetic Tether, Repair Halo & Plasma/Ion Trails
+  // 2. Half-Res Volumetric Magnetic Tether & Plasma/Ion Trails
   fxDataArr.fill(0);
   let fxCount = 0;
-  let repRingX = 0, repRingY = 0, repRingZ = 0, repRingP = 0;
   for (const d of world.debris) {
-    if (d.state === 'held' && d.repair > 0.01) {
-      repRingX = d.x; repRingY = d.y; repRingZ = d.z; repRingP = d.repair;
-    }
-    if (fxCount >= 24) continue;
+    if (fxCount >= 24) break;
     if (d.heat > 0.02) {
       const i0 = fxCount * 4, i1 = (128 + fxCount) * 4;
       fxDataArr[i0] = d.x; fxDataArr[i0 + 1] = d.y; fxDataArr[i0 + 2] = d.z; fxDataArr[i0 + 3] = d.radius;
@@ -520,7 +570,6 @@ function frame(now) {
   gl.uniform3fv(progFx.u.uCamPos, camPos);
   gl.uniform1f(progFx.u.uNear, 0.1); gl.uniform1f(progFx.u.uFar, 4000.0);
   gl.uniform1i(progFx.u.uCount, fxCount);
-  gl.uniform4f(progFx.u.uRepairRing, repRingX, repRingY, repRingZ, repRingP);
   gl.uniform1f(progFx.u.uTime, time);
   gl.bindVertexArray(vaoQuad);
   gl.drawArrays(gl.TRIANGLES, 0, 3);

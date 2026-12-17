@@ -1,124 +1,137 @@
 // ============================================================================
-// Orbital World: 4 Distinct Broken Debris -> 4 Distinct Restored Hero Craft
+// Orbital World: Articulated Multi-Part Spacecraft & Live Mechanical Repair
 // ============================================================================
 const SUN_DIR = (() => {
-  const x = -0.56, y = 0.36, z = -0.74;
+  const x = -0.48, y = 0.54, z = -0.69;
   const inv = 1 / hypot(x, y, z);
   return [x * inv, y * inv, z * inv];
 })();
 
-function buildDebrisArchetypes() {
-  // 0: Broken Comm Sat (dented gold bus, crooked dish, 1 bent wing stub)
-  const sat = new MeshPack();
-  sat.addLathe([[0.32, 0.24], [0.28, 0.34], [-0.28, 0.34], [-0.32, 0.24]], 10, 0.92, 0.68, 0.20, 1);
-  sat.addLathe([[0.50, 0.22], [0.40, 0.10], [0.34, 0.05]], 18, 0.65, 0.68, 0.72, 0, 0.34, 0.1, -0.1);
-  sat.addBox(-0.34, 0, 0, 0.12, 0.02, 0.025, 0.72, 0.74, 0.78, 0);
-  sat.addBox(-0.62, 0.04, 0.05, 0.26, 0.016, 0.20, 0.07, 0.15, 0.36, 2, -0.42, 0.22, -0.26);
-  sat.addBox(0.32, -0.12, 0.08, 0.10, 0.016, 0.016, 0.75, 0.78, 0.82, 0, 0.2, 0.3, -0.5);
+// Each archetype has articulated sub-meshes animated live during repair (0 -> 1):
+//   core       - central hull/bus (always visible)
+//   brokenStub - damaged/bent scrap that unbolts & drifts off during repair
+//   wingL      - left wing / left sunshield / radiator set / cross-lab module
+//   wingR      - right wing / right sunshield / docking collar & windows / copper arrays
+//   head       - dish & beacons / sapphire ion engine / golden hex mirror & boom / amber cupola
+function buildSpacecraftParts() {
+  // 0: Communications Satellite -> Live Twin-Wing Relay Satellite
+  const satCore = new MeshPack();
+  satCore.addLathe([[0.34, 0.24], [0.30, 0.34], [-0.30, 0.34], [-0.34, 0.24]], 12, 0.96, 0.72, 0.22, 1); // gold bus
+  satCore.addLathe([[0.36, 0.26], [0.34, 0.26]], 18, 0.84, 0.86, 0.90, 0);
+  satCore.addLathe([[-0.34, 0.26], [-0.36, 0.26]], 18, 0.84, 0.86, 0.90, 0);
+  satCore.addBox(0, -0.39, 0, 0.04, 0.04, 0.04, 1.0, 0.74, 0.24, 6); // bottom amber beacon
 
-  // 1: Spent Rocket Booster (charred tank + dark nozzle)
-  const stage = new MeshPack();
-  stage.addLathe([
-    [0.74, 0.18], [0.66, 0.27], [0.20, 0.28], [-0.36, 0.28], [-0.44, 0.23], [-0.48, 0.15],
-  ], 24, 0.82, 0.83, 0.86, 0);
-  stage.addLathe([[0.20, 0.29], [-0.04, 0.29]], 24, 0.78, 0.58, 0.18, 1);
-  stage.addLathe([[-0.48, 0.10], [-0.64, 0.17], [-0.84, 0.26]], 24, 0.16, 0.17, 0.20, 3);
-  stage.addBox(0.29, 0.10, 0, 0.022, 0.38, 0.022, 0.65, 0.67, 0.72, 0);
+  const satStub = new MeshPack();
+  satStub.addBox(-0.18, 0.02, 0.03, 0.22, 0.016, 0.18, 0.06, 0.13, 0.30, 2, -0.35, 0.15, -0.25); // crooked snapped wing
+  satStub.addBox(0.08, 0.0, 0.0, 0.09, 0.02, 0.02, 0.55, 0.56, 0.60, 0);
 
-  // 2: Torn Solar Wing Shard (bent cobalt panel + snapped frame)
-  const wing = new MeshPack();
-  wing.addBox(0, 0, 0, 0.76, 0.018, 0.32, 0.07, 0.15, 0.36, 2, 0.12, 0, 0.06);
-  wing.addBox(0, 0, 0.33, 0.78, 0.024, 0.018, 0.74, 0.76, 0.80, 0, 0.12, 0, 0.06);
-  wing.addBox(-0.84, -0.06, 0, 0.16, 0.022, 0.025, 0.74, 0.76, 0.80, 0, 0, 0, 0.36);
+  const satWingL = new MeshPack();
+  satWingL.addBox(-0.12, 0, 0, 0.14, 0.02, 0.026, 0.85, 0.87, 0.92, 0);
+  satWingL.addBox(-0.82, 0, 0, 0.64, 0.016, 0.28, 0.08, 0.20, 0.48, 2);
+  satWingL.addBox(-0.82, 0, 0.29, 0.66, 0.022, 0.014, 0.86, 0.88, 0.92, 0);
+  satWingL.addBox(-0.82, 0, -0.29, 0.66, 0.022, 0.014, 0.86, 0.88, 0.92, 0);
+  satWingL.addBox(-1.50, 0, 0, 0.03, 0.035, 0.035, 0.2, 0.85, 1.0, 5); // wingtip cyan beacon
 
-  // 3: Drifting Payload Fairing & Lost Red Tool
-  const pod = new MeshPack();
-  pod.addLathe([[0.38, 0.18], [0.30, 0.25], [-0.24, 0.25], [-0.34, 0.16]], 18, 0.76, 0.78, 0.82, 0);
-  pod.addBox(0.26, 0.05, 0.14, 0.18, 0.02, 0.12, 0.90, 0.68, 0.20, 1, -0.25, 0.3, 0.15);
-  pod.addBox(-0.28, -0.08, -0.14, 0.16, 0.032, 0.032, 0.88, 0.22, 0.18, 0, 0.4, 0.1, 0.3);
+  const satWingR = new MeshPack();
+  satWingR.addBox(0.12, 0, 0, 0.14, 0.02, 0.026, 0.85, 0.87, 0.92, 0);
+  satWingR.addBox(0.82, 0, 0, 0.64, 0.016, 0.28, 0.08, 0.20, 0.48, 2);
+  satWingR.addBox(0.82, 0, 0.29, 0.66, 0.022, 0.014, 0.86, 0.88, 0.92, 0);
+  satWingR.addBox(0.82, 0, -0.29, 0.66, 0.022, 0.014, 0.86, 0.88, 0.92, 0);
+  satWingR.addBox(1.50, 0, 0, 0.03, 0.035, 0.035, 0.2, 0.85, 1.0, 5);
 
-  return [sat.finish(), stage.finish(), wing.finish(), pod.finish()];
-}
+  const satHead = new MeshPack();
+  satHead.addLathe([[0.22, 0.32], [0.08, 0.14], [0.0, 0.06]], 24, 0.92, 0.94, 0.96, 0); // parabolic dish
+  satHead.addBox(0, 0.24, 0, 0.014, 0.18, 0.014, 0.90, 0.92, 0.95, 0);
+  satHead.addBox(0, 0.42, 0, 0.04, 0.035, 0.04, 0.2, 0.85, 1.0, 5); // cyan feed beacon
 
-// 4 COMPLETELY DISTINCT Operational Hero Spacecraft (zero overlap with broken junk!)
-function buildAliveSpacecraft() {
-  // 0: Geosync Relay Satellite — Wide Twin 3-Panel Wings + Dish + Strobing Beacons
-  const relay = new MeshPack();
-  relay.addLathe([[0.36, 0.24], [0.32, 0.34], [-0.32, 0.34], [-0.36, 0.24]], 12, 0.98, 0.75, 0.24, 1);
-  relay.addLathe([[0.38, 0.26], [0.36, 0.26]], 18, 0.86, 0.88, 0.92, 0);
-  relay.addLathe([[0.60, 0.32], [0.46, 0.14], [0.38, 0.06]], 24, 0.92, 0.94, 0.96, 0, 0.22, 0, 0); // main dish
-  relay.addBox(0, 0.64, 0.06, 0.014, 0.18, 0.014, 0.9, 0.92, 0.95, 0, 0.22, 0, 0);
-  relay.addBox(0, 0.82, 0.10, 0.04, 0.035, 0.04, 0.2, 0.85, 1.0, 5, 0.22, 0, 0); // cyan feed beacon
-  relay.addBox(0, -0.40, 0, 0.045, 0.045, 0.045, 1.0, 0.74, 0.24, 6); // amber bottom beacon
-  for (const side of [-1, 1]) {
-    relay.addBox(side * 0.44, 0, 0, 0.16, 0.022, 0.03, 0.86, 0.88, 0.92, 0);
-    relay.addBox(side * 1.18, 0, 0, 0.66, 0.016, 0.28, 0.08, 0.20, 0.48, 2);
-    relay.addBox(side * 1.18, 0, 0.29, 0.68, 0.022, 0.014, 0.86, 0.88, 0.92, 0);
-    relay.addBox(side * 1.18, 0, -0.29, 0.68, 0.022, 0.014, 0.86, 0.88, 0.92, 0);
-    relay.addBox(side * 1.88, 0, 0, 0.03, 0.035, 0.035, 0.2, 0.85, 1.0, 5); // wingtip nav beacons
-  }
+  // 1: Rocket Booster -> Refueled Orbital Tug (Horizontal Cruiser + Radiators + Ion Engine)
+  const tugCore = new MeshPack();
+  tugCore.addLathe([
+    [0.68, 0.28], [0.22, 0.29], [-0.36, 0.29], [-0.46, 0.24], [-0.50, 0.16],
+  ], 24, 0.90, 0.91, 0.93, 0);
+  tugCore.addLathe([[0.22, 0.305], [-0.04, 0.305]], 24, 0.96, 0.72, 0.22, 1);
+  tugCore.addLathe([[-0.50, 0.10], [-0.66, 0.19], [-0.88, 0.28]], 24, 0.20, 0.22, 0.25, 3); // bell nozzle
+  tugCore.addBox(0.30, 0.12, 0, 0.022, 0.40, 0.022, 0.72, 0.75, 0.80, 0);
 
-  // 1: Refueled Orbital Station Tug — Horizontal Cruiser + Radiators + Lit Windows + Sapphire Ion Engine
-  const tug = new MeshPack();
-  tug.addLathe([
-    [0.92, 0.14], [0.84, 0.24], [0.74, 0.24], [0.68, 0.30], [-0.38, 0.30], [-0.46, 0.24], [-0.50, 0.16],
-  ], 24, 0.92, 0.93, 0.95, 0);
-  tug.addLathe([[0.94, 0.11], [0.90, 0.11]], 18, 0.2, 0.85, 1.0, 5); // docking cyan ring
-  tug.addLathe([[0.28, 0.315], [-0.02, 0.315]], 24, 0.97, 0.74, 0.22, 1); // gold collar
+  const tugStub = new MeshPack();
+  tugStub.addBox(-0.18, -0.10, 0.18, 0.14, 0.22, 0.02, 0.45, 0.46, 0.50, 3, 0.2, 0.4, -0.3);
+
+  const tugWingL = new MeshPack(); // Top/Bottom thermal radiator wings unfolding radially
+  tugWingL.addBox(0.38, 0.05, 0, 0.22, 0.30, 0.014, 0.93, 0.95, 0.97, 0);
+  tugWingL.addBox(-0.38, 0.05, 0, 0.22, 0.30, 0.014, 0.93, 0.95, 0.97, 0);
+
+  const tugWingR = new MeshPack(); // Port/Starboard radiators + lit amber cabin portholes
+  tugWingR.addBox(0, 0.05, 0.38, 0.014, 0.30, 0.22, 0.93, 0.95, 0.97, 0);
+  tugWingR.addBox(0, 0.05, -0.38, 0.014, 0.30, 0.22, 0.93, 0.95, 0.97, 0);
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * TAU;
-    tug.addBox(cos(a) * 0.31, 0.48, sin(a) * 0.31, 0.04, 0.04, 0.04, 1.0, 0.76, 0.28, 6); // lit amber windows
+    tugWingR.addBox(cos(a) * 0.305, 0.44, sin(a) * 0.305, 0.04, 0.04, 0.04, 1.0, 0.76, 0.28, 6);
   }
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * TAU + PI * 0.25;
-    tug.addBox(cos(a) * 0.48, 0.02, sin(a) * 0.48, 0.22, 0.30, 0.014, 0.93, 0.95, 0.97, 0, 0, -a, 0); // white thermal radiators
-  }
-  tug.addLathe([[-0.50, 0.10], [-0.66, 0.19], [-0.88, 0.28]], 24, 0.22, 0.24, 0.28, 3);
-  tug.addLathe([[-0.76, 0.24], [-0.86, 0.25]], 20, 0.25, 0.88, 1.0, 5); // glowing sapphire ion thruster core
 
-  // 2: James-Webb-Style Golden Hexagonal Space Telescope (ZERO blue solar wings — iconic gold hex mirror + sunshield!)
-  const webb = new MeshPack();
-  // 3 stacked silver/rose-gold diamond sunshield layers
-  for (let k = 0; k < 3; k++) {
-    const y = -0.26 - k * 0.085;
-    const s = 1.0 + k * 0.10;
-    webb.addBox(0, y, 0, 0.74 * s, 0.010, 0.56 * s, 0.88, 0.84, 0.88, 0, 0, 0.785, 0);
-  }
-  // 7-segment honeycomb GOLDEN HEXAGONAL PRIMARY MIRROR!
-  const hexPts = [[0, 0]];
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * TAU;
-    hexPts.push([cos(a) * 0.24, sin(a) * 0.24]);
-  }
-  for (const [hx, hy] of hexPts) {
-    webb.addLathe([[0.05, 0.125], [-0.02, 0.125]], 6, 1.0, 0.78, 0.24, 1, PI * 0.5, 0, 0, hx, 0.16 + hy, 0.04);
-  }
-  // Mirror backplane & tripod secondary mirror boom
-  webb.addBox(0, 0.16, -0.05, 0.32, 0.30, 0.04, 0.18, 0.20, 0.24, 3);
-  webb.addBox(0, 0.42, 0.32, 0.014, 0.014, 0.36, 0.18, 0.20, 0.24, 3, -0.45, 0, 0);
-  webb.addBox(-0.22, 0.04, 0.32, 0.014, 0.014, 0.36, 0.18, 0.20, 0.24, 3, 0.28, -0.35, 0);
-  webb.addBox(0.22, 0.04, 0.32, 0.014, 0.014, 0.36, 0.18, 0.20, 0.24, 3, 0.28, 0.35, 0);
-  webb.addLathe([[0.04, 0.08], [-0.02, 0.08]], 12, 1.0, 0.80, 0.30, 6, PI * 0.5, 0, 0, 0, 0.18, 0.64); // glowing gold secondary mirror
-  webb.addBox(0, -0.46, 0, 0.04, 0.04, 0.04, 0.2, 0.85, 1.0, 5); // cyan telemetry beacon
+  const tugHead = new MeshPack(); // Forward docking collar + aft sapphire ion engine core
+  tugHead.addLathe([[0.92, 0.14], [0.84, 0.24], [0.70, 0.26]], 20, 0.92, 0.93, 0.95, 0);
+  tugHead.addLathe([[0.94, 0.11], [0.90, 0.11]], 18, 0.2, 0.85, 1.0, 5);
+  tugHead.addLathe([[-0.76, 0.23], [-0.86, 0.24]], 20, 0.25, 0.88, 1.0, 5);
 
-  // 3: Cross-Truss Orbital Research Station (Twin White Modules + Amber Cupola Dome + Copper Arrays)
-  const station = new MeshPack();
-  // Main horizontal pressurized module
-  station.addLathe([[0.64, 0.14], [0.56, 0.22], [-0.56, 0.22], [-0.64, 0.14]], 24, 0.92, 0.94, 0.96, 0, 0, 0, PI * 0.5);
-  // Perpendicular crossing node module
-  station.addLathe([[0.48, 0.14], [0.42, 0.20], [-0.42, 0.20], [-0.48, 0.14]], 24, 0.88, 0.90, 0.94, 0, PI * 0.5, 0, 0);
-  // Glowing amber cupola observation dome on top
-  station.addLathe([[0.32, 0.09], [0.24, 0.16], [0.18, 0.17]], 18, 1.0, 0.76, 0.28, 6);
-  // Cyan docking airlock rings on ends
-  station.addLathe([[0.66, 0.12], [0.62, 0.12]], 18, 0.2, 0.85, 1.0, 5, 0, 0, PI * 0.5);
-  station.addLathe([[-0.62, 0.12], [-0.66, 0.12]], 18, 0.2, 0.85, 1.0, 5, 0, 0, PI * 0.5);
-  // Twin compact copper-gold thermal wings
+  // 2: Torn Solar Shard -> Golden Hexagonal James-Webb Space Telescope
+  const webbCore = new MeshPack();
+  webbCore.addBox(0, 0.12, -0.05, 0.30, 0.28, 0.036, 0.18, 0.20, 0.24, 3); // central mirror backplane
+  webbCore.addBox(0, -0.26, 0, 0.34, 0.012, 0.42, 0.86, 0.84, 0.88, 0, 0, 0.785, 0); // center sunshield core
+
+  const webbStub = new MeshPack();
+  webbStub.addBox(-0.46, 0.04, 0.08, 0.38, 0.018, 0.22, 0.07, 0.15, 0.36, 2, 0.2, 0.1, 0.32); // torn cobalt shard detaching
+
+  const webbWingL = new MeshPack(); // Left diamond sunshield layers + left hex mirrors
+  webbWingL.addBox(-0.28, -0.26, 0, 0.32, 0.010, 0.46, 0.88, 0.84, 0.90, 0, 0, 0.785, 0);
+  webbWingL.addBox(-0.34, -0.34, 0, 0.36, 0.010, 0.50, 0.84, 0.80, 0.86, 0, 0, 0.785, 0);
+  for (const [hx, hy] of [[-0.22, 0.12], [-0.22, -0.12]]) {
+    webbWingL.addLathe([[0.05, 0.125], [-0.02, 0.125]], 6, 1.0, 0.78, 0.24, 1, PI * 0.5, 0, 0, hx, 0.12 + hy, 0.04);
+  }
+
+  const webbWingR = new MeshPack(); // Right diamond sunshield layers + right hex mirrors
+  webbWingR.addBox(0.28, -0.26, 0, 0.32, 0.010, 0.46, 0.88, 0.84, 0.90, 0, 0, 0.785, 0);
+  webbWingR.addBox(0.34, -0.34, 0, 0.36, 0.010, 0.50, 0.84, 0.80, 0.86, 0, 0, 0.785, 0);
+  for (const [hx, hy] of [[0.22, 0.12], [0.22, -0.12]]) {
+    webbWingR.addLathe([[0.05, 0.125], [-0.02, 0.125]], 6, 1.0, 0.78, 0.24, 1, PI * 0.5, 0, 0, hx, 0.12 + hy, 0.04);
+  }
+
+  const webbHead = new MeshPack(); // Center 3 golden hex mirrors + tripod secondary mirror boom
+  for (const [hx, hy] of [[0, 0], [0, 0.24], [0, -0.24]]) {
+    webbHead.addLathe([[0.05, 0.125], [-0.02, 0.125]], 6, 1.0, 0.78, 0.24, 1, PI * 0.5, 0, 0, hx, 0.12 + hy, 0.04);
+  }
+  webbHead.addBox(0, 0.38, 0.32, 0.014, 0.014, 0.36, 0.18, 0.20, 0.24, 3, -0.45, 0, 0);
+  webbHead.addBox(-0.22, 0.0, 0.32, 0.014, 0.014, 0.36, 0.18, 0.20, 0.24, 3, 0.28, -0.35, 0);
+  webbHead.addBox(0.22, 0.0, 0.32, 0.014, 0.014, 0.36, 0.18, 0.20, 0.24, 3, 0.28, 0.35, 0);
+  webbHead.addLathe([[0.04, 0.08], [-0.02, 0.08]], 12, 1.0, 0.80, 0.30, 6, PI * 0.5, 0, 0, 0, 0.14, 0.64);
+  webbHead.addBox(0, -0.46, 0, 0.04, 0.04, 0.04, 0.2, 0.85, 1.0, 5);
+
+  // 3: Fairing & Tool -> Cross-Truss Orbital Research Station
+  const stCore = new MeshPack();
+  stCore.addLathe([[0.64, 0.14], [0.56, 0.22], [-0.56, 0.22], [-0.64, 0.14]], 24, 0.90, 0.92, 0.95, 0, 0, 0, PI * 0.5);
+  stCore.addLathe([[0.66, 0.12], [0.62, 0.12]], 18, 0.2, 0.85, 1.0, 5, 0, 0, PI * 0.5);
+  stCore.addLathe([[-0.62, 0.12], [-0.66, 0.12]], 18, 0.2, 0.85, 1.0, 5, 0, 0, PI * 0.5);
+
+  const stStub = new MeshPack();
+  stStub.addBox(-0.26, -0.06, -0.14, 0.16, 0.032, 0.032, 0.88, 0.22, 0.18, 0, 0.4, 0.1, 0.3); // red drifting wrench
+
+  const stWingL = new MeshPack(); // Crossing perpendicular lab module
+  stWingL.addLathe([[0.48, 0.14], [0.42, 0.20], [-0.42, 0.20], [-0.48, 0.14]], 24, 0.88, 0.90, 0.94, 0, PI * 0.5, 0, 0);
+
+  const stWingR = new MeshPack(); // Twin copper-gold thermal arrays
   for (const side of [-1, 1]) {
-    station.addBox(side * 0.36, 0, 0.56, 0.14, 0.014, 0.32, 0.92, 0.62, 0.22, 1);
-    station.addBox(side * 0.36, 0, -0.56, 0.14, 0.014, 0.32, 0.92, 0.62, 0.22, 1);
+    stWingR.addBox(side * 0.36, 0, 0.54, 0.14, 0.014, 0.30, 0.92, 0.62, 0.22, 1);
+    stWingR.addBox(side * 0.36, 0, -0.54, 0.14, 0.014, 0.30, 0.92, 0.62, 0.22, 1);
   }
 
-  return [relay.finish(), tug.finish(), webb.finish(), station.finish()];
+  const stHead = new MeshPack(); // Amber cupola observation dome
+  stHead.addLathe([[0.32, 0.09], [0.24, 0.16], [0.18, 0.17]], 18, 1.0, 0.76, 0.28, 6);
+
+  return [
+    { core: satCore.finish(), stub: satStub.finish(), wingL: satWingL.finish(), wingR: satWingR.finish(), head: satHead.finish() },
+    { core: tugCore.finish(), stub: tugStub.finish(), wingL: tugWingL.finish(), wingR: tugWingR.finish(), head: tugHead.finish() },
+    { core: webbCore.finish(), stub: webbStub.finish(), wingL: webbWingL.finish(), wingR: webbWingR.finish(), head: webbHead.finish() },
+    { core: stCore.finish(), stub: stStub.finish(), wingL: stWingL.finish(), wingR: stWingR.finish(), head: stHead.finish() },
+  ];
 }
 
 function buildMicroShardMesh() {
@@ -146,11 +159,10 @@ function buildMicroDebrisInstances(count) {
   for (let i = 0; i < count; i++) {
     const r = rr(rng, 16, 62);
     const ang0 = rr(rng, -0.95, 0.95);
-    // Concentrate glittering micro-debris in upper orbital belt so Earth stays crisp
-    const yOff = rr(rng, -1.8, 8.8);
+    const yOff = rr(rng, -1.5, 8.8);
     const speed = (0.042 / pow(r / 20, 0.5)) * (rng() < 0.15 ? -0.6 : 1);
     orbit[i * 4] = ang0; orbit[i * 4 + 1] = r; orbit[i * 4 + 2] = yOff; orbit[i * 4 + 3] = speed;
-    misc[i * 4] = rr(rng, 0.018, 0.062);
+    misc[i * 4] = rr(rng, 0.018, 0.058);
     misc[i * 4 + 1] = rr(rng, 0.6, 3.2);
     misc[i * 4 + 2] = rng();
     misc[i * 4 + 3] = rng() * TAU;
@@ -158,7 +170,7 @@ function buildMicroDebrisInstances(count) {
   return { orbit, misc, count };
 }
 
-// ---- Interactive Orbital World: De-orbit OR Restore & Bring Back to Life ---
+// ---- Interactive Orbital World: De-orbit OR Live Mechanical Fixing --------
 class SpaceWorld {
   constructor() {
     this.rng = mkRng(2099);
@@ -177,7 +189,7 @@ class SpaceWorld {
     const z = rr(this.rng, -38, -13);
     const maxX = abs(z) * 0.42 + 3.5;
     const x = fromEdge ? -maxX - rr(this.rng, 1, 5) : rr(this.rng, -maxX, maxX);
-    const y = rr(this.rng, -1.6, 5.8);
+    const y = rr(this.rng, -1.5, 5.8);
     const vx = rr(this.rng, 0.25, 0.58);
     const scale = rr(this.rng, 0.85, 1.15);
     const radius = 0.95 * scale;
@@ -192,6 +204,7 @@ class SpaceWorld {
       alive: 0,
       holdTime: 0,
       sparkCd: 0,
+      weldCd: 0,
       rcsCd: rr(this.rng, 1.5, 4.0),
       dragMoved: false,
       startX: x, startY: y,
@@ -247,7 +260,6 @@ class SpaceWorld {
     const wy = rayO[1] + rayD[1] * g.dist;
     const wz = rayO[2] + rayD[2] * g.dist;
     g.anchor = [wx, wy, wz];
-    // Generous 1.85-unit tolerance so slight pointer drift never interrupts long-press repair!
     if (hypot(wx - d.startX, wy - d.startY) > 1.85) d.dragMoved = true;
 
     const downT = clamp((d.startY - wy) / 7.5, 0, 1);
@@ -301,10 +313,10 @@ class SpaceWorld {
 
   stabilizeAttitude(d, dt, rate = 3.2) {
     let trx = 0.12, try_ = 0, trz = 0;
-    if (d.type === 0) { trx = 0.18; try_ = 0.25; trz = 0.02; }         // Relay Sat
-    else if (d.type === 1) { trx = 0.08; try_ = 0.10; trz = -PI * 0.5; } // Rocket Tug cruising +X
-    else if (d.type === 2) { trx = -0.18; try_ = 0.45; trz = 0.05; }   // Golden Hex Mirror Webb Telescope
-    else if (d.type === 3) { trx = 0.22; try_ = -0.25; trz = 0.08; }   // Cross-Truss Research Station
+    if (d.type === 0) { trx = 0.18; try_ = 0.25; trz = 0.02; }
+    else if (d.type === 1) { trx = 0.08; try_ = 0.10; trz = -PI * 0.5; }
+    else if (d.type === 2) { trx = -0.18; try_ = 0.45; trz = 0.05; }
+    else if (d.type === 3) { trx = 0.22; try_ = -0.25; trz = 0.08; }
 
     const wrapAngle = (a, target) => {
       let diff = ((target - a + PI) % TAU + TAU) % TAU - PI;
@@ -336,12 +348,23 @@ class SpaceWorld {
           d.vz += ((g.target[2] - d.z) * 24 - d.vz * 7.5) * dt;
           d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
 
+          // Long-press steady -> Live mechanical repair & spot-welding!
           if (!d.dragMoved && !g.wasAlive) {
             d.holdTime += dt;
-            if (d.holdTime > 0.14) {
-              d.repair = clamp(d.repair + dt * 0.92, 0, 1);
+            if (d.holdTime > 0.12) {
+              d.repair = clamp(d.repair + dt * 0.78, 0, 1);
               this.stabilizeAttitude(d, dt, 4.5);
               AudioEngine.setRepair(d.repair);
+
+              // Spot-welding & laser alignment sparks around moving joints!
+              d.weldCd -= dt;
+              if (d.weldCd <= 0) {
+                d.weldCd = 0.055;
+                const offX = rr(this.rng, -0.65, 0.65) * d.scale;
+                const offY = rr(this.rng, -0.35, 0.45) * d.scale;
+                this.emitSparks(d.x + offX, d.y + offY, d.z, 2, rr(this.rng, -0.8, 0.8), rr(this.rng, -0.6, 0.8), 0, this.rng() < 0.45);
+              }
+
               if (d.repair >= 1.0) {
                 d.state = 'alive';
                 d.alive = 1.0;
@@ -351,7 +374,7 @@ class SpaceWorld {
                 AudioEngine.setTether(0);
                 AudioEngine.setRepair(0);
                 AudioEngine.playBootSuccess(clamp(d.x / 18, -0.8, 0.8));
-                this.emitSparks(d.x, d.y, d.z, 22, d.vx * 0.3, 0.3, 0, false);
+                this.emitSparks(d.x, d.y, d.z, 20, d.vx * 0.3, 0.3, 0, false);
               }
             }
           } else {
