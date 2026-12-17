@@ -1,18 +1,22 @@
-name: Create GitHub Releases
+name: Create Branch GitHub Releases
 
 on:
   push:
     branches:
       - main
+      - woolgathering
+      - sweepdebris
     tags:
       - 'v*'
+      - 'woolgathering-v*'
+      - 'sweepdebris-v*'
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.repository }}
+  group: release-${{ github.repository }}-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -26,66 +30,63 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Ensure releases exist for all version tags
+      - name: Auto-release untagged commits per branch
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
         run: |
-          mkdir -p /tmp/release-assets
-          release_title() {
-            case "$1" in
-              v1.0.0) echo "v1.0.0 — Under the Event Horizon (Prairie & Horizon Halo)" ;;
-              v2.0.0) echo "v2.0.0 — Full First-Person 3D Galaxy Explorer" ;;
-              v3.0.0) echo "v3.0.0 — Galaxy Explorer + Eden Horizon" ;;
-              v4.0.0) echo "v4.0.0 — Crimson Sun Ronin" ;;
-              v4.1.0) echo "v4.1.0 — Crimson Sun Ronin (Natural Realism & Auto-Releases)" ;;
-              *)
-                subj=$(git log -1 --format=%s "$1")
-                echo "$1 — $subj"
-                ;;
-            esac
-          }
+          BRANCH="${GITHUB_REF_NAME}"
+          case "$BRANCH" in
+            main)
+              PREFIX="v"
+              LABEL="Earthly"
+              LIVE_URL="https://kaushalboii.github.io/earthly/"
+              LATEST_FLAG="--latest=true"
+              ;;
+            woolgathering)
+              PREFIX="woolgathering-v"
+              LABEL="Woolgathering"
+              LIVE_URL="https://kaushalboii.github.io/earthly/woolgathering/"
+              LATEST_FLAG="--latest=false"
+              ;;
+            sweepdebris)
+              PREFIX="sweepdebris-v"
+              LABEL="SweepDebris"
+              LIVE_URL="https://kaushalboii.github.io/earthly/sweepdebris/"
+              LATEST_FLAG="--latest=false"
+              ;;
+            *)
+              echo "Branch $BRANCH not configured for auto-release."
+              exit 0
+              ;;
+          esac
 
-          for tag in $(git tag -l 'v*' --sort=v:refname); do
-            if gh release view "$tag" >/dev/null 2>&1; then
-              echo "Release $tag already exists."
-              continue
-            fi
-            asset="/tmp/release-assets/index-${tag}.html"
-            if git cat-file -e "${tag}:index.html" 2>/dev/null; then
-              git show "${tag}:index.html" > "$asset"
-            fi
-            title="$(release_title "$tag")"
-            body=$(git log -1 --format="### Changes in $tag%n%n**Commit:** %H%n%n%s%n%n%b%nDownload \`index.html\` below and open it directly in WebGPU-enabled Chrome or Edge." "$tag")
-            if [ -s "$asset" ]; then
-              cp "$asset" /tmp/release-assets/index.html
-              gh release create "$tag" /tmp/release-assets/index.html --title "$title" --notes "$body"
-            else
-              gh release create "$tag" --title "$title" --notes "$body"
-            fi
-          done
-
-      - name: Auto-release untagged commits pushed to main
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          existing_tag=$(git tag --points-at HEAD 'v*' | head -n1)
+          existing_tag=$(git tag --points-at HEAD "${PREFIX}*" | head -n1)
           if [ -n "$existing_tag" ]; then
-            echo "HEAD already has tag $existing_tag; skipping auto-bump."
+            echo "HEAD already has tag $existing_tag; skipping."
             exit 0
           fi
 
-          latest=$(git tag -l 'v*' --sort=-v:refname | head -n1)
-          if [[ "$latest" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
-            next_tag="v${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
+          latest=$(git tag -l "${PREFIX}*" --sort=-v:refname | head -n1)
+          if [[ "$latest" =~ ^${PREFIX}([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            next_tag="${PREFIX}${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
           else
-            next_tag="v1.0.$(git rev-list --count HEAD)"
+            next_tag="${PREFIX}1.0.0"
           fi
 
           while gh release view "$next_tag" >/dev/null 2>&1 || git rev-parse "$next_tag" >/dev/null 2>&1; do
-            if [[ "$next_tag" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
-              next_tag="v${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
+            if [[ "$next_tag" =~ ^${PREFIX}([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              next_tag="${PREFIX}${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
             else
               break
             fi
           done
 
           subj=$(git log -1 --format=%s HEAD)
-          body=$(git log -1 --format="### Automated Release $next_tag%n%n**Commit:** %H%n%n%s%n%n%b%nDownload \`index.html\` below and open it directly in WebGPU-enabled Chrome or Edge." HEAD)
-          gh release create "$next_tag" ./index.html --target "$GITHUB_SHA" --title "$next_tag — $subj" --notes "$body"
+          files=$(git log -1 --stat --format="" HEAD)
+          ver="${next_tag#${PREFIX}}"
+          body=$(printf '### %s `v%s` (Branch: `%s`)\n\n**Live Demo:** %s\n**Commit:** `%s`\n\n%s\n\n```\n%s\n```\n\nDownload standalone `index.html` below to run locally.' "$LABEL" "$ver" "$BRANCH" "$LIVE_URL" "$GITHUB_SHA" "$subj" "$files")
+
+          gh release create "$next_tag" ./index.html \
+            --target "$GITHUB_SHA" \
+            --title "${LABEL} v${ver} — ${subj}" \
+            --notes "$body" \
+            "$LATEST_FLAG"
