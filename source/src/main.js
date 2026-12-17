@@ -1,213 +1,305 @@
 // ============================================================================
-// WebGPU renderer, 24h cycle, manual Ronin control, C-angle switcher, shortcut HUD
+// Three.js WebGL2 HDR Renderer + Woolgathering Meadow + Rigged Skinned Samurai
 // ============================================================================
+import * as THREE from 'three';
+import {
+  sin, cos, sqrt, abs, min, max, pow, exp, PI, TAU, atan2, hypot,
+  clamp, lerp, smoothstep, terrainY,
+} from './math.js';
+import { mob, LV, GRASS_MUL, MAX_DPR, keep } from './quality.js';
+import {
+  WIND_DIR, DYN_BOUNDS,
+  buildTerrainGeometry, buildBladeGeometry, buildGrassLayers,
+  buildDaisyGeometry, buildDaisyInstances, buildBirdInstances,
+} from './world.js';
+import {
+  DYN_SHADOW_VS, DYN_SHADOW_FS,
+  SKY_VS, SKY_FS,
+  TERRAIN_VS, TERRAIN_FS,
+  GRASS_VS, GRASS_FS,
+  DAISY_VS, DAISY_FS,
+  SAMURAI_VS, SAMURAI_FS,
+  BIRD_VS, BIRD_FS,
+  FULLSCREEN_VS, COC_FS, BOKEH_FS, BLOOM_DOWN_FS, BLOOM_UP_FS, FINAL_FS,
+} from './shaders.js';
+import { createRiggedSamurai, updateSamuraiRig } from './samurai.js';
+import { sound, mute, updateAudio, onAudioState } from './audio.js';
+
 const $ = (id) => document.getElementById(id);
 const canvas = $('c'), info = $('i'), body = document.body, hintEl = $('hint'), controlsEl = $('controls');
 const qs = new URLSearchParams(location.search);
 
-let loaded = 0, dead = false;
-const say = (m, to, ms) => {
-  if (!dead) $('s').textContent = m;
-  const a = $('b').animate({ transform: [`scaleX(${loaded})`, `scaleX(${to})`] }, { duration: ms, fill: 'forwards', easing: 'cubic-bezier(.3,.5,.5,1)' });
-  loaded = to;
-  return new Promise((r) => { a.ready.then(() => setTimeout(r)); setTimeout(r, document.hidden ? 0 : 650); });
+let dead = false;
+const fail = (m) => {
+  dead = true;
+  body.className = 'l e';
+  $('s').textContent = m;
+  throw new Error(m);
 };
-const fail = (m) => { throw new Error(m, { cause: 1 }); };
 
-if (!navigator.gpu) fail('This scene needs WebGPU. Try Chrome or Edge on desktop.');
-const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
-if (!adapter) fail('No WebGPU adapter found.');
-
-const hasTS = adapter.features.has('timestamp-query');
-const device = await adapter.requestDevice({ requiredFeatures: hasTS ? ['timestamp-query'] : [] });
-device.addEventListener('uncapturederror', (e) => {
-  console.error('GPU error:', e.error.message);
-  try { fetch('/__log', { method: 'POST', body: 'GPU: ' + e.error.message }).catch(() => {}); } catch {}
-});
-device.lost.then((l) => {
-  if (l.reason === 'destroyed') return;
-  if (LV < 2) { keep('earthly_ronin', LV + 1); location.reload(); }
-  dead = true; body.className = 'l e';
-  $('s').textContent = 'The graphics device was lost. Reload the page to try again.';
-});
-
-const ctx = canvas.getContext('webgpu');
-const FMT = navigator.gpu.getPreferredCanvasFormat();
-const Q = device.queue, HDR = 'rgba16float', DEPTH = 'depth32float';
-const TU = GPUTextureUsage, BU = GPUBufferUsage, SS = GPUShaderStage;
-
-async function mod(code, label) {
-  const m = device.createShaderModule({ code, label });
-  const ci = await m.getCompilationInfo();
-  for (const msg of ci.messages) {
-    if (msg.type === 'error') {
-      const line = code.split('\n')[msg.lineNum - 1] || '';
-      console.error(`[${label}] ${msg.lineNum}:${msg.linePos} ${msg.message}\n${line}`);
-    }
-  }
-  return m;
+// ---- WebGL2 / Three.js Renderer --------------------------------------------
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: false,
+    alpha: false,
+    depth: true,
+    stencil: false,
+    powerPreference: 'high-performance',
+    preserveDrawingBuffer: qs.has('shot'),
+  });
+} catch {
+  fail('This scene needs WebGL2. Open it in Chrome, Edge, Safari, or Firefox with hardware acceleration on.');
 }
-const buf = (data, usage) => {
-  const b = device.createBuffer({ size: (data.byteLength + 3) & ~3, usage: usage | BU.COPY_DST });
-  Q.writeBuffer(b, 0, data.buffer || data, data.byteOffset || 0, data.byteLength);
-  return b;
+if (!renderer.capabilities.isWebGL2) {
+  fail('This scene needs WebGL2. Please update your browser.');
+}
+renderer.autoClear = false;
+
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  dead = true;
+  body.className = 'l e';
+  $('s').textContent = 'Graphics context paused — reload the page to resume.';
+});
+
+// ---- Shared Diurnal Uniforms (Woolgathering golden-emerald defaults + 24h) ---
+const U = {
+  uTime: { value: 0 },
+  uHours: { value: 17.5 },
+  uSunVis: { value: 1.0 },
+  uMoonVis: { value: 0.0 },
+  uSunDir: { value: new THREE.Vector3(-0.50, 0.22, -0.84).normalize() },
+  uMoonDir: { value: new THREE.Vector3(0.25, 0.35, -0.90).normalize() },
+  uSunColor: { value: new THREE.Vector3(3.4, 2.448, 1.564) },
+  uSkyAmbient: { value: new THREE.Vector3(0.223, 0.273, 0.446) },
+  uGroundBounce: { value: new THREE.Vector3(0.126, 0.147, 0.056) },
+  uSkyTop: { value: new THREE.Vector3(0.17, 0.36, 0.82) },
+  uSkyMid: { value: new THREE.Vector3(0.42, 0.62, 0.98) },
+  uSkyHorSun: { value: new THREE.Vector3(1.25, 0.86, 0.62) },
+  uSkyHorAway: { value: new THREE.Vector3(0.86, 0.80, 0.98) },
+  uCloudCol: { value: new THREE.Vector3(1.25, 1.05, 0.92) },
+  uCloudCov: { value: 0.36 },
+  uStarVis: { value: 0.0 },
+  uWindDir: { value: new THREE.Vector2(WIND_DIR[0], WIND_DIR[1]) },
+  uFocusXZ: { value: new THREE.Vector2(0, 0) },
+  uPoke: { value: new THREE.Vector3(0, 0, 0) },
+  uDynShadow: { value: null },
+  uDynBounds: { value: new THREE.Vector4(DYN_BOUNDS[0], DYN_BOUNDS[1], DYN_BOUNDS[2], DYN_BOUNDS[3]) },
 };
-const tex = (w, h, format, usage, samples = 1) =>
-  device.createTexture({ size: [max(1, w), max(1, h), 1], format, usage, sampleCount: samples });
 
-// ---------------------------------------------------------------- static layouts & pipelines
-const sLin = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
-const U_FLOATS = 60; // 240 bytes matching WGSL U
-const UB = new Float32Array(U_FLOATS);
-const ubo = device.createBuffer({ size: U_FLOATS * 4, usage: BU.UNIFORM | BU.COPY_DST });
+const mkMat = (vs, fs, extra = {}) =>
+  new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    vertexShader: vs,
+    fragmentShader: fs,
+    uniforms: { ...U, ...(extra.uniforms || {}) },
+    side: extra.side ?? THREE.FrontSide,
+    depthTest: extra.depthTest ?? true,
+    depthWrite: extra.depthWrite ?? true,
+    vertexColors: extra.vertexColors ?? false,
+  });
 
-const VF = SS.VERTEX | SS.FRAGMENT;
-const bglScene = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: VF, buffer: {} }] });
-const bgScene = device.createBindGroup({ layout: bglScene, entries: [{ binding: 0, resource: { buffer: ubo } }] });
-const plScene = device.createPipelineLayout({ bindGroupLayouts: [bglScene] });
+// ---- Scene Objects ---------------------------------------------------------
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(46, 1, 0.15, 1600);
+const invVP = new THREE.Matrix4();
 
-const bglPost = device.createBindGroupLayout({
-  entries: [
-    { binding: 0, visibility: SS.FRAGMENT, buffer: {} },
-    { binding: 1, visibility: SS.FRAGMENT, texture: {} },
-    { binding: 2, visibility: SS.FRAGMENT, texture: {} },
-    { binding: 3, visibility: SS.FRAGMENT, sampler: {} },
-  ],
+// 1. Terrain Mesh (Woolgathering tussock meadow + alpine ridge)
+const tData = buildTerrainGeometry();
+const tGeo = new THREE.BufferGeometry();
+tGeo.setAttribute('position', new THREE.BufferAttribute(tData.verts, 3));
+tGeo.setIndex(new THREE.BufferAttribute(tData.indices, 1));
+const terrainMesh = new THREE.Mesh(tGeo, mkMat(TERRAIN_VS, TERRAIN_FS));
+terrainMesh.frustumCulled = false;
+scene.add(terrainMesh);
+
+// 2. Hierarchically 21-Bone Rigged SkinnedMesh Samurai
+const samuraiMat = mkMat(SAMURAI_VS, SAMURAI_FS, {
+  side: THREE.DoubleSide,
+  vertexColors: true,
 });
-const plPost = device.createPipelineLayout({ bindGroupLayouts: [bglPost] });
+const samurai = createRiggedSamurai(samuraiMat);
+scene.add(samurai.mesh);
 
-await say('Compiling 24-hour atmosphere shaders…', 0.22, 260);
-const [mSky, mSolid, mGrass, mDaisy, mBird, mEmber, mPost] = await Promise.all([
-  mod(W_SKY, 'sky'),
-  mod(W_SOLID, 'solid'),
-  mod(W_GRASS, 'grass'),
-  mod(W_DAISY, 'daisy'),
-  mod(W_BIRD, 'bird'),
-  mod(W_EMBER, 'ember'),
-  mod(W_POST, 'post'),
-]);
-
-const pSky = device.createRenderPipeline({
-  layout: plScene,
-  vertex: { module: mSky, entryPoint: 'vs' },
-  fragment: { module: mSky, entryPoint: 'fs', targets: [{ format: HDR }] },
-  depthStencil: { format: DEPTH, depthWriteEnabled: false, depthCompare: 'greater-equal' },
-  multisample: { count: AA },
-});
-
-const vbSolidLayout = {
-  arrayStride: 32,
-  attributes: [
-    { shaderLocation: 0, offset: 0, format: 'float32x3' },
-    { shaderLocation: 1, offset: 12, format: 'float32x3' },
-    { shaderLocation: 2, offset: 24, format: 'float32x2' },
-  ],
+// 3. Exact Woolgathering Near (5-seg) & Far (2-seg) Grass Layers
+const grassLayers = buildGrassLayers(GRASS_MUL);
+const mkGrassMesh = (layer, segs) => {
+  const b = buildBladeGeometry(segs);
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(b.verts.length / 2 * 3).map((_, k) => {
+    const vi = (k / 3) | 0, c = k % 3;
+    return c === 2 ? 0 : b.verts[vi * 2 + c];
+  }), 3));
+  g.setIndex(new THREE.BufferAttribute(b.indices, 1));
+  g.setAttribute('aRoot', new THREE.InstancedBufferAttribute(layer.pos, 3));
+  g.setAttribute('aShape', new THREE.InstancedBufferAttribute(layer.shape, 4));
+  g.setAttribute('aMotion', new THREE.InstancedBufferAttribute(layer.motion, 4));
+  g.instanceCount = layer.count;
+  const mesh = new THREE.Mesh(g, mkMat(GRASS_VS, GRASS_FS, { side: THREE.DoubleSide }));
+  mesh.frustumCulled = false;
+  return mesh;
 };
-const pSolid = device.createRenderPipeline({
-  layout: plScene,
-  vertex: { module: mSolid, entryPoint: 'vs', buffers: [vbSolidLayout] },
-  fragment: { module: mSolid, entryPoint: 'fs', targets: [{ format: HDR }] },
-  primitive: { topology: 'triangle-list', cullMode: 'back' },
-  depthStencil: { format: DEPTH, depthWriteEnabled: true, depthCompare: 'greater' },
-  multisample: { count: AA },
-});
-const pProps = device.createRenderPipeline({
-  layout: plScene,
-  vertex: { module: mSolid, entryPoint: 'vs', buffers: [vbSolidLayout] },
-  fragment: { module: mSolid, entryPoint: 'fs', targets: [{ format: HDR }] },
-  primitive: { topology: 'triangle-list', cullMode: 'none' },
-  depthStencil: { format: DEPTH, depthWriteEnabled: true, depthCompare: 'greater' },
-  multisample: { count: AA },
-});
+scene.add(mkGrassMesh(grassLayers.near, 5));
+scene.add(mkGrassMesh(grassLayers.far, 2));
 
-const ibGrassLayout = {
-  arrayStride: 48,
-  stepMode: 'instance',
-  attributes: [
-    { shaderLocation: 0, offset: 0, format: 'float32x4' },
-    { shaderLocation: 1, offset: 16, format: 'float32x4' },
-    { shaderLocation: 2, offset: 32, format: 'float32x4' },
-  ],
+// 4. Woolgathering Daisies (Stem + Multi-Petal Blossom)
+const dBase = buildDaisyGeometry();
+const dInst = buildDaisyInstances(GRASS_MUL);
+const dGeo = new THREE.InstancedBufferGeometry();
+dGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(dBase.pos.length / 2 * 3).map((_, k) => {
+  const vi = (k / 3) | 0, c = k % 3;
+  return c === 2 ? 0 : dBase.pos[vi * 2 + c];
+}), 3));
+dGeo.setAttribute('aPart', new THREE.BufferAttribute(dBase.part, 1));
+dGeo.setIndex(new THREE.BufferAttribute(dBase.idx, 1));
+dGeo.setAttribute('aRoot', new THREE.InstancedBufferAttribute(dInst.root, 3));
+dGeo.setAttribute('aParams', new THREE.InstancedBufferAttribute(dInst.params, 4));
+dGeo.instanceCount = dInst.count;
+const daisyMesh = new THREE.Mesh(dGeo, mkMat(DAISY_VS, DAISY_FS, { side: THREE.DoubleSide }));
+daisyMesh.frustumCulled = false;
+scene.add(daisyMesh);
+
+// 5. Circling Horizon Birds
+const bData = buildBirdInstances();
+const bGeo = new THREE.InstancedBufferGeometry();
+bGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+  0, 0, 0.35,  0, 0, -0.35, -1, 0, -0.15,
+  0, 0, 0.35,  0, 0, -0.35,  1, 0, -0.15,
+]), 3));
+bGeo.setAttribute('aCenterR', new THREE.InstancedBufferAttribute(bData.centerR, 4));
+bGeo.setAttribute('aInfo', new THREE.InstancedBufferAttribute(bData.info, 4));
+bGeo.instanceCount = bData.count;
+const birdMesh = new THREE.Mesh(bGeo, mkMat(BIRD_VS, BIRD_FS, { side: THREE.DoubleSide }));
+birdMesh.frustumCulled = false;
+scene.add(birdMesh);
+
+// 6. Sky Dome + Volumetric 3D Clouds + Stars + Moon
+const quadGeo = new THREE.BufferGeometry();
+quadGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+const quadCam = new THREE.Camera();
+
+const skyUniforms = {
+  ...U,
+  uInvVP: { value: invVP },
+  uCamPos: { value: camera.position },
 };
-const ibInstLayout = {
-  arrayStride: 32,
-  stepMode: 'instance',
-  attributes: [
-    { shaderLocation: 0, offset: 0, format: 'float32x4' },
-    { shaderLocation: 1, offset: 16, format: 'float32x4' },
-  ],
-};
-const grassPipe = (rows) => device.createRenderPipeline({
-  layout: plScene,
-  vertex: { module: mGrass, entryPoint: 'vs', buffers: [ibGrassLayout], constants: { ROWS: rows } },
-  fragment: { module: mGrass, entryPoint: 'fs', targets: [{ format: HDR }] },
-  primitive: { topology: 'triangle-strip', cullMode: 'none' },
-  depthStencil: { format: DEPTH, depthWriteEnabled: true, depthCompare: 'greater' },
-  multisample: { count: AA },
+const skyMesh = new THREE.Mesh(quadGeo, new THREE.ShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  vertexShader: SKY_VS,
+  fragmentShader: SKY_FS,
+  uniforms: skyUniforms,
+  depthWrite: false,
+  depthFunc: THREE.LessEqualDepth,
+}));
+skyMesh.frustumCulled = false;
+scene.add(skyMesh);
+
+// ---- HDR WebGLRenderTargets & Post-Processing Graph ------------------------
+const mkRT = (w, h, depth = false) =>
+  new THREE.WebGLRenderTarget(max(1, w), max(1, h), {
+    type: THREE.HalfFloatType,
+    format: THREE.RGBAFormat,
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    depthBuffer: depth,
+    stencilBuffer: false,
+  });
+
+const dynShadowRT = mkRT(192, 192, false);
+U.uDynShadow.value = dynShadowRT.texture;
+
+const dynShadowMat = new THREE.ShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  vertexShader: DYN_SHADOW_VS,
+  fragmentShader: DYN_SHADOW_FS,
+  uniforms: {
+    uBounds: U.uDynBounds,
+    uSunDir: U.uSunDir,
+    uSamurai: { value: new THREE.Vector3(0, 0, 0) },
+  },
+  depthTest: false, depthWrite: false,
 });
-const pGrassHi = grassPipe(8);
-const pGrassLo = grassPipe(4);
+const dynShadowMesh = new THREE.Mesh(quadGeo, dynShadowMat);
 
-const pDaisy = device.createRenderPipeline({
-  layout: plScene,
-  vertex: { module: mDaisy, entryPoint: 'vs', buffers: [ibInstLayout] },
-  fragment: { module: mDaisy, entryPoint: 'fs', targets: [{ format: HDR }] },
-  primitive: { topology: 'triangle-strip', cullMode: 'none' },
-  depthStencil: { format: DEPTH, depthWriteEnabled: true, depthCompare: 'greater' },
-  multisample: { count: AA },
+const sceneRT = mkRT(4, 4, true);
+const cocRT = mkRT(4, 4, false);
+const dofRT = mkRT(4, 4, false);
+const bloomDownRTs = [0, 1, 2, 3, 4].map(() => mkRT(4, 4, false));
+const bloomUpRTs = [0, 1, 2, 3].map(() => mkRT(4, 4, false));
+
+const mkPostMesh = (fs, uniforms) =>
+  new THREE.Mesh(quadGeo, new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    vertexShader: FULLSCREEN_VS,
+    fragmentShader: fs,
+    uniforms,
+    depthTest: false, depthWrite: false,
+  }));
+
+const cocMesh = mkPostMesh(COC_FS, {
+  uScene: { value: sceneRT.texture },
+  uFocusDist: { value: 6.2 },
+  uAperture: { value: 0.75 },
+  uMaxCoc: { value: 6.0 },
+});
+const bokehMesh = mkPostMesh(BOKEH_FS, {
+  uColor: { value: cocRT.texture },
+  uTexel: { value: new THREE.Vector2(0.001, 0.001) },
+  uMaxRadius: { value: 5.5 },
+});
+const bloomDownMesh = mkPostMesh(BLOOM_DOWN_FS, {
+  uSrc: { value: null },
+  uTexel: { value: new THREE.Vector2(0.001, 0.001) },
+  uThreshold: { value: 0 },
+});
+const bloomUpMesh = mkPostMesh(BLOOM_UP_FS, {
+  uSrc: { value: null },
+  uBase: { value: null },
+  uTexel: { value: new THREE.Vector2(0.001, 0.001) },
+});
+const finalMesh = mkPostMesh(FINAL_FS, {
+  uSharp: { value: cocRT.texture },
+  uBlur: { value: dofRT.texture },
+  uBloom: { value: bloomUpRTs[3].texture },
+  uExposure: { value: 1.04 },
+  uTime: U.uTime,
+  uAspect: { value: new THREE.Vector2(1.77, 1) },
 });
 
-const pBird = device.createRenderPipeline({
-  layout: plScene,
-  vertex: { module: mBird, entryPoint: 'vs', buffers: [ibInstLayout] },
-  fragment: { module: mBird, entryPoint: 'fs', targets: [{ format: HDR }] },
-  primitive: { topology: 'triangle-list', cullMode: 'none' },
-  depthStencil: { format: DEPTH, depthWriteEnabled: true, depthCompare: 'greater' },
-  multisample: { count: AA },
-});
+let viewW = 1, viewH = 1, cssW = 1, cssH = 1;
+function resize() {
+  const dpr = min(devicePixelRatio || 1, MAX_DPR);
+  cssW = max(1, innerWidth);
+  cssH = max(1, innerHeight);
+  const w = max(1, Math.round(cssW * dpr));
+  const h = max(1, Math.round(cssH * dpr));
+  if (w === viewW && h === viewH) return;
+  viewW = w; viewH = h;
+  renderer.setPixelRatio(1);
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
 
-const ADD = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } };
-const pEmber = device.createRenderPipeline({
-  layout: plScene,
-  vertex: { module: mEmber, entryPoint: 'vs', buffers: [ibInstLayout] },
-  fragment: { module: mEmber, entryPoint: 'fs', targets: [{ format: HDR, blend: ADD }] },
-  primitive: { topology: 'triangle-strip', cullMode: 'none' },
-  depthStencil: { format: DEPTH, depthWriteEnabled: false, depthCompare: 'greater' },
-  multisample: { count: AA },
-});
+  sceneRT.setSize(w, h);
+  cocRT.setSize(w, h);
+  const dofScale = min(0.5, 720 / h);
+  let bw = max(1, Math.round(w * dofScale)), bh = max(1, Math.round(h * dofScale));
+  dofRT.setSize(bw, bh);
+  for (let i = 0; i < 5; i++) {
+    bw = max(2, bw >> 1); bh = max(2, bh >> 1);
+    bloomDownRTs[i].setSize(bw, bh);
+  }
+  for (let i = 0; i < 4; i++) {
+    const s = bloomDownRTs[3 - i];
+    bloomUpRTs[i].setSize(s.width, s.height);
+  }
+}
+resize();
+addEventListener('resize', resize);
 
-const postPipe = (entry, format, add = false) => device.createRenderPipeline({
-  layout: plPost,
-  vertex: { module: mPost, entryPoint: 'vs' },
-  fragment: { module: mPost, entryPoint: entry, targets: [{ format, blend: add ? ADD : undefined }] },
-});
-const pDown0 = postPipe('fsDown0', HDR);
-const pDown = postPipe('fsDown', HDR);
-const pUp = postPipe('fsUp', HDR, true);
-const pPost = postPipe('fsPost', FMT);
-
-// ---------------------------------------------------------------- build procedural world
-await say('Sculpting granite sanctuary & Moyogi bonsai…', 0.48, 360);
-const terr = buildTerrainMesh();
-const props = buildProps();
-const sanct = buildSanctuary();
-const vbTerr = buf(terr.vb, BU.VERTEX), ibTerr = buf(terr.ib, BU.INDEX);
-const vbProps = buf(props.vb, BU.VERTEX), ibProps = buf(props.ib, BU.INDEX);
-const vbSanct = buf(sanct.vb, BU.VERTEX), ibSanct = buf(sanct.ib, BU.INDEX);
-
-await say('Growing endless grass & bonsai…', 0.78, 520);
-const world = makeWorld();
-const ibGrassHi = buf(world.grassHi, BU.VERTEX);
-const ibGrassLo = buf(world.grassLo, BU.VERTEX);
-const ibNeedles = buf(world.needles, BU.VERTEX);
-const ibDaisies = buf(world.daisies, BU.VERTEX);
-const ibBirds = buf(world.birds, BU.VERTEX);
-const ibEmbers = buf(world.embers, BU.VERTEX);
-
-// ---------------------------------------------------------------- real-world time & 24h cycle + Camera Angles (cycled with C)
-const SUN_RAD = 0.072;
-const MOON_RAD = 0.048;
-const DAY_SPEED = 0.28; // timelapse hours per second (~85s full 24h cycle)
+// ---- 24-Hour Climate Cycle (Default synced to real clock, Golden-Emerald core) ---
 const nowRealHours = () => {
   const d = new Date();
   return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600 + d.getMilliseconds() / 3600000;
@@ -215,406 +307,129 @@ const nowRealHours = () => {
 let realTimeClock = !qs.has('hour') && qs.get('pause') !== '1';
 let hours = qs.has('hour') ? ((Number(qs.get('hour')) % 24) + 24) % 24 : nowRealHours();
 let timePaused = qs.get('pause') === '1';
+const DAY_SPEED = 0.28;
 
 const phaseName = (h) => {
   if (h >= 21.5 || h < 4.5) return 'Night';
   if (h < 7.2) return 'Dawn';
   if (h < 11.2) return 'Morning';
   if (h < 14.5) return 'Midday';
-  if (h < 17.2) return 'Afternoon';
-  if (h < 19.3) return 'Evening Sunset';
+  if (h < 17.0) return 'Afternoon';
+  if (h < 19.3) return 'Golden Hour';
   return 'Twilight Moonrise';
 };
 
-const [sancX, sancZ] = SANCTUARY_BASE;
-const sancY = terrainY(sancX, sancZ) - 0.10;
+// 7 keyframes tuned around Woolgathering's luminous golden-emerald atmosphere
+const KEYS = [
+  { h: 0.0,  skyTop: [0.008, 0.02, 0.055], skyMid: [0.022, 0.048, 0.095], horS: [0.05, 0.08, 0.14], horA: [0.03, 0.05, 0.09], sun: [0.45, 0.55, 0.72], amb: [0.035, 0.055, 0.095], bnc: [0.015, 0.025, 0.02], cld: [0.06, 0.09, 0.15], cov: 0.18, star: 1.0, exp: 0.96 },
+  { h: 5.75, skyTop: [0.07, 0.16, 0.36],  skyMid: [0.30, 0.42, 0.68],  horS: [1.35, 0.68, 0.36], horA: [0.58, 0.48, 0.72], sun: [2.90, 1.55, 0.72], amb: [0.16, 0.20, 0.34],   bnc: [0.08, 0.09, 0.04],   cld: [1.15, 0.72, 0.55], cov: 0.28, star: 0.12, exp: 1.02 },
+  { h: 8.5,  skyTop: [0.16, 0.42, 0.88],  skyMid: [0.45, 0.68, 0.98],  horS: [1.22, 0.92, 0.72], horA: [0.82, 0.86, 0.98], sun: [3.35, 2.75, 2.05], amb: [0.24, 0.31, 0.46],   bnc: [0.125, 0.148, 0.058], cld: [1.35, 1.32, 1.28], cov: 0.24, star: 0.0, exp: 1.00 },
+  { h: 12.5, skyTop: [0.12, 0.44, 0.96],  skyMid: [0.44, 0.74, 1.04],  horS: [0.95, 0.98, 1.06], horA: [0.80, 0.92, 1.05], sun: [3.65, 3.45, 3.05], amb: [0.28, 0.36, 0.52],   bnc: [0.14, 0.165, 0.065], cld: [1.55, 1.58, 1.62], cov: 0.26, star: 0.0, exp: 0.96 },
+  { h: 16.5, skyTop: [0.17, 0.36, 0.82],  skyMid: [0.42, 0.62, 0.98],  horS: [1.25, 0.86, 0.62], horA: [0.86, 0.80, 0.98], sun: [3.40, 2.448, 1.564], amb: [0.223, 0.273, 0.446], bnc: [0.126, 0.147, 0.056], cld: [1.25, 1.06, 0.92], cov: 0.36, star: 0.0, exp: 1.04 },
+  { h: 18.25,skyTop: [0.10, 0.18, 0.46],  skyMid: [0.44, 0.36, 0.58],  horS: [1.45, 0.52, 0.22], horA: [0.58, 0.38, 0.64], sun: [2.85, 1.15, 0.42], amb: [0.16, 0.16, 0.28],   bnc: [0.09, 0.065, 0.03],  cld: [1.28, 0.62, 0.42], cov: 0.42, star: 0.08, exp: 1.04 },
+  { h: 20.0, skyTop: [0.025, 0.055, 0.14],skyMid: [0.075, 0.125, 0.24],horS: [0.22, 0.20, 0.32], horA: [0.10, 0.14, 0.24], sun: [0.65, 0.72, 0.88], amb: [0.06, 0.085, 0.15],  bnc: [0.025, 0.035, 0.025], cld: [0.16, 0.20, 0.30], cov: 0.22, star: 0.65, exp: 0.98 },
+];
+
+const lerp3 = (dst, a, b, t) => dst.set(lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t));
+function applyClimate(hr) {
+  const h = ((hr % 24) + 24) % 24;
+  let k0 = KEYS[KEYS.length - 1], k1 = KEYS[0], span = 24 - k0.h + k1.h, prog = h >= k0.h ? h - k0.h : 24 - k0.h + h;
+  for (let i = 0; i < KEYS.length - 1; i++) {
+    if (h >= KEYS[i].h && h < KEYS[i + 1].h) {
+      k0 = KEYS[i]; k1 = KEYS[i + 1]; span = k1.h - k0.h; prog = h - k0.h; break;
+    }
+  }
+  const t = smoothstep(0, 1, prog / span);
+  lerp3(U.uSkyTop.value, k0.skyTop, k1.skyTop, t);
+  lerp3(U.uSkyMid.value, k0.skyMid, k1.skyMid, t);
+  lerp3(U.uSkyHorSun.value, k0.horS, k1.horS, t);
+  lerp3(U.uSkyHorAway.value, k0.horA, k1.horA, t);
+  lerp3(U.uSunColor.value, k0.sun, k1.sun, t);
+  lerp3(U.uSkyAmbient.value, k0.amb, k1.amb, t);
+  lerp3(U.uGroundBounce.value, k0.bnc, k1.bnc, t);
+  lerp3(U.uCloudCol.value, k0.cld, k1.cld, t);
+  U.uCloudCov.value = lerp(k0.cov, k1.cov, t);
+  U.uStarVis.value = lerp(k0.star, k1.star, t);
+  finalMesh.material.uniforms.uExposure.value = lerp(k0.exp, k1.exp, t);
+
+  const su = clamp((h - 5.2) / 13.6, 0, 1);
+  const sunEl = 0.06 + sin(su * PI) * 0.68;
+  const sunAz = lerp(-0.56, 0.24, su);
+  U.uSunDir.value.set(sin(sunAz) * cos(sunEl), sin(sunEl), -cos(sunAz) * cos(sunEl)).normalize();
+
+  const mHr = h < 12 ? h + 24 : h;
+  const mu = clamp((mHr - 19.0) / 10.4, 0, 1);
+  const mEl = 0.14 + sin(mu * PI) * 0.34;
+  const mAz = lerp(0.08, 0.28, mu);
+  U.uMoonDir.value.set(sin(mAz) * cos(mEl), sin(mEl), -cos(mAz) * cos(mEl)).normalize();
+
+  U.uSunVis.value = smoothstep(4.9, 5.6, h) * (1 - smoothstep(18.5, 19.2, h));
+  U.uMoonVis.value = smoothstep(18.8, 19.8, mHr) * (1 - smoothstep(28.5, 29.6, mHr));
+  U.uHours.value = h;
+}
+
+// ---- Samurai Controller & 6 Camera Angles (C) ------------------------------
 const ANGLES = [
-  { name: 'Sanctuary Horizon', tx: -6.2, ty: terrainY(-6.2, -13.8) + 1.55, tz: -13.8, dist: 9.8,  yaw:  0.22, pit: -0.02, fov: 46 },
-  { name: 'Toro Lantern Glow', tx: sancX, ty: sancY + 1.15, tz: sancZ, dist: 3.4, yaw:  0.38, pit: -0.04, fov: 42 },
-  { name: 'Meadow Wave',       tx: sancX + 2.2, ty: terrainY(sancX + 2.2, sancZ + 3.2) + 0.55, tz: sancZ + 3.2, dist: 4.8, yaw: -0.34, pit: 0.08, fov: 50 },
-  { name: 'Bonsai Sanctuary',  eye: [-16.2, -10.8], look: [-6.0, -14.8], fov: 46 },
-  { name: 'Alpine Overlook',   tx: -5.8, ty: terrainY(-5.8, -13.5) + 1.4, tz: -13.5, dist: 24.5, yaw: -0.45, pit: -0.26, fov: 52 },
-  { name: 'Explorer Walk',     walk: true, fov: 52 },
+  { name: 'Golden Meadow Horizon', dist: 6.4, relYaw:  0.22, pit: -0.02, targetY: 1.25, fov: 46, chase: false },
+  { name: 'Samurai Follow',        dist: 4.2, relYaw:  0.18, pit: -0.08, targetY: 1.30, fov: 50, chase: true  },
+  { name: 'Kasa & Katana Profile', dist: 3.1, relYaw:  0.34, pit:  0.02, targetY: 1.28, fov: 42, chase: false },
+  { name: 'Meadow Grass Low',      dist: 4.4, relYaw: -0.44, pit:  0.12, targetY: 1.32, fov: 50, chase: false },
+  { name: 'Front Warrior Stance',  dist: 3.6, relYaw:  3.00, pit: -0.02, targetY: 1.26, fov: 44, chase: false },
+  { name: 'Valley Overlook',       dist: 18.0, relYaw: -0.48, pit: -0.24, targetY: 1.20, fov: 52, chase: false },
 ];
 
 let camIdx = clamp((Number(qs.get('pose')) || 1) - 1, 0, ANGLES.length - 1);
 let orbitYaw = 0, orbitPit = 0, zoomMul = 1.0, fovNow = 46;
-let freeFly = false, walkMode = Boolean(ANGLES[camIdx].walk);
-let focusDist = 9.5;
-let pokeX = sancX + 1.2, pokeZ = sancZ + 2.0, pokeStr = 0;
+let freeFly = false;
+let camYaw = 0.22, camPit = -0.02;
+const camVel = new THREE.Vector3();
 
-// First-person infinite explorer state (WASD/Arrows walk naturally through the meadow)
-const initEx = qs.has('rx') ? Number(qs.get('rx')) : -1.2;
-const initEz = qs.has('rz') ? Number(qs.get('rz')) : -6.2;
-const EX = { x: initEx, z: initEz, y: terrainY(initEx, initEz) + 1.56, vx: 0, vz: 0, phase: 0 };
+const initRx = qs.has('rx') ? Number(qs.get('rx')) : 0.0;
+const initRz = qs.has('rz') ? Number(qs.get('rz')) : -6.2;
+const R = {
+  x: initRx, z: initRz, y: terrainY(initRx, initRz),
+  yaw: 2.85, vx: 0, vz: 0,
+  walkPhase: qs.has('walk') ? Number(qs.get('walk')) : 0,
+  walkBlend: qs.has('walk') ? 1 : 0,
+};
 
-const F = new Float64Array(16);
-const CX = 0, CY = 1, CZ = 2, YAW = 3, PIT = 4, VX = 5, VY = 6, VZ = 7, TIME = 8, LAST = 9, GPU = 10;
-
-function angleCamGoal(idx) {
+function angleGoal(idx) {
   const a = ANGLES[idx];
-  if (a.walk) {
-    return { cx: EX.x, cy: EX.y, cz: EX.z, yaw: orbitYaw + 0.20, pit: clamp(orbitPit - 0.03, -1.35, 1.35), fov: a.fov, fDist: 9.5 };
-  }
-  if (a.eye) {
-    const ey = terrainY(a.eye[0], a.eye[1]) + 1.5;
-    const lx = a.look[0], lz = a.look[1], ly = terrainY(lx, lz) + 2.1;
-    const dx = lx - a.eye[0], dy = ly - ey, dz = lz - a.eye[1];
-    const yaw = atan2(dx, -dz) + orbitYaw;
-    const pit = clamp(atan2(dy, hypot(dx, dz)) + orbitPit, -1.35, 1.35);
-    return { cx: a.eye[0], cy: ey, cz: a.eye[1], yaw, pit, fov: a.fov, fDist: hypot(dx, dy, dz) };
-  }
-  const baseYaw = a.yaw + orbitYaw;
-  const pit = clamp(a.pit + orbitPit, -1.35, 1.35);
+  const baseYaw = (a.chase ? PI - R.yaw : 0) + a.relYaw + orbitYaw;
+  const pit = clamp(a.pit + orbitPit, -1.25, 1.25);
   const d = a.dist * zoomMul;
-  const tx = a.tx, ty = a.ty, tz = a.tz;
+  const tx = R.x, ty = R.y + a.targetY, tz = R.z;
   const cp = cos(pit), sp = sin(pit), sy = sin(baseYaw), cy = cos(baseYaw);
   const fx = sy * cp, fy = sp, fz = -cy * cp;
-  const cx = tx - fx * d;
-  const cz = tz - fz * d;
+  const cx = tx - fx * d, cz = tz - fz * d;
   let cyPos = ty - fy * d;
-  const pad = idx === 2 ? 0.36 : 1.15;
-  let minGround = max(terrainY(cx, cz), terrainY(cx + cy * 1.2, cz + sy * 1.2), terrainY(cx - cy * 1.2, cz - sy * 1.2)) + pad;
-  for (const s of [0.15, 0.35, 0.55, 0.75, 0.90]) {
-    const reqY = terrainY(mix(cx, tx, s), mix(cz, tz, s)) + pad;
-    if (reqY > minGround) minGround = reqY;
-  }
+  const pad = idx === 3 ? 0.36 : 0.95;
+  const minY = max(terrainY(cx, cz), terrainY(mixVal(cx, tx, 0.5), mixVal(cz, tz, 0.5))) + pad;
   let outPit = pit;
-  if (cyPos < minGround) {
-    cyPos = minGround;
-    outPit = clamp(atan2(ty - cyPos, hypot(tx - cx, tz - cz)), -1.35, 1.35);
+  if (cyPos < minY) {
+    cyPos = minY;
+    outPit = clamp(atan2(ty - cyPos, hypot(tx - cx, tz - cz)), -1.25, 1.25);
   }
   return { cx, cy: cyPos, cz, yaw: baseYaw, pit: outPit, fov: a.fov, fDist: hypot(tx - cx, ty - cyPos, tz - cz) };
 }
+function mixVal(a, b, t) { return a + (b - a) * t; }
 
 function selectAngle(idx, snap = false) {
   camIdx = ((idx % ANGLES.length) + ANGLES.length) % ANGLES.length;
   freeFly = false;
-  walkMode = Boolean(ANGLES[camIdx].walk);
   orbitYaw = 0; orbitPit = 0; zoomMul = 1.0;
   if (snap) {
-    const g = angleCamGoal(camIdx);
-    F[CX] = g.cx; F[CY] = g.cy; F[CZ] = g.cz;
-    F[YAW] = g.yaw; F[PIT] = g.pit; fovNow = g.fov; focusDist = g.fDist;
+    const g = angleGoal(camIdx);
+    camera.position.set(g.cx, g.cy, g.cz);
+    camYaw = g.yaw; camPit = g.pit; fovNow = g.fov;
   }
 }
 
-// ---------------------------------------------------------------- resize & MSAA render targets (crisp native HiDPI, no blurry downscale)
-let W = 0, H = 0, DW = 0, DH = 0;
-const det = [1.0, 0.85, 0.7][LV];
-let tMsaa, vMsaa, tHdr, vHdr, tDepth, vDepth, tBlm = [], vBlm = [];
-let bgDown = [], bgUp = [], bgPost;
-let passScene, bloomPass = [], passPost;
-const colorAtt = (view, clear, resolveTarget) => ({
-  view, resolveTarget, loadOp: clear ? 'clear' : 'load', storeOp: 'store', clearValue: [0, 0, 0, 0],
-});
-
-function makePostBG(srcV, auxV) {
-  return device.createBindGroup({
-    layout: bglPost,
-    entries: [
-      { binding: 0, resource: { buffer: ubo } },
-      { binding: 1, resource: srcV },
-      { binding: 2, resource: auxV },
-      { binding: 3, resource: sLin },
-    ],
-  });
-}
-
-function rebuildTargets() {
-  if (tHdr) { tHdr.destroy(); tDepth.destroy(); if (tMsaa) tMsaa.destroy(); tBlm.forEach((t) => t.destroy()); }
-  tHdr = tex(W, H, HDR, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING);
-  vHdr = tHdr.createView();
-  tDepth = tex(W, H, DEPTH, TU.RENDER_ATTACHMENT, AA);
-  vDepth = tDepth.createView();
-  if (AA > 1) {
-    tMsaa = tex(W, H, HDR, TU.RENDER_ATTACHMENT, AA);
-    vMsaa = tMsaa.createView();
-  }
-
-  tBlm = []; vBlm = [];
-  let bw = max(2, W >> 1), bh = max(2, H >> 1);
-  for (let i = 0; i < 5; i++) {
-    const bt = tex(bw, bh, HDR, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING);
-    tBlm.push(bt);
-    vBlm.push(bt.createView());
-    bw = max(2, bw >> 1); bh = max(2, bh >> 1);
-  }
-  bgDown = [makePostBG(vHdr, vHdr)];
-  for (let i = 0; i < 4; i++) bgDown.push(makePostBG(vBlm[i], vHdr));
-  bgUp = [];
-  for (let i = 0; i < 4; i++) bgUp.push(makePostBG(vBlm[4 - i], vHdr));
-  bgPost = makePostBG(vHdr, vBlm[0]);
-
-  passScene = {
-    colorAttachments: [AA > 1 ? colorAtt(vMsaa, true, vHdr) : colorAtt(vHdr, true)],
-    depthStencilAttachment: { view: vDepth, depthLoadOp: 'clear', depthStoreOp: 'discard', depthClearValue: 0 },
-  };
-  bloomPass = [];
-  for (let i = 0; i < 5; i++) bloomPass.push({ colorAttachments: [colorAtt(vBlm[i], true)] });
-  for (let i = 0; i < 4; i++) bloomPass.push({ colorAttachments: [colorAtt(vBlm[3 - i], false)] });
-  passPost = { colorAttachments: [colorAtt(undefined, false)] };
-}
-
-function resize() {
-  const dpr = Math.min(devicePixelRatio || 1, 2);
-  DW = Math.max(1, Math.round(innerWidth * dpr));
-  DH = Math.max(1, Math.round(innerHeight * dpr));
-  const qw = Number(qs.get('w')), qh = Number(qs.get('h'));
-  if (qw > 0 && qh > 0) {
-    W = qw; H = qh;
-  } else {
-    W = DW;
-    H = DH;
-  }
-  canvas.width = W; canvas.height = H;
-  ctx.configure({ device, format: FMT, usage: TU.RENDER_ATTACHMENT | TU.COPY_SRC, alphaMode: 'opaque' });
-  rebuildTargets();
-}
-
-// ---------------------------------------------------------------- GPU timestamp queries & frustum culling
-const qSet = hasTS ? device.createQuerySet({ type: 'timestamp', count: 2 }) : null;
-const qResolve = hasTS ? device.createBuffer({ size: 16, usage: BU.QUERY_RESOLVE | BU.COPY_SRC }) : null;
-const qRead = hasTS ? device.createBuffer({ size: 16, usage: BU.MAP_READ | BU.COPY_DST }) : null;
-let qPending = false, dynT = 0, dynN = 0, dynG = 0, dynGN = 0;
-
-const planes = new Float32Array(24);
-function extractPlanes(vp) {
-  for (let i = 0; i < 4; i++) {
-    planes[i] = vp[i * 4 + 3] + vp[i * 4];
-    planes[4 + i] = vp[i * 4 + 3] - vp[i * 4];
-    planes[8 + i] = vp[i * 4 + 3] + vp[i * 4 + 1];
-    planes[12 + i] = vp[i * 4 + 3] - vp[i * 4 + 1];
-    planes[16 + i] = vp[i * 4 + 2];
-    planes[20 + i] = vp[i * 4 + 3] - vp[i * 4 + 2];
-  }
-}
-function cellVisible(cx, cz, loY, hiY, rPad) {
-  const cy = (loY + hiY) * 0.5, ry = (hiY - loY) * 0.5 + 1.0;
-  for (let p = 0; p < 6; p++) {
-    const a = planes[p * 4], b = planes[p * 4 + 1], c = planes[p * 4 + 2], d = planes[p * 4 + 3];
-    if (a * cx + b * cy + c * cz + d < -(abs(a) * rPad + abs(b) * ry + abs(c) * rPad)) return false;
-  }
-  return true;
-}
-
-// ---------------------------------------------------------------- celestial sun & moon arcs over 24 hours
-function updateCelestial(hr) {
-  // Natural solar path: Dawn horizon (05:15) -> high sunlit sky (12:30, ~44 deg) -> Evening sunset ridge (18:30)
-  const su = clamp((hr - 5.2) / 13.6, 0, 1);
-  const sunEl = 0.04 + sin(su * PI) * 0.72;
-  const sunAz = mix(-0.34, 0.22, su);
-  const sdx = sin(sunAz) * cos(sunEl), sdy = sin(sunEl), sdz = -cos(sunAz) * cos(sunEl);
-  const sl = hypot(sdx, sdy, sdz) || 1;
-  UB[32] = sdx / sl; UB[33] = sdy / sl; UB[34] = sdz / sl; UB[35] = SUN_RAD;
-
-  // Natural nocturnal Moon path rising gracefully over the evening/night ridge
-  const mHr = hr < 12 ? hr + 24 : hr;
-  const mu = clamp((mHr - 19.0) / 10.4, 0, 1);
-  const moonEl = 0.14 + sin(mu * PI) * 0.34;
-  const moonAz = mix(0.08, 0.28, mu);
-  const mdx = sin(moonAz) * cos(moonEl), mdy = sin(moonEl), mdz = -cos(moonAz) * cos(moonEl);
-  const ml = hypot(mdx, mdy, mdz) || 1;
-  UB[52] = mdx / ml; UB[53] = mdy / ml; UB[54] = mdz / ml; UB[55] = MOON_RAD;
-
-  const sunVis = sstep(4.9, 5.6, hr) * (1.0 - sstep(18.5, 19.2, hr));
-  const moonVis = sstep(18.8, 19.8, mHr) * (1.0 - sstep(28.5, 29.6, mHr));
-  const dayLight = sunVis * (0.18 + 0.82 * sin(su * PI));
-  return { sunVis, moonVis, dayLight };
-}
-
-// ---------------------------------------------------------------- render frame
-const submitList = [null];
-let frameIdx = 0;
-let shotName = qs.get('shot') || '';
-let shotTaken = false;
-
-function render() {
-  const yaw = F[YAW], pit = F[PIT];
-  const cp = cos(pit), sp = sin(pit), sy = sin(yaw), cy = cos(yaw);
-  const fx = sy * cp, fy = sp, fz = -cy * cp;
-  const rx = cy, ry = 0, rz = sy;
-  const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
-
-  const aspect = W / H;
-  const tanHalf = Math.tan(fovNow * (PI / 360));
-  const f = 1.0 / tanHalf;
-  const near = 0.15;
-
-  const cx = F[CX], cyPos = F[CY], cz = F[CZ];
-  const tx = -(rx * cx + ry * cyPos + rz * cz);
-  const ty = -(ux * cx + uy * cyPos + uz * cz);
-  const tz = (fx * cx + fy * cyPos + fz * cz);
-
-  const sx = f / aspect;
-  UB[0] = rx * sx; UB[4] = ry * sx; UB[8]  = rz * sx; UB[12] = tx * sx;
-  UB[1] = ux * f;  UB[5] = uy * f;  UB[9]  = uz * f;  UB[13] = ty * f;
-  UB[2] = 0;       UB[6] = 0;       UB[10] = 0;       UB[14] = near;
-  UB[3] = fx;      UB[7] = fy;      UB[11] = fz;      UB[15] = -tz;
-
-  const drawDist = 72.0 * det;
-  UB[16] = cx; UB[17] = cyPos; UB[18] = cz; UB[19] = F[TIME];
-  UB[20] = fx; UB[21] = fy;    UB[22] = fz; UB[23] = tanHalf;
-  UB[24] = rx; UB[25] = ry;    UB[26] = rz; UB[27] = aspect;
-  UB[28] = ux; UB[29] = uy;    UB[30] = uz; UB[31] = drawDist;
-
-const climateWind = (hr) => {
-  const h = ((hr % 24) + 24) % 24;
-  // Calm crisp dawn/night (~0.55) -> rising morning breeze (~0.85) -> gusty sunny afternoon/sunset (~1.42)
-  return 0.88 - 0.34 * cos((h - 4.0) * (TAU / 24)) + 0.18 * sin((h - 12.0) * (TAU / 12));
-};
-
-  const cel = updateCelestial(hours);
-  const cw = climateWind(hours);
-  const hNorm = ((hours % 24) + 24) % 24;
-  const lanternGlow = clamp(Math.max(1.0 - sstep(5.8, 7.6, hNorm), sstep(17.2, 18.8, hNorm)), 0.06, 1.0);
-  UB[36] = 1.04; UB[37] = mix(0.10, 0.05, cel.dayLight); UB[38] = 1.0; UB[39] = cel.dayLight;
-  UB[40] = sancX; UB[41] = sancY + 1.58; UB[42] = sancZ; UB[43] = lanternGlow;
-  UB[44] = hours / 24.0; UB[45] = hours; UB[46] = cel.sunVis; UB[47] = cel.moonVis;
-  UB[48] = pokeX; UB[49] = pokeZ; UB[50] = pokeStr; UB[51] = 0;
-  UB[56] = round(cx / TERRAIN_STEP) * TERRAIN_STEP;
-  UB[57] = round(cz / TERRAIN_STEP) * TERRAIN_STEP;
-  UB[58] = cw;
-  UB[59] = focusDist;
-
-  Q.writeBuffer(ubo, 0, UB);
-  extractPlanes(UB);
-
-  const enc = device.createCommandEncoder();
-  const doTS = hasTS && !qPending && (frameIdx & 7) === 0;
-  if (doTS) {
-    passScene.timestampWrites = { querySet: qSet, beginningOfPassWriteIndex: 0 };
-    passPost.timestampWrites = { querySet: qSet, endOfPassWriteIndex: 1 };
-  } else {
-    passScene.timestampWrites = undefined;
-    passPost.timestampWrites = undefined;
-  }
-
-  let rp = enc.beginRenderPass(passScene);
-  rp.setBindGroup(0, bgScene);
-  rp.setPipeline(pSolid);
-  rp.setVertexBuffer(0, vbTerr); rp.setIndexBuffer(ibTerr, 'uint32');
-  rp.drawIndexed(terr.ni);
-  rp.setVertexBuffer(0, vbSanct); rp.setIndexBuffer(ibSanct, 'uint32');
-  rp.drawIndexed(sanct.ni);
-
-  rp.setPipeline(pProps);
-  rp.setVertexBuffer(0, vbProps); rp.setIndexBuffer(ibProps, 'uint32');
-  rp.drawIndexed(props.ni);
-
-  // Infinite toroidal wrapping grass around viewer + static Moyogi bonsai pine needle rosettes
-  rp.setPipeline(pGrassHi);
-  rp.setVertexBuffer(0, ibGrassHi);
-  rp.draw(18, world.nHi);
-
-  rp.setPipeline(pGrassLo);
-  rp.setVertexBuffer(0, ibGrassLo);
-  rp.draw(10, world.nLo);
-  if (world.nNeedles) {
-    rp.setVertexBuffer(0, ibNeedles);
-    rp.draw(10, world.nNeedles);
-  }
-
-  if (world.nDaisies) {
-    rp.setPipeline(pDaisy);
-    rp.setVertexBuffer(0, ibDaisies);
-    rp.draw(4, world.nDaisies);
-  }
-
-  rp.setPipeline(pBird);
-  rp.setVertexBuffer(0, ibBirds);
-  rp.draw(6, world.nBirds);
-
-  rp.setPipeline(pSky);
-  rp.draw(3);
-
-  if (world.nEmbers) {
-    rp.setPipeline(pEmber);
-    rp.setVertexBuffer(0, ibEmbers);
-    rp.draw(4, world.nEmbers);
-  }
-  rp.end();
-
-  for (let i = 0; i < 5; i++) {
-    rp = enc.beginRenderPass(bloomPass[i]);
-    rp.setPipeline(i === 0 ? pDown0 : pDown);
-    rp.setBindGroup(0, bgDown[i]);
-    rp.draw(3);
-    rp.end();
-  }
-  for (let i = 0; i < 4; i++) {
-    rp = enc.beginRenderPass(bloomPass[5 + i]);
-    rp.setPipeline(pUp);
-    rp.setBindGroup(0, bgUp[i]);
-    rp.draw(3);
-    rp.end();
-  }
-
-  const swapTex = ctx.getCurrentTexture();
-  passPost.colorAttachments[0].view = swapTex.createView();
-  rp = enc.beginRenderPass(passPost);
-  rp.setPipeline(pPost);
-  rp.setBindGroup(0, bgPost);
-  rp.draw(3);
-  rp.end();
-
-  if (doTS) {
-    enc.resolveQuerySet(qSet, 0, 2, qResolve, 0);
-    enc.copyBufferToBuffer(qResolve, 0, qRead, 0, 16);
-  }
-
-  let shotBuf = null, shotBpr = 0;
-  if (shotName && !shotTaken && frameIdx >= 8) {
-    shotTaken = true;
-    shotBpr = Math.ceil((W * 4) / 256) * 256;
-    shotBuf = device.createBuffer({ size: shotBpr * H, usage: BU.MAP_READ | BU.COPY_DST });
-    enc.copyTextureToBuffer({ texture: swapTex }, { buffer: shotBuf, bytesPerRow: shotBpr }, [W, H]);
-  }
-
-  submitList[0] = enc.finish();
-  Q.submit(submitList);
-
-  if (doTS) {
-    qPending = true;
-    qRead.mapAsync(GPUMapMode.READ).then(() => {
-      const t = new BigInt64Array(qRead.getMappedRange());
-      const ms = Number(t[1] - t[0]) * 1e-6;
-      qRead.unmap();
-      qPending = false;
-      if (ms > 0 && ms < 200) { F[GPU] = ms; dynG += ms; dynGN++; }
-    }, () => { qPending = false; });
-  }
-  if (shotBuf) saveShot(shotBuf, shotBpr);
-  frameIdx++;
-}
-
-async function saveShot(buf, bpr) {
-  await buf.mapAsync(GPUMapMode.READ);
-  const src = new Uint8Array(buf.getMappedRange());
-  const img = new ImageData(W, H);
-  const bgra = FMT === 'bgra8unorm';
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const s = y * bpr + x * 4, d = (y * W + x) * 4;
-      img.data[d] = src[s + (bgra ? 2 : 0)];
-      img.data[d + 1] = src[s + 1];
-      img.data[d + 2] = src[s + (bgra ? 0 : 2)];
-      img.data[d + 3] = 255;
-    }
-  }
-  buf.unmap();
-  buf.destroy();
-  const oc = new OffscreenCanvas(W, H);
-  oc.getContext('2d').putImageData(img, 0, 0);
-  const blob = await oc.convertToBlob({ type: 'image/png' });
-  await fetch('/__shot?name=' + encodeURIComponent(shotName), { method: 'POST', body: blob });
-  document.title = 'SHOT DONE';
-}
-
-// ---------------------------------------------------------------- glassmorphic UI pills, whisper hint & smooth controls
+// ---- Floating Frosted-Glass UI Pills & Telemetry (Woolgathering/SweepDebris) ---
 let kf = 0, kb = 0, kl = 0, kr = 0, ku = 0, kd = 0, ks = 0, tBack = 0, tFwd = 0;
 let mdx = 0, mdy = 0, lkx = 0, lky = 0, l2x = 0, l2y = 0;
 let gyroEnabled = false, gyroBaseB = null, gyroBaseG = null, gyroTargetX = 0, gyroTargetY = 0, gyroX = 0, gyroY = 0;
+let pokeX = 0, pokeZ = 0, pokeStr = 0;
 let hud = qs.get('hud') === '1', hN = 0, hT = 0;
 if (hud) info.className = 'on';
 
@@ -695,23 +510,13 @@ const dismissHint = () => {
 };
 
 const camBtn = mkBtn('Cycle camera angle (C)', 'cam-toggle', iconCam);
-camBtn.addEventListener('click', (e) => {
-  e.stopPropagation();
-  dismissHint();
-  sound();
-  selectAngle(camIdx + 1, false);
-});
+camBtn.addEventListener('click', (e) => { e.stopPropagation(); dismissHint(); sound(); selectAngle(camIdx + 1, false); });
 
 const timeBtn = mkBtn('Toggle Real-Time / 24h Timelapse (T)', 'time-toggle', iconClock);
-const syncTimeBtn = () => {
-  timeBtn.classList.toggle('is-on', !realTimeClock);
-  timeBtn.setAttribute('aria-pressed', String(!realTimeClock));
-};
+const syncTimeBtn = () => { timeBtn.classList.toggle('is-on', !realTimeClock); timeBtn.setAttribute('aria-pressed', String(!realTimeClock)); };
 syncTimeBtn();
 timeBtn.addEventListener('click', (e) => {
-  e.stopPropagation();
-  dismissHint();
-  sound();
+  e.stopPropagation(); dismissHint(); sound();
   realTimeClock = !realTimeClock;
   if (realTimeClock) { hours = nowRealHours(); timePaused = false; }
   syncTimeBtn();
@@ -719,16 +524,11 @@ timeBtn.addEventListener('click', (e) => {
 });
 
 const hudBtn = mkBtn('Toggle HUD & shortcuts (H)', 'hud-toggle', iconInfo);
-const syncHudBtn = () => {
-  hudBtn.classList.toggle('is-on', hud);
-  hudBtn.setAttribute('aria-pressed', String(hud));
-};
+const syncHudBtn = () => { hudBtn.classList.toggle('is-on', hud); hudBtn.setAttribute('aria-pressed', String(hud)); };
 syncHudBtn();
 hudBtn.addEventListener('click', (e) => {
-  e.stopPropagation();
-  dismissHint();
-  hud = !hud;
-  info.className = hud ? 'on' : '';
+  e.stopPropagation(); dismissHint();
+  hud = !hud; info.className = hud ? 'on' : '';
   if (hud) { hT = 1; hN = 0; }
   syncHudBtn();
 });
@@ -748,156 +548,25 @@ onAudioState(({ ready, active }) => {
 
 if (controlsEl && !qs.has('shot')) controlsEl.append(gyroBtn, camBtn, timeBtn, hudBtn, soundBtn);
 
-const wrapAngle = (a) => ((a + PI) % TAU + TAU) % TAU - PI;
-const fmtClock = (hr) => {
-  const mTotal = Math.floor(((hr % 24 + 24) % 24) * 60);
-  const hh = String(Math.floor(mTotal / 60)).padStart(2, '0');
-  const mm = String(mTotal % 60).padStart(2, '0');
-  return `${hh}:${mm}`;
-};
+// ---- Input Events (WASD, Drag, Sweep-Poke, Scroll, Keys) -------------------
+const release = () => { kf = kb = kl = kr = ku = kd = ks = tBack = tFwd = 0; };
+let dragId = null, lastPX = 0, lastPY = 0;
 
-function frame(now) {
-  requestAnimationFrame(frame);
-  const dtr = now - F[LAST];
-  F[LAST] = now;
-  const dt = min(dtr / 1000, 0.1);
-  F[TIME] += dt;
-
-  // Sync live with local real-world clock OR run 24h timelapse + manual [ / ] time scrub
-  if (tFwd - tBack !== 0) {
-    realTimeClock = false;
-    hours = ((hours + (tFwd - tBack) * 2.4 * dt) % 24 + 24) % 24;
-  } else if (realTimeClock) {
-    hours = nowRealHours();
-  } else if (!timePaused) {
-    hours = (hours + DAY_SPEED * dt) % 24;
-  }
-
-  // Native HiDPI kept crisp cleanly; only GPU timestamps sampled when available
-  if (0) {
-    dynT += dtr;
-  }
-
-  // Mouse/touch look + optional mobile gyro tilt smoothing
-  const kq = 1 - exp(-dt * 28);
-  lkx += mdx * 0.0024; lky += mdy * 0.0024; mdx = 0; mdy = 0;
-  const ax = lkx * kq, ay = lky * kq; lkx -= ax; lky -= ay; l2x += ax; l2y += ay;
-  const dyw = l2x * kq, dpt = l2y * kq; l2x -= dyw; l2y -= dpt;
-
-  const kg = 1 - exp(-dt * 8);
-  const nxtGX = gyroX + (gyroTargetX - gyroX) * kg;
-  const nxtGY = gyroY + (gyroTargetY - gyroY) * kg;
-  const dGyroX = nxtGX - gyroX, dGyroY = nxtGY - gyroY;
-  gyroX = nxtGX; gyroY = nxtGY;
-
-  const mf = kf - kb, mr = kr - kl, mu = ku - kd;
-  pokeStr *= exp(-dt * 2.4);
-
-  if (freeFly) {
-    // Free-Fly exploration camera
-    F[YAW] += dyw + dGyroX * 0.45;
-    F[PIT] = clamp(F[PIT] - dpt - dGyroY * 0.35, -1.52, 1.52);
-    const sp = ks ? 16 : 6.0;
-    const k = 1 - exp(-dt * 6.0);
-    const sy = sin(F[YAW]), cy = cos(F[YAW]), cp = cos(F[PIT]), spt = sin(F[PIT]);
-    const dirX = sy * cp * mf + cy * mr;
-    const dirY = spt * mf + mu;
-    const dirZ = -cy * cp * mf + sy * mr;
-    F[VX] += (dirX * sp - F[VX]) * k;
-    F[VY] += (dirY * sp - F[VY]) * k;
-    F[VZ] += (dirZ * sp - F[VZ]) * k;
-    F[CX] += F[VX] * dt;
-    F[CZ] += F[VZ] * dt;
-    const floorY = terrainY(F[CX], F[CZ]) + 0.9;
-    F[CY] = clamp(F[CY] + F[VY] * dt, floorY, 180);
-    EX.vx *= exp(-dt * 8.0);
-    EX.vz *= exp(-dt * 8.0);
-    focusDist = mix(focusDist, 14.0, 1 - exp(-dt * 5.0));
-  } else {
-    // Drag/tilt orbit look + pressing WASD/Arrows enters seamless infinite Explorer Walk across the meadow
-    if (mf !== 0 || mr !== 0) {
-      if (!walkMode) {
-        EX.x = F[CX]; EX.z = F[CZ];
-        EX.y = terrainY(EX.x, EX.z) + 1.56;
-        walkMode = true;
-        camIdx = ANGLES.length - 1;
-        orbitYaw = F[YAW] - 0.20;
-        orbitPit = F[PIT] + 0.03;
-      }
-    }
-
-    if (walkMode) {
-      F[YAW] += dyw + dGyroX * 0.45;
-      F[PIT] = clamp(F[PIT] - dpt - dGyroY * 0.35, -1.25, 1.25);
-      const kE = 1 - exp(-dt * 9.0);
-      let moveX = sin(F[YAW]) * mf + cos(F[YAW]) * mr;
-      let moveZ = -cos(F[YAW]) * mf + sin(F[YAW]) * mr;
-      const mag = hypot(moveX, moveZ);
-      const targetSp = ks ? 9.0 : 4.0;
-      if (mag > 0.01) {
-        moveX /= mag; moveZ /= mag;
-        EX.vx += (moveX * targetSp - EX.vx) * kE;
-        EX.vz += (moveZ * targetSp - EX.vz) * kE;
-      } else {
-        EX.vx += -EX.vx * kE;
-        EX.vz += -EX.vz * kE;
-      }
-      const spNow = hypot(EX.vx, EX.vz);
-      if (spNow > 0.08) {
-        EX.phase += spNow * dt * 2.2;
-        pokeX = EX.x; pokeZ = EX.z; pokeStr = max(pokeStr, 0.85);
-      }
-      EX.x += EX.vx * dt;
-      EX.z += EX.vz * dt;
-      const bob = sin(EX.phase) * 0.032 * clamp(spNow / 3.5, 0, 1);
-      EX.y = mix(EX.y, terrainY(EX.x, EX.z) + 1.56 + bob, 1 - exp(-dt * 14.0));
-      F[CX] = EX.x; F[CY] = EX.y; F[CZ] = EX.z;
-      fovNow = mix(fovNow, 52, 1 - exp(-dt * 6.0));
-      focusDist = mix(focusDist, 9.5, 1 - exp(-dt * 5.0));
-    } else {
-      orbitYaw += dyw + dGyroX * 0.45;
-      orbitPit = clamp(orbitPit - dpt - dGyroY * 0.35, -0.75, 0.75);
-      EX.vx *= exp(-dt * 8.0);
-      EX.vz *= exp(-dt * 8.0);
-      const g = angleCamGoal(camIdx);
-      const kc = 1 - exp(-dt * 7.5);
-      F[CX] = mix(F[CX], g.cx, kc);
-      F[CY] = mix(F[CY], g.cy, kc);
-      F[CZ] = mix(F[CZ], g.cz, kc);
-      F[YAW] += wrapAngle(g.yaw - F[YAW]) * kc;
-      F[PIT] = mix(F[PIT], g.pit, kc);
-      fovNow = mix(fovNow, g.fov, kc);
-      focusDist = mix(focusDist, g.fDist, kc);
-    }
-  }
-
-  if (tickAudio) tickAudio(clamp(hypot(EX.vx, EX.vz) / 8 + (freeFly ? hypot(F[VX], F[VZ]) / 12 : 0), 0, 1));
-  render();
-
-  if (hud) {
-    hN++; hT += dtr / 1000;
-    if (hT > 0.25) {
-      const qName = ['Low', 'Med', 'High'][LV];
-      const timeLabel = realTimeClock ? 'Real-Time Clock [T]' : timePaused ? 'Paused [Space]' : '24h Timelapse [T]';
-      const fpsStr = hT > 0.01 && hN > 0 ? (hN / hT).toFixed(0) : '--';
-      info.textContent =
-        `${fmtClock(hours)} · ${phaseName(hours)} (${timeLabel})\n` +
-        `Camera [C]: ${camIdx + 1}/${ANGLES.length} ${ANGLES[camIdx].name}${freeFly ? ' · Free-Fly [F]' : ''}\n` +
-        `${fpsStr} fps · GPU ${F[GPU].toFixed(2)} ms · ${W}x${H} · ${AA}x MSAA · ${qName} [P]\n` +
-        `WASD/Arrows Walk Meadow · Shift Sprint · Drag Look/Stir Grass · Scroll Zoom\n` +
-        `C Angle (1-6) · T Real-Time / 24h · Space Pause · [ ] Scrub · 7-0 Presets · F Fly · M Audio · H HUD`;
-      hN = 0; hT = 0;
+function stirGrassAt(clientX, clientY) {
+  const ndc = new THREE.Vector3((clientX / max(cssW, 1)) * 2 - 1, 1 - (clientY / max(cssH, 1)) * 2, 0.5);
+  ndc.unproject(camera);
+  const dir = ndc.sub(camera.position).normalize();
+  for (let d = 1.5; d <= 26; d += 0.9) {
+    const px = camera.position.x + dir.x * d, py = camera.position.y + dir.y * d, pz = camera.position.z + dir.z * d;
+    if (py <= terrainY(px, pz) + 0.42) {
+      pokeX = px; pokeZ = pz; pokeStr = 1.0;
+      return;
     }
   }
 }
 
-// ---------------------------------------------------------------- unified pointer, touch, gyro & keyboard shortcuts
-const release = () => { kf = kb = kl = kr = ku = kd = ks = tBack = tFwd = 0; };
-let dragId = null, lastPX = 0, lastPY = 0;
-
 addEventListener('keydown', (e) => {
-  dismissHint();
-  sound();
+  dismissHint(); sound();
   switch (e.code) {
     case 'KeyW': case 'ArrowUp': kf = 1; break;
     case 'KeyS': case 'ArrowDown': kb = 1; break;
@@ -914,7 +583,7 @@ addEventListener('keydown', (e) => {
         else if (e.code >= 'Digit1' && e.code <= 'Digit6') selectAngle(e.code.charCodeAt(5) - 49, false);
         else if (e.code === 'Digit7') { realTimeClock = false; hours = 5.75; syncTimeBtn(); }
         else if (e.code === 'Digit8') { realTimeClock = false; hours = 12.5; syncTimeBtn(); }
-        else if (e.code === 'Digit9') { realTimeClock = false; hours = 18.15; syncTimeBtn(); }
+        else if (e.code === 'Digit9') { realTimeClock = false; hours = 16.5; syncTimeBtn(); }
         else if (e.code === 'Digit0') { realTimeClock = false; hours = 23.0; syncTimeBtn(); }
         else if (e.code === 'KeyT') {
           realTimeClock = !realTimeClock;
@@ -924,15 +593,10 @@ addEventListener('keydown', (e) => {
         else if (e.code === 'Space') { realTimeClock = false; timePaused = !timePaused; syncTimeBtn(); e.preventDefault(); }
         else if (e.code === 'KeyF') freeFly = !freeFly;
         else if (e.code === 'KeyM') mute();
-        else if (e.code === 'KeyH') {
-          hud = !hud;
-          info.className = hud ? 'on' : '';
-          if (hud) { hT = 1; hN = 0; }
-          syncHudBtn();
-        }
+        else if (e.code === 'KeyH') { hud = !hud; info.className = hud ? 'on' : ''; if (hud) { hT = 1; hN = 0; } syncHudBtn(); }
         else if (e.code === 'KeyP') { keep('earthly_lv', (LV + 2) % 3); location.reload(); }
         else if (e.code === 'KeyR') {
-          EX.x = initEx; EX.z = initEz; EX.y = terrainY(initEx, initEz) + 1.56; EX.vx = EX.vz = 0;
+          R.x = initRx; R.z = initRz; R.y = terrainY(initRx, initRz); R.yaw = 2.85; R.vx = R.vz = 0;
           selectAngle(0, false);
         }
       }
@@ -952,83 +616,219 @@ addEventListener('keyup', (e) => {
   }
 });
 
-function stirGrassAt(clientX, clientY) {
-  const ndcX = (clientX / max(innerWidth, 1)) * 2 - 1;
-  const ndcY = 1 - (clientY / max(innerHeight, 1)) * 2;
-  const yaw = F[YAW], pit = F[PIT];
-  const cp = cos(pit), sp = sin(pit), sy = sin(yaw), cy = cos(yaw);
-  const fx = sy * cp, fy = sp, fz = -cy * cp;
-  const rx = cy, ry = 0, rz = sy;
-  const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
-  const tanHalf = Math.tan(fovNow * (PI / 360)), aspect = (W || innerWidth) / (H || innerHeight);
-  let rdx = fx + rx * (ndcX * tanHalf * aspect) + ux * (ndcY * tanHalf);
-  let rdy = fy + ry * (ndcX * tanHalf * aspect) + uy * (ndcY * tanHalf);
-  let rdz = fz + rz * (ndcX * tanHalf * aspect) + uz * (ndcY * tanHalf);
-  const rl = hypot(rdx, rdy, rdz) || 1;
-  rdx /= rl; rdy /= rl; rdz /= rl;
-  for (let d = 2.0; d <= 26.0; d += 1.0) {
-    const px = F[CX] + rdx * d, py = F[CY] + rdy * d, pz = F[CZ] + rdz * d;
-    if (py <= terrainY(px, pz) + 0.45) {
-      pokeX = px; pokeZ = pz; pokeStr = 1.0;
-      return;
-    }
-  }
-}
-
 canvas.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 && e.pointerType === 'mouse') return;
-  dismissHint();
-  sound();
-  stirGrassAt(e.clientX, e.clientY);
-  dragId = e.pointerId;
-  lastPX = e.clientX;
-  lastPY = e.clientY;
+  dismissHint(); sound(); stirGrassAt(e.clientX, e.clientY);
+  dragId = e.pointerId; lastPX = e.clientX; lastPY = e.clientY;
   canvas.classList.add('grabbing');
   canvas.setPointerCapture?.(e.pointerId);
 });
 canvas.addEventListener('pointermove', (e) => {
   stirGrassAt(e.clientX, e.clientY);
-  if (document.pointerLockElement === canvas) {
-    mdx += e.movementX; mdy += e.movementY;
-  } else if (dragId === e.pointerId) {
-    mdx += e.clientX - lastPX;
-    mdy += e.clientY - lastPY;
-    lastPX = e.clientX;
-    lastPY = e.clientY;
+  if (document.pointerLockElement === canvas) { mdx += e.movementX; mdy += e.movementY; }
+  else if (dragId === e.pointerId) {
+    mdx += e.clientX - lastPX; mdy += e.clientY - lastPY;
+    lastPX = e.clientX; lastPY = e.clientY;
   }
 });
-const endDrag = (e) => {
-  if (dragId === e.pointerId) {
-    dragId = null;
-    canvas.classList.remove('grabbing');
-  }
-};
+const endDrag = (e) => { if (dragId === e.pointerId) { dragId = null; canvas.classList.remove('grabbing'); } };
 canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', endDrag);
 canvas.addEventListener('dblclick', () => {
   const p = canvas.requestPointerLock?.({ unadjustedMovement: true });
   if (p && p.catch) p.catch(() => canvas.requestPointerLock?.()).catch(() => {});
 });
-canvas.addEventListener('wheel', (e) => {
-  zoomMul = clamp(zoomMul * exp(e.deltaY * 0.001), 0.45, 2.2);
-}, { passive: true });
+canvas.addEventListener('wheel', (e) => { zoomMul = clamp(zoomMul * exp(e.deltaY * 0.001), 0.45, 2.2); }, { passive: true });
 addEventListener('blur', release);
-addEventListener('resize', resize);
 document.addEventListener('pointerlockchange', () => {
   if (!dead) body.className = document.pointerLockElement === canvas ? 'g p' : 'g';
 });
 
-// ---------------------------------------------------------------- boot directly into scene
+// ---- Main Frame Loop & Rendering Pipeline ----------------------------------
+const wrapAngle = (a) => ((a + PI) % TAU + TAU) % TAU - PI;
+const fmtClock = (hr) => {
+  const mTotal = Math.floor(((hr % 24 + 24) % 24) * 60);
+  return `${String(Math.floor(mTotal / 60)).padStart(2, '0')}:${String(mTotal % 60).padStart(2, '0')}`;
+};
+
+let shotName = qs.get('shot') || '', shotTaken = false, frameIdx = 0;
+let timeSec = 0, lastT = performance.now();
+
 selectAngle(camIdx, true);
-resize();
 
-await say('Lighting the 24-hour horizon…', 0.96, 260);
-keep('earthlyRoninLoad', 1);
-addEventListener('pagehide', () => keep('earthlyRoninLoad', ''));
+function frame(now) {
+  if (dead) return;
+  requestAnimationFrame(frame);
+  const dtr = now - lastT;
+  lastT = now;
+  const dt = min(max(dtr / 1000, 0.001), 0.1);
+  timeSec += dt;
+  U.uTime.value = timeSec;
 
-render();
-await Q.onSubmittedWorkDone();
-setTimeout(keep, 10000, 'earthlyRoninLoad', '');
+  if (tFwd - tBack !== 0) {
+    realTimeClock = false;
+    hours = ((hours + (tFwd - tBack) * 2.4 * dt) % 24 + 24) % 24;
+  } else if (realTimeClock) {
+    hours = nowRealHours();
+  } else if (!timePaused) {
+    hours = (hours + DAY_SPEED * dt) % 24;
+  }
+  applyClimate(hours);
 
+  // Smooth mouse & mobile gyro camera look
+  const kq = 1 - exp(-dt * 28);
+  lkx += mdx * 0.0024; lky += mdy * 0.0024; mdx = 0; mdy = 0;
+  const ax = lkx * kq, ay = lky * kq; lkx -= ax; lky -= ay; l2x += ax; l2y += ay;
+  const dyw = l2x * kq, dpt = l2y * kq; l2x -= dyw; l2y -= dpt;
+
+  const kg = 1 - exp(-dt * 8);
+  const nxtGX = gyroX + (gyroTargetX - gyroX) * kg, nxtGY = gyroY + (gyroTargetY - gyroY) * kg;
+  const dGyroX = nxtGX - gyroX, dGyroY = nxtGY - gyroY;
+  gyroX = nxtGX; gyroY = nxtGY;
+
+  const mf = kf - kb, mr = kr - kl, mu = ku - kd;
+  pokeStr *= exp(-dt * 2.5);
+
+  let focusDistNow = 6.2;
+  if (freeFly) {
+    camYaw += dyw + dGyroX * 0.45;
+    camPit = clamp(camPit - dpt - dGyroY * 0.35, -1.5, 1.5);
+    const sp = ks ? 16 : 6.0, k = 1 - exp(-dt * 6.0);
+    const sy = sin(camYaw), cy = cos(camYaw), cp = cos(camPit), spt = sin(camPit);
+    camVel.lerp(new THREE.Vector3((sy * cp * mf + cy * mr) * sp, (spt * mf + mu) * sp, (-cy * cp * mf + sy * mr) * sp), k);
+    camera.position.addScaledVector(camVel, dt);
+    camera.position.y = max(camera.position.y, terrainY(camera.position.x, camera.position.z) + 0.9);
+    R.walkBlend *= exp(-dt * 8.0); R.vx *= exp(-dt * 8.0); R.vz *= exp(-dt * 8.0);
+    focusDistNow = 12.0;
+  } else {
+    orbitYaw += dyw + dGyroX * 0.45;
+    orbitPit = clamp(orbitPit - dpt - dGyroY * 0.35, -0.75, 0.75);
+
+    const kR = 1 - exp(-dt * 9.0);
+    let moveX = sin(camYaw) * mf + cos(camYaw) * mr;
+    let moveZ = -cos(camYaw) * mf + sin(camYaw) * mr;
+    const mag = hypot(moveX, moveZ), targetSp = ks ? 7.8 : 3.4;
+    if (mag > 0.01) {
+      moveX /= mag; moveZ /= mag;
+      R.vx += (moveX * targetSp - R.vx) * kR;
+      R.vz += (moveZ * targetSp - R.vz) * kR;
+    } else {
+      R.vx += -R.vx * kR; R.vz += -R.vz * kR;
+    }
+    const rSpeed = hypot(R.vx, R.vz);
+    if (rSpeed > 0.06) {
+      R.yaw += wrapAngle(atan2(R.vx, R.vz) - R.yaw) * (1 - exp(-dt * 9.5));
+      R.walkPhase += rSpeed * dt * 1.65;
+      pokeX = R.x; pokeZ = R.z; pokeStr = max(pokeStr, 0.95);
+    }
+    R.walkBlend += ((qs.has('walk') ? 1 : clamp(rSpeed / 2.8, 0, 1)) - R.walkBlend) * (1 - exp(-dt * 12.0));
+    R.x += R.vx * dt; R.z += R.vz * dt;
+    R.y = terrainY(R.x, R.z) - 0.02;
+
+    const g = angleGoal(camIdx);
+    const kc = 1 - exp(-dt * 7.5);
+    camera.position.lerp(new THREE.Vector3(g.cx, g.cy, g.cz), kc);
+    camYaw += wrapAngle(g.yaw - camYaw) * kc;
+    camPit = mixVal(camPit, g.pit, kc);
+    fovNow = mixVal(fovNow, g.fov, kc);
+    focusDistNow = g.fDist;
+  }
+
+  // Apply Camera Matrix & Sky InvVP
+  const cp = cos(camPit), sp = sin(camPit), sy = sin(camYaw), cy = cos(camYaw);
+  const lookAt = new THREE.Vector3(camera.position.x + sy * cp, camera.position.y + sp, camera.position.z - cy * cp);
+  camera.fov = fovNow;
+  camera.lookAt(lookAt);
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  invVP.copy(camera.projectionMatrix).multiply(camera.matrixWorldInverse).invert();
+
+  // Update Rigged SkinnedMesh Samurai
+  samurai.mesh.position.set(R.x, R.y, R.z);
+  samurai.mesh.rotation.y = R.yaw;
+  const slopeFwd = clamp(terrainY(R.x + sin(R.yaw) * 0.6, R.z + cos(R.yaw) * 0.6) - terrainY(R.x, R.z), -0.35, 0.35);
+  const localGust = 0.35 + 0.65 * (0.5 + 0.5 * sin(timeSec * 1.1));
+  updateSamuraiRig(samurai, dt, timeSec, R.walkPhase, R.walkBlend, slopeFwd, localGust);
+
+  // Sync Shared Spatial Uniforms
+  U.uFocusXZ.value.set(R.x, R.z);
+  U.uDynBounds.value.set(R.x - 48, R.z - 48, 96, 96);
+  U.uPoke.value.set(pokeX, pokeZ, pokeStr);
+  dynShadowMat.uniforms.uSamurai.value.set(R.x, R.z, R.yaw);
+
+  updateAudio(clamp(hypot(R.vx, R.vz) / 7 + (freeFly ? camVel.length() / 12 : 0), 0, 1));
+
+  // Pass 1: Dynamic Samurai Shadow RT
+  renderer.setRenderTarget(dynShadowRT);
+  renderer.render(dynShadowMesh, quadCam);
+
+  // Pass 2: Main HDR Scene RT (Terrain, Rigged Samurai, Grass, Daisies, Birds, Sky & Volumetric Clouds)
+  renderer.setRenderTarget(sceneRT);
+  renderer.clear(true, true, false);
+  renderer.render(scene, camera);
+
+  // Pass 3: CoC & 16-tap Bokeh DoF
+  cocMesh.material.uniforms.uFocusDist.value = focusDistNow;
+  renderer.setRenderTarget(cocRT);
+  renderer.render(cocMesh, quadCam);
+
+  bokehMesh.material.uniforms.uTexel.value.set(1 / cocRT.width, 1 / cocRT.height);
+  renderer.setRenderTarget(dofRT);
+  renderer.render(bokehMesh, quadCam);
+
+  // Pass 4: 5-Level Bloom Downsample & Upsample
+  let prev = cocRT;
+  for (let i = 0; i < 5; i++) {
+    bloomDownMesh.material.uniforms.uSrc.value = prev.texture;
+    bloomDownMesh.material.uniforms.uTexel.value.set(1 / prev.width, 1 / prev.height);
+    bloomDownMesh.material.uniforms.uThreshold.value = i === 0 ? 1.15 : 0.0;
+    renderer.setRenderTarget(bloomDownRTs[i]);
+    renderer.render(bloomDownMesh, quadCam);
+    prev = bloomDownRTs[i];
+  }
+  let upSrc = bloomDownRTs[4];
+  for (let i = 0; i < 4; i++) {
+    const base = bloomDownRTs[3 - i];
+    bloomUpMesh.material.uniforms.uSrc.value = upSrc.texture;
+    bloomUpMesh.material.uniforms.uBase.value = base.texture;
+    bloomUpMesh.material.uniforms.uTexel.value.set(1 / upSrc.width, 1 / upSrc.height);
+    renderer.setRenderTarget(bloomUpRTs[i]);
+    renderer.render(bloomUpMesh, quadCam);
+    upSrc = bloomUpRTs[i];
+  }
+
+  // Pass 5: Final ACES + Cool Shadow Grade + Vignette -> Screen
+  finalMesh.material.uniforms.uAspect.value.set(viewW / viewH, 1);
+  renderer.setRenderTarget(null);
+  renderer.render(finalMesh, quadCam);
+
+  if (shotName && !shotTaken && frameIdx >= 8) {
+    shotTaken = true;
+    canvas.toBlob(async (blob) => {
+      if (blob) await fetch('/__shot?name=' + encodeURIComponent(shotName), { method: 'POST', body: blob });
+      document.title = 'SHOT DONE';
+    }, 'image/png');
+  }
+  frameIdx++;
+
+  if (hud) {
+    hN++; hT += dtr / 1000;
+    if (hT > 0.25) {
+      const qName = ['Low', 'Med', 'High'][LV];
+      const timeLabel = realTimeClock ? 'Real-Time Clock [T]' : timePaused ? 'Paused [Space]' : '24h Timelapse [T]';
+      const fpsStr = hT > 0.01 && hN > 0 ? (hN / hT).toFixed(0) : '--';
+      info.textContent =
+        `${fmtClock(hours)} · ${phaseName(hours)} (${timeLabel})\n` +
+        `Camera [C]: ${camIdx + 1}/${ANGLES.length} ${ANGLES[camIdx].name}${freeFly ? ' · Free-Fly [F]' : ''}\n` +
+        `${fpsStr} fps · ${viewW}x${viewH} · WebGL2 HDR Three.js · ${qName} [P]\n` +
+        `WASD Walk Rigged Samurai · Shift Sprint · Sweep/Drag Look · Scroll Zoom\n` +
+        `C Angle (1-6) · T Real-Time / 24h · Space Pause · [ ] Scrub · 7-0 Presets · F Fly · M Audio · H HUD`;
+      hN = 0; hT = 0;
+    }
+  }
+}
+
+// Dismiss preloader cleanly on first rendered frame
+$('b').style.transform = 'scaleX(1)';
 body.className = 'g';
-requestAnimationFrame((t) => { F[LAST] = t; requestAnimationFrame(frame); });
+requestAnimationFrame((t) => { lastT = t; requestAnimationFrame(frame); });

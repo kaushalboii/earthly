@@ -1,6 +1,9 @@
 // ============================================================================
-// procedural audio: windswept grass, deep low drone, Hirajoshi pentatonic shimmer
+// Procedural Web Audio: windswept meadow grass, low drone, Hirajoshi chimes
 // ============================================================================
+const { exp, pow, random: rnd } = Math;
+const rr = (a, b) => a + (b - a) * rnd();
+
 let AC, OUT, muted = false;
 const VOL = 0.72;
 
@@ -105,7 +108,7 @@ function sound() {
   if (AC.state === 'suspended' && !document.hidden) AC.resume();
   notifyAudio();
 }
-const mute = () => {
+function mute() {
   if (!AC) {
     muted = false;
     sound();
@@ -115,7 +118,12 @@ const mute = () => {
   if (AC.state === 'suspended' && !muted) AC.resume();
   if (OUT) OUT.gain.setTargetAtTime(muted ? 0 : VOL, AC.currentTime, 0.08);
   notifyAudio();
-};
+}
+function updateAudio(speed01) {
+  if (tickAudio) tickAudio(speed01);
+}
 document.addEventListener('visibilitychange', () => {
   if (AC) document.hidden ? AC.suspend() : AC.resume();
 });
+
+export { sound, mute, updateAudio, onAudioState };
