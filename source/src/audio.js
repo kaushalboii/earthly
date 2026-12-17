@@ -206,12 +206,41 @@ const AudioEngine = (() => {
     o.start(t); o.stop(t + 0.3);
   }
 
-  function setSail(amount) {
+  function setRepair(amount) {
     if (!ac || !sailGain) return;
     const t = ac.currentTime;
     const a = clamp(amount, 0, 1);
-    sailGain.gain.setTargetAtTime(muted ? 0 : a * 0.032, t, 0.04);
-    sailOsc.frequency.setTargetAtTime(160 + a * 240, t, 0.04);
+    sailGain.gain.setTargetAtTime(muted ? 0 : a * 0.042, t, 0.04);
+    sailOsc.frequency.setTargetAtTime(196 + a * 340, t, 0.04);
+  }
+
+  function playBootSuccess(panVal = 0) {
+    setRepair(0);
+    if (!ac || muted || ac.state !== 'running') return;
+    const t = ac.currentTime;
+    const notes = [329.63, 493.88, 659.25, 739.99];
+    notes.forEach((f, i) => {
+      const start = t + i * 0.075;
+      const pan = ac.createStereoPanner();
+      pan.pan.value = clamp(panVal, -0.8, 0.8);
+      pan.connect(master); pan.connect(wet);
+      const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = f;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0005, start);
+      g.gain.linearRampToValueAtTime(0.045, start + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0002, start + 1.35);
+      o.connect(g); g.connect(pan);
+      o.start(start); o.stop(start + 1.4);
+    });
+  }
+
+  function playAlivePing(panVal = 0) {
+    if (!ac || muted || ac.state !== 'running') return;
+    const t = ac.currentTime;
+    [587.33, 880.0].forEach((f, i) => {
+      const start = t + i * 0.09;
+      playChime(f, 0.032, panVal);
+    });
   }
 
   function setReentry(heat) {
@@ -263,7 +292,7 @@ const AudioEngine = (() => {
 
   return {
     unlock, toggleMute, update,
-    playGrab, setTether, playRelease, setSail, setReentry, playBurnup, playSweepSparkle,
+    playGrab, setTether, playRelease, setRepair, playBootSuccess, playAlivePing, setReentry, playBurnup, playSweepSparkle,
     onStateChange(fn) {
       listeners.add(fn);
       fn({ ready, active: active && !muted, muted });

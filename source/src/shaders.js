@@ -325,12 +325,12 @@ void main() {
 }
 `;
 
-// ---- Hero Spacecraft & Debris Shader (PBR + Gold Foil + Solar Grid + Heat) -
+// ---- Hero Spacecraft & Debris Shader (PBR + Gold Foil + Solar + Beacons + Repair Scan)
 const DEBRIS_VS = /*glsl*/`#version 300 es
 layout(location=0) in vec3 aPos;
 layout(location=1) in vec3 aNor;
 layout(location=2) in vec3 aCol;
-layout(location=3) in float aMat; // 0=alu, 1=gold foil, 2=solar, 3=dark, 4=drag sail
+layout(location=3) in float aMat; // 0=alu, 1=gold foil, 2=solar, 3=dark, 4=gold sail, 5=cyan beacon/ion, 6=amber beacon/optics
 
 uniform mat4 uVP;
 uniform mat4 uModel;
@@ -359,6 +359,9 @@ uniform vec3 uSunDir;
 uniform float uHeat;
 uniform vec3 uVelDir;
 uniform float uHighlight;
+uniform float uRepair;     // 0..1 active nanite repair sweep
+uniform float uAlive;      // 0..1 restored operational state
+uniform float uSeed;
 uniform float uTime;
 
 in vec3 vW;
@@ -368,49 +371,64 @@ in vec3 vCol;
 in float vMat;
 layout(location = 0) out vec4 outColor;
 
-float hash31(vec3 p) {
-  p = fract(p * 0.1031);
-  p += dot(p, p.yzx + 33.33);
-  return fract((p.x + p.y) * p.z);
-}
-
 void main() {
   vec3 N = normalize(vN);
   vec3 V = normalize(uCamPos - vW);
-  if (dot(N, V) < 0.0 && vMat > 3.5) N = -N;
+  if (dot(N, V) < 0.0 && vMat > 3.5 && vMat < 4.5) N = -N;
 
   // Crinkled Kapton gold foil normal perturbation
-  if (vMat > 0.5 && vMat < 1.5 || vMat > 3.5) {
+  if ((vMat > 0.5 && vMat < 1.5) || (vMat > 3.5 && vMat < 4.5)) {
     float c1 = sin(vLocal.x * 38.0 + vLocal.y * 29.0) * cos(vLocal.z * 34.0);
     float c2 = sin(vLocal.y * 55.0 - vLocal.z * 42.0);
     N = normalize(N + vec3(c1, c2, c1 - c2) * 0.14);
   }
 
   vec3 alb = vCol;
-  float rough = 0.28;
-  float metal = 0.78;
+  float rough = 0.24;
+  float metal = 0.80;
   if (vMat > 1.5 && vMat < 2.5) {
-    // Solar cell grid lines
-    vec2 g = abs(fract(vLocal.xz * 7.5 + 0.5) - 0.5);
-    float line = smoothstep(0.05, 0.09, min(g.x, g.y));
-    alb = mix(vec3(0.55, 0.62, 0.72), alb, line);
-    rough = 0.16; metal = 0.35;
+    // Detailed photovoltaic grid + busbars + subtle alive power shimmer
+    vec2 g = abs(fract(vLocal.xz * 8.0 + 0.5) - 0.5);
+    float line = smoothstep(0.045, 0.085, min(g.x, g.y));
+    float sub = smoothstep(0.02, 0.04, abs(fract(vLocal.x * 24.0) - 0.5));
+    alb = mix(vec3(0.62, 0.70, 0.82), alb, line * (0.75 + 0.25 * sub));
+    rough = 0.14; metal = 0.38;
   } else if (vMat > 2.5 && vMat < 3.5) {
-    rough = 0.65; metal = 0.25;
+    rough = 0.62; metal = 0.25;
   }
 
   float ndl = max(dot(N, uSunDir), 0.0);
   vec3 H = normalize(uSunDir + V);
   float ndh = max(dot(N, H), 0.0);
-  float spec = pow(ndh, mix(86.0, 18.0, rough)) * mix(0.6, 2.2, metal);
+  float spec = pow(ndh, mix(96.0, 18.0, rough)) * mix(0.65, 2.4, metal);
   float fres = pow(1.0 - max(dot(N, V), 0.0), 3.2);
 
   // Earthshine blue bounce from planet below
-  vec3 earthBounce = vec3(0.14, 0.32, 0.68) * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0) * 0.75;
-  vec3 col = alb * (ndl * 2.4 + 0.06) + mix(vec3(1.0), alb, metal) * spec * 1.35 + alb * earthBounce;
+  vec3 earthBounce = vec3(0.16, 0.35, 0.72) * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0) * 0.78;
+  vec3 col = alb * (ndl * 2.45 + 0.06) + mix(vec3(1.0), alb, metal) * spec * 1.4 + alb * earthBounce;
 
-  // Hover / tether highlight rim
-  col += vec3(0.35, 0.85, 1.25) * fres * uHighlight * 1.25;
+  // Emissive operational beacons, lit portholes, telescope optics & ion ring
+  if (vMat > 4.5 && vMat < 5.5) {
+    float blink = 0.55 + 0.45 * sin(uTime * 4.2 + uSeed * 9.0);
+    float pulse = mix(0.25, 1.0, max(uAlive, uRepair));
+    col += vec3(0.32, 1.45, 2.4) * (0.6 + 1.8 * blink) * pulse;
+  } else if (vMat > 5.5) {
+    float blink = 0.6 + 0.4 * cos(uTime * 3.1 + uSeed * 6.0);
+    float pulse = mix(0.3, 1.0, max(uAlive, uRepair));
+    col += vec3(2.4, 1.35, 0.38) * (0.7 + 1.5 * blink) * pulse;
+  }
+
+  // Hover / grab highlight rim
+  col += vec3(0.35, 0.85, 1.25) * fres * uHighlight * 1.15;
+
+  // Nanite holographic repair scan sweep (moves along spacecraft during long-press)
+  if (uRepair > 0.01 && uRepair < 0.995) {
+    float scanCoord = vLocal.y + vLocal.x * 0.45;
+    float wavePos = mix(-1.2, 1.2, fract(uRepair * 2.2));
+    float band = exp(-pow((scanCoord - wavePos) * 4.5, 2.0));
+    vec3 scanCol = mix(vec3(0.28, 1.65, 2.4), vec3(2.2, 1.7, 0.55), uRepair);
+    col += scanCol * (band * 1.9 + fres * 0.85) * sin(min(1.0, uRepair * 4.0) * 1.57);
+  }
 
   // Re-entry blackbody thermal plasma heating on leading face
   if (uHeat > 0.01) {
@@ -421,7 +439,7 @@ void main() {
     col += glow * pow(h, 1.3) * 1.4;
   }
 
-  outColor = vec4(col, vMat > 3.5 ? 0.88 : 1.0);
+  outColor = vec4(col, (vMat > 3.5 && vMat < 4.5) ? 0.90 : 1.0);
 }
 `;
 
@@ -517,14 +535,16 @@ void main() {
     }
   }
 
-  // 2. Volumetric Ionized Re-entry Plasma Plumes & Shooting-Star Wakes
+  // 2. Volumetric Ionized Re-entry Plasma Plumes & Active Ion Thruster Wakes
   for (int o = 0; o < 24; o++) {
     if (o >= uCount || alpha > 0.96) break;
     vec4 P = texelFetch(uFxData, ivec2(o, 0), 0);
     vec4 V = texelFetch(uFxData, ivec2(o, 1), 0);
-    float heat = V.w;
+    float rawHeat = V.w;
+    float isIon = rawHeat < 0.0 ? 1.0 : 0.0;
+    float heat = abs(rawHeat);
     if (heat < 0.02) continue;
-    vec3 trailEnd = P.xyz - V.xyz * (P.w * (2.5 + heat * 9.5));
+    vec3 trailEnd = P.xyz - V.xyz * (P.w * (isIon > 0.5 ? (1.4 + heat * 3.2) : (2.5 + heat * 9.5)));
     vec3 mid = mix(P.xyz, trailEnd, 0.5);
     float boundR = P.w * (3.2 + heat * 5.5);
     float t0, t1;
@@ -538,15 +558,17 @@ void main() {
           vec3 p = ro + rd * t;
           vec3 pa = p - P.xyz, ba = trailEnd - P.xyz;
           float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-4), 0.0, 1.0);
-          float rad = mix(P.w * 0.55, P.w * 0.12, h);
+          float rad = mix(P.w * (isIon > 0.5 ? 0.24 : 0.55), P.w * 0.08, h);
           float d = length(pa - ba * h) - rad;
           if (d < P.w * 1.4) {
             float n = texture(uNoise, p * 0.28 + V.xyz * uTime * 1.4).r;
-            float dens = exp(-max(d, 0.0) * 2.2) * (1.0 - h * 0.85) * (0.45 + 0.9 * n) * heat;
-            vec3 pc = mix(vec3(2.8, 1.15, 0.35), vec3(0.95, 0.55, 1.25), h * 0.65);
-            pc = mix(pc, vec3(4.2, 3.6, 2.8), smoothstep(0.5, 1.0, heat) * (1.0 - h));
+            float dens = exp(-max(d, 0.0) * (isIon > 0.5 ? 3.8 : 2.2)) * (1.0 - h * 0.85) * (0.45 + 0.9 * n) * heat;
+            vec3 fireCol = mix(vec3(2.8, 1.15, 0.35), vec3(0.95, 0.55, 1.25), h * 0.65);
+            fireCol = mix(fireCol, vec3(4.2, 3.6, 2.8), smoothstep(0.5, 1.0, heat) * (1.0 - h));
+            vec3 ionCol = mix(vec3(0.35, 1.85, 3.2), vec3(0.22, 0.55, 1.8), h);
+            vec3 pc = mix(fireCol, ionCol, isIon);
             float aStep = clamp(dens * ds * 0.9, 0.0, 0.6);
-            col += (1.0 - alpha) * pc * aStep * 1.8;
+            col += (1.0 - alpha) * pc * aStep * (isIon > 0.5 ? 1.5 : 1.8);
             depthAcc += (1.0 - alpha) * t * aStep;
             alpha = clamp(alpha + aStep, 0.0, 1.0);
           }

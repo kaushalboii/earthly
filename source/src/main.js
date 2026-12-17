@@ -154,7 +154,7 @@ function makeDebrisVAO(mesh) {
   return { vao, count: mesh.idx.length };
 }
 const debrisVAOs = buildDebrisArchetypes().map(makeDebrisVAO);
-const sailVAO = makeDebrisVAO(buildDragSailMesh());
+const repairVAOs = buildRepairModules().map(makeDebrisVAO);
 
 const microGeo = buildMicroShardMesh();
 const microInst = buildMicroDebrisInstances(MICRO_COUNT);
@@ -270,7 +270,7 @@ gyroBtn.addEventListener('click', async (e) => {
 });
 controlsEl.append(gyroBtn, soundBtn);
 
-const hintTimer = setTimeout(() => { if (!world.hasSweptOnce) hintEl.classList.add('show'); }, 1500);
+const hintTimer = setTimeout(() => { if (!world.hasInteracted) hintEl.classList.add('show'); }, 1500);
 const dismissHint = () => { clearTimeout(hintTimer); hintEl.classList.remove('show'); };
 
 // ---- Camera & Pointer Interaction ------------------------------------------
@@ -428,19 +428,30 @@ function frame(now) {
     gl.uniform3f(progDebris.u.uVelDir, d.vx / vl, d.vy / vl, d.vz / vl);
     const hl = (world.hoverDebris === d || (world.grab && world.grab.d === d)) ? 1 : 0;
     gl.uniform1f(progDebris.u.uHighlight, hl);
+    gl.uniform1f(progDebris.u.uRepair, d.repair);
+    gl.uniform1f(progDebris.u.uAlive, d.alive);
+    gl.uniform1f(progDebris.u.uSeed, d.seed);
     const vao = debrisVAOs[d.type];
     gl.bindVertexArray(vao.vao);
     gl.drawElements(gl.TRIANGLES, vao.count, gl.UNSIGNED_SHORT, 0);
 
-    if (d.sail > 0.02) {
-      gl.disable(gl.CULL_FACE);
-      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      const ss = d.scale * (0.1 + 1.45 * d.sail);
-      mat4FromEulerPos(d.x, d.y, d.z, d.rx, d.ry, d.rz, ss, ss, ss, MODEL_MAT);
+    // Unique restoration module per archetype (blooms smoothly as repair 0 -> 1)
+    const modAmt = max(d.repair, d.alive);
+    if (modAmt > 0.02) {
+      const easeMod = smoothstep(0.05, 1.0, modAmt);
+      const ms = d.scale * (0.05 + 0.95 * easeMod);
+      mat4FromEulerPos(d.x, d.y, d.z, d.rx, d.ry, d.rz, ms, ms, ms, MODEL_MAT);
       gl.uniformMatrix4fv(progDebris.u.uModel, false, MODEL_MAT);
-      gl.bindVertexArray(sailVAO.vao);
-      gl.drawElements(gl.TRIANGLES, sailVAO.count, gl.UNSIGNED_SHORT, 0);
-      gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE);
+      if (d.type === 3) {
+        gl.disable(gl.CULL_FACE);
+        gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      }
+      const rVao = repairVAOs[d.type];
+      gl.bindVertexArray(rVao.vao);
+      gl.drawElements(gl.TRIANGLES, rVao.count, gl.UNSIGNED_SHORT, 0);
+      if (d.type === 3) {
+        gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE);
+      }
     }
   }
 
@@ -471,11 +482,18 @@ function frame(now) {
   fxDataArr.fill(0);
   let fxCount = 0;
   for (const d of world.debris) {
-    if (d.heat > 0.02 && fxCount < 24) {
+    if (fxCount >= 24) break;
+    if (d.heat > 0.02) {
       const i0 = fxCount * 4, i1 = (128 + fxCount) * 4;
       fxDataArr[i0] = d.x; fxDataArr[i0 + 1] = d.y; fxDataArr[i0 + 2] = d.z; fxDataArr[i0 + 3] = d.radius;
       const vl = hypot(d.vx, d.vy, d.vz) || 1;
       fxDataArr[i1] = d.vx / vl; fxDataArr[i1 + 1] = d.vy / vl; fxDataArr[i1 + 2] = d.vz / vl; fxDataArr[i1 + 3] = d.heat;
+      fxCount++;
+    } else if (d.state === 'alive' && d.type === 1) {
+      // Restored Orbital Tug emits continuous cool sapphire Ion Thruster plume behind engine bell (-X)
+      const i0 = fxCount * 4, i1 = (128 + fxCount) * 4;
+      fxDataArr[i0] = d.x - 0.85 * d.scale; fxDataArr[i0 + 1] = d.y; fxDataArr[i0 + 2] = d.z; fxDataArr[i0 + 3] = d.radius;
+      fxDataArr[i1] = 1.0; fxDataArr[i1 + 1] = 0.0; fxDataArr[i1 + 2] = 0.0; fxDataArr[i1 + 3] = -0.82;
       fxCount++;
     }
   }
