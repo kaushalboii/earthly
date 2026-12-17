@@ -1,285 +1,325 @@
 // ============================================================================
-// procedural world: infinite terrain grid, articulated Samurai, Moyogi bonsai, wrapping grass
+// Orbital World: Procedural Spacecraft Meshes, Micro-Debris, Tether & Re-entry
 // ============================================================================
-const TERRAIN_STEP = 2.6;
-const TILE_HI = 52;
-const TILE_LO = 92;
-const BONSAI_BASE = [-10.8, -15.4];
+const SUN_DIR = (() => {
+  const x = -0.64, y = 0.14, z = -0.755;
+  const inv = 1 / hypot(x, y, z);
+  return [x * inv, y * inv, z * inv];
+})();
 
-function buildTerrainMesh() {
-  // Grid snaps in TERRAIN_STEP increments around the camera/player so terrain extends infinitely with zero vertex swim
-  const NX = 240, NZ = 240;
-  const halfX = (NX * TERRAIN_STEP) * 0.5;
-  const halfZ = (NZ * TERRAIN_STEP) * 0.5;
-  const nv = (NX + 1) * (NZ + 1);
-  const vb = new Float32Array(nv * 8);
-  const ib = new Uint32Array(NX * NZ * 6);
+function buildDebrisArchetypes() {
+  // 0: Defunct Gold-Foil Satellite with Dish & Torn Solar Wing
+  const sat = new MeshPack();
+  sat.addLathe([[0.32, 0.28], [0.28, 0.34], [-0.28, 0.34], [-0.32, 0.28]], 8, 0.96, 0.72, 0.22, 1); // gold foil bus
+  sat.addLathe([[0.50, 0.22], [0.38, 0.08], [0.32, 0.05]], 12, 0.82, 0.85, 0.90, 0, 0.3, 0, 0); // dish
+  sat.addBox(0, 0.52, 0, 0.015, 0.14, 0.015, 0.9, 0.9, 0.92, 0, 0.3, 0, 0); // feed horn
+  sat.addBox(0.95, 0.0, 0.0, 0.58, 0.018, 0.26, 0.08, 0.16, 0.38, 2, 0.25, 0, 0.04); // intact solar wing
+  sat.addBox(0.36, 0.0, 0.0, 0.14, 0.02, 0.03, 0.78, 0.8, 0.84, 0); // yoke
+  sat.addBox(-0.62, 0.02, 0.04, 0.28, 0.018, 0.22, 0.08, 0.16, 0.38, 2, -0.35, 0.2, -0.22); // bent broken wing
+  sat.addBox(-0.34, 0.0, 0.0, 0.12, 0.02, 0.03, 0.78, 0.8, 0.84, 0);
 
-  let vi = 0;
-  for (let iz = 0; iz <= NZ; iz++) {
-    const z = -halfZ + iz * TERRAIN_STEP;
-    for (let ix = 0; ix <= NX; ix++) {
-      const x = -halfX + ix * TERRAIN_STEP;
-      vb[vi++] = x; vb[vi++] = 0; vb[vi++] = z;
-      vb[vi++] = 0; vb[vi++] = 1; vb[vi++] = 0;
-      vb[vi++] = 0; vb[vi++] = 0;
-    }
-  }
-  let ii = 0, row = NX + 1;
-  for (let iz = 0; iz < NZ; iz++) {
-    for (let ix = 0; ix < NX; ix++) {
-      const a = iz * row + ix;
-      ib[ii++] = a; ib[ii++] = a + row; ib[ii++] = a + row + 1;
-      ib[ii++] = a; ib[ii++] = a + row + 1; ib[ii++] = a + 1;
-    }
-  }
-  return { vb, ib, ni: ib.length };
+  // 1: Spent Rocket Upper Stage + Bell Nozzle
+  const stage = new MeshPack();
+  stage.addLathe([
+    [0.72, 0.22], [0.64, 0.28], [0.15, 0.28], [0.12, 0.29],
+    [-0.36, 0.29], [-0.42, 0.26], [-0.45, 0.16],
+  ], 16, 0.86, 0.87, 0.89, 0); // white/alu tank
+  stage.addLathe([[0.22, 0.295], [-0.04, 0.295]], 16, 0.95, 0.70, 0.20, 1); // gold foil band
+  stage.addLathe([[-0.45, 0.10], [-0.62, 0.17], [-0.82, 0.25]], 16, 0.18, 0.19, 0.22, 3); // charred nozzle
+  stage.addBox(0.29, 0.1, 0, 0.025, 0.42, 0.025, 0.7, 0.72, 0.76, 0); // raceway
+
+  // 2: Torn Solar Panel Array + Truss
+  const wing = new MeshPack();
+  wing.addBox(0, 0, 0, 0.82, 0.018, 0.34, 0.07, 0.15, 0.36, 2);
+  wing.addBox(0, 0, 0.35, 0.84, 0.025, 0.02, 0.78, 0.8, 0.85, 0);
+  wing.addBox(0, 0, -0.35, 0.84, 0.025, 0.02, 0.78, 0.8, 0.85, 0);
+  wing.addBox(-0.88, -0.05, 0, 0.18, 0.025, 0.03, 0.8, 0.82, 0.86, 0, 0, 0, 0.32);
+
+  // 3: Fairing Shard / Astronaut Tool Fragment
+  const shard = new MeshPack();
+  shard.addBox(0, 0, 0, 0.36, 0.035, 0.28, 0.84, 0.85, 0.88, 0, 0.12, 0.2, -0.1);
+  shard.addBox(0.18, 0.06, 0.08, 0.22, 0.022, 0.14, 0.96, 0.72, 0.22, 1, -0.25, 0.4, 0.15);
+  shard.addBox(-0.22, -0.03, -0.12, 0.16, 0.03, 0.03, 0.85, 0.22, 0.18, 0, 0.4, 0.1, 0.3);
+
+  return [sat.finish(), stage.finish(), wing.finish(), shard.finish()];
 }
 
-// First-website iconic Ronin Samurai aligned properly: wide Kasa hat, matte flowing Haori cloak (zero cap ring),
-// articulated striding Hakama legs & arms, and crisp shoulder-to-hip diagonal Katana & Tsuba.
-function buildRonin() {
-  const m = new MeshBuilder();
-
-  // 1. Classic wide woven-bamboo Kasa conical hat (r = 0.49m, centered & seated cleanly over brow)
-  m.lathe(0, 1.60, 0.015, [
-    [0.001,  0.245, 0],
-    [0.022,  0.236, 0],
-    [0.030,  0.215, 0],
-    [0.020,  0.200, 0],
-    [0.135,  0.132, 0],
-    [0.285,  0.042, 0],
-    [0.435, -0.044, 0],
-    [0.490, -0.078, 0],
-    [0.495, -0.086, 0],
-    [0.465, -0.090, 0],
-    [0.375, -0.070, 0],
-    [0.160, -0.008, 0],
-    [0.001,  0.036, 0],
-  ], 56, 1, 0.055, 0.0, 1.0, 1.02, 0.018, 30);
-
-  // 2. Sculpted Head & Neck tucked cleanly inside hat cavity & high kimono collar (mat = 8)
-  m.lathe(0, 0, 0.015, [
-    [0.001, 1.68, 0],
-    [0.072, 1.62, 0],
-    [0.080, 1.55, 0],
-    [0.072, 1.49, 0],
-    [0.056, 1.44, 0],
-    [0.048, 1.39, 0],
-    [0.001, 1.37, 0],
-  ], 24, 8, 0.0, 0.0, 0.88, 1.04);
-
-  // 3. Flowing Haori Cloak & Kimono Torso (mat = 2, clean tunic hem at y=0.72 with dark downward seam, zero grey bottom cap)
-  m.lathe(0, 0, 0, [
-    [0.068, 1.44, 0.00], // high kimono collar wrapping neck cleanly
-    [0.178, 1.39, 0.02], // natural cloak shoulders
-    [0.210, 1.28, 0.10], // chest drape
-    [0.188, 1.05, 0.20], // cinched waist
-    [0.205, 0.94, 0.25], // obi sash contour
-    [0.215, 0.80, 0.36], // upper haori coat flare
-    [0.220, 0.72, 0.44], // clean tunic hem
-    [0.185, 0.71, 0.30], // downward-facing shadow seam (no bright inner disk)
-    [0.001, 0.71, 0.15],
-  ], 40, 2, 0.0, 0.0, 1.08, 0.78, 0.012, 12);
-
-  // 4. Emerging Kimono Sleeves & Hands (mat = 6, rooted smoothly inside cloak shoulders)
-  m.tube([
-    [-0.165, 1.33,  0.02, 0.058],
-    [-0.205, 1.18,  0.04, 0.065],
-    [-0.210, 1.04,  0.11, 0.050],
-    [-0.192, 0.96,  0.18, 0.030],
-  ], 12, 6, -1.0, -1.0);
-  m.limb(-0.192, 0.96, 0.175, -0.188, 0.94, 0.235, 0.027, 0.021, 10, 6, -2.0);
-
-  m.tube([
-    [0.165, 1.33,  0.02, 0.058],
-    [0.205, 1.18,  0.02, 0.065],
-    [0.208, 1.02,  0.05, 0.048],
-    [0.198, 0.88,  0.09, 0.028],
-  ], 12, 6, 1.0, 1.0);
-  m.limb(0.198, 0.88, 0.09, 0.194, 0.81, 0.105, 0.026, 0.020, 10, 6, 2.0);
-
-  // 5. Articulated Striding Hakama Legs, Tied Calf Wraps & Sandals visible below the flowing cloak (mat = 4)
-  for (const side of [-1, 1]) {
-    const sx = side * 0.098;
-    const mask = side < 0 ? 1.0 : -1.0;
-    const zOff = side < 0 ? 0.025 : -0.025;
-    m.tube([
-      [sx, 0.94,  0.00 + zOff * 0.2, 0.112],
-      [sx, 0.72,  0.02 + zOff * 0.5, 0.122],
-      [sx, 0.50,  0.035 + zOff * 0.8, 0.102],
-      [sx, 0.36,  0.01 + zOff,       0.054],
-      [sx, 0.18, -0.01 + zOff,       0.045],
-      [sx, 0.06,  0.00 + zOff,       0.038],
-      [sx, 0.026, 0.08 + zOff,       0.038],
-      [sx, 0.020, 0.16 + zOff,       0.028],
-    ], 14, 4, mask, mask);
-  }
-
-  // 6. Iconic Diagonal Katana along Left Shoulder-to-Hip Plane (mat = 9, concentric Tsuba, zero chest clipping)
-  m.tube([
-    [-0.175, 1.46, -0.28, 0.014], // hilt pommel rising behind left shoulder
-    [-0.185, 1.37, -0.18, 0.015], // tsuba guard seat
-    [-0.195, 1.13,  0.08, 0.016], // scabbard passing cleanly outside hip
-    [-0.192, 0.87,  0.34, 0.012], // tapered scabbard tip
-  ], 12, 9, 0, 0);
-  m.limb(-0.184, 1.377, -0.188, -0.186, 1.363, -0.172, 0.048, 0.048, 16, 9, 0); // circular Tsuba perpendicular to blade
-
-  return m.build();
-}
-
-function getBonsaiPads() {
-  const [tx, tz] = BONSAI_BASE;
-  const ty = terrainY(tx, tz) - 0.32;
-  return {
-    tx, ty, tz,
-    pads: [
-      [tx + 2.55, ty + 2.18, tz + 0.16, 1.55, 0.32, 1.08, 0.48],
-      [tx - 2.65, ty + 2.68, tz + 0.12, 1.75, 0.35, 1.18, 0.62],
-      [tx + 1.85, ty + 3.26, tz - 0.18, 1.38, 0.30, 0.98, 0.74],
-      [tx - 1.55, ty + 3.74, tz - 0.10, 1.20, 0.27, 0.92, 0.84],
-      [tx - 0.15, ty + 4.26, tz + 0.04, 1.68, 0.34, 1.14, 0.96],
-    ],
-  };
-}
-
-function buildProps() {
-  const m = new MeshBuilder();
-  const { tx, ty, tz, pads } = getBonsaiPads();
-
-  const drawBranch = (pts, seg, mask0, mask1) => {
-    const dense = [];
-    const n = pts.length - 1;
-    const sub = 5;
-    for (let i = 0; i < n; i++) {
-      const p0 = pts[max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[min(n, i + 2)];
-      for (let s = 0; s < sub; s++) {
-        const t = s / sub, t2 = t * t, t3 = t2 * t;
-        const c = [0, 1, 2, 3].map((k) =>
-          0.5 * ((2 * p1[k]) + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3)
-        );
-        c[3] = max(0.004, c[3]);
-        dense.push(c);
-      }
-    }
-    dense.push(pts[n]);
-    m.tube(dense, seg, 3, mask0, mask1);
-  };
-
+function buildDragSailMesh() {
+  const sail = new MeshPack();
   for (let i = 0; i < 4; i++) {
-    const a = i * (TAU / 4) + 0.45;
-    drawBranch([
-      [tx + 0.15, ty + 0.45, tz, 0.24],
-      [tx + cos(a) * 0.65, ty + 0.12, tz + sin(a) * 0.55, 0.11],
-      [tx + cos(a) * 1.25, ty - 0.18, tz + sin(a) * 0.95, 0.02],
-    ], 8, 0.0, 0.02);
+    const a = (i / 4) * TAU;
+    const cx = cos(a) * 0.65, cz = sin(a) * 0.65;
+    sail.addBox(cx, 0.0, cz, 0.56, 0.008, 0.42, 0.98, 0.76, 0.26, 4, 0.08, a, 0.05);
+    sail.addBox(cx * 1.05, 0.015, cz * 1.05, 0.62, 0.012, 0.012, 0.82, 0.84, 0.88, 0, 0, -a, 0);
   }
-
-  drawBranch([
-    [tx + 0.18, ty, tz, 0.36],
-    [tx - 0.65, ty + 0.72, tz - 0.08, 0.25],
-    [tx - 0.25, ty + 1.52, tz + 0.08, 0.19],
-    [tx + 0.78, ty + 2.32, tz - 0.04, 0.145],
-    [tx + 0.16, ty + 3.12, tz - 0.12, 0.105],
-    [tx - 0.52, ty + 3.74, tz - 0.04, 0.072],
-    [tx - 0.18, ty + 4.18, tz + 0.04, 0.032],
-    [tx + 0.10, ty + 4.28, tz + 0.05, 0.008],
-  ], 14, 0.0, 0.96);
-
-  const boughs = [
-    [[tx - 0.18, ty + 1.65, tz + 0.06, 0.11], [tx + 0.85, ty + 1.98, tz + 0.12, 0.078], [tx + 1.95, ty + 2.08, tz + 0.16, 0.044], [tx + 2.85, ty + 2.16, tz + 0.15, 0.008]],
-    [[tx - 0.24, ty + 1.56, tz + 0.08, 0.12], [tx - 1.25, ty + 2.18, tz + 0.14, 0.082], [tx - 2.25, ty + 2.52, tz + 0.12, 0.045], [tx - 3.05, ty + 2.66, tz + 0.10, 0.008]],
-    [[tx + 0.68, ty + 2.46, tz - 0.06, 0.085], [tx + 1.38, ty + 2.95, tz - 0.14, 0.050], [tx + 2.05, ty + 3.22, tz - 0.18, 0.008]],
-    [[tx - 0.15, ty + 3.25, tz - 0.10, 0.072], [tx - 0.92, ty + 3.55, tz - 0.12, 0.042], [tx - 1.72, ty + 3.72, tz - 0.10, 0.008]],
-  ];
-  for (let bi = 0; bi < boughs.length; bi++) drawBranch(boughs[bi], 10, 0.28, pads[bi][6]);
-
-  for (const [cx, cy, cz, rx, ry, rz, swayMask] of pads) {
-    m.cloudPad(cx, cy - ry * 0.06, cz, rx * 0.20, ry * 0.26, rz * 0.20, 5, swayMask, 6, 8);
-  }
-
-  return m.build();
+  return sail.finish();
 }
 
-function makeWorld() {
-  rseed(303);
+function buildMicroShardMesh() {
+  const pos = new Float32Array([
+    0, 0.6, 0, -0.5, -0.4, 0.3, 0.5, -0.3, 0.3,
+    0, 0.6, 0, 0.5, -0.3, 0.3, 0.0, -0.4, -0.5,
+    0, 0.6, 0, 0.0, -0.4, -0.5, -0.5, -0.4, 0.3,
+    -0.5, -0.4, 0.3, 0.0, -0.4, -0.5, 0.5, -0.3, 0.3,
+  ]);
+  const nor = new Float32Array(pos.length);
+  for (let i = 0; i < pos.length; i += 9) {
+    const ux = pos[i + 3] - pos[i], uy = pos[i + 4] - pos[i + 1], uz = pos[i + 5] - pos[i + 2];
+    const vx = pos[i + 6] - pos[i], vy = pos[i + 7] - pos[i + 1], vz = pos[i + 8] - pos[i + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const nl = hypot(nx, ny, nz) || 1;
+    for (let k = 0; k < 3; k++) { nor[i + k * 3] = nx / nl; nor[i + k * 3 + 1] = ny / nl; nor[i + k * 3 + 2] = nz / nl; }
+  }
+  return { pos, nor, count: 12 };
+}
 
-  // 1. Dense High-Detail Grass Tile (8 rows, wraps infinitely around viewer within +/- TILE_HI/2)
-  const nHi = round(76000 * GRASS_MUL);
-  const grassHi = new Float32Array(nHi * 8);
-  for (let i = 0; i < nHi; i++) {
-    const x = rr(-TILE_HI * 0.5, TILE_HI * 0.5);
-    const z = rr(-TILE_HI * 0.5, TILE_HI * 0.5);
-    const isPlume = rnd() > 0.86;
-    const h = isPlume ? rr(1.05, 1.50) : rr(0.50, 1.15);
-    const w = rr(0.0085, 0.0155) * (1 + (1 - GRASS_MUL) * 0.35);
-    const swirl = (fbm2(x * 0.16 - 1.2, z * 0.16 + 2.8, 2) - 0.5) * 0.65;
-    const yaw = 1.18 + swirl + rr(-0.34, 0.34);
-    const seed = isPlume ? rr(0.87, 0.995) : rr(0.01, 0.84);
-    const o = i * 8;
-    grassHi[o] = x; grassHi[o + 1] = TILE_HI; grassHi[o + 2] = z; grassHi[o + 3] = h;
-    grassHi[o + 4] = yaw; grassHi[o + 5] = w; grassHi[o + 6] = rr(0.16, 0.42); grassHi[o + 7] = seed;
+function buildMicroDebrisInstances(count) {
+  const rng = mkRng(8842);
+  const orbit = new Float32Array(count * 4);
+  const misc = new Float32Array(count * 4);
+  for (let i = 0; i < count; i++) {
+    const r = rr(rng, 14, 58);
+    const ang0 = rr(rng, -0.95, 0.95);
+    const yOff = rr(rng, -5.5, 8.5);
+    const speed = (0.045 / pow(r / 20, 0.5)) * (rng() < 0.15 ? -0.6 : 1);
+    orbit[i * 4] = ang0; orbit[i * 4 + 1] = r; orbit[i * 4 + 2] = yOff; orbit[i * 4 + 3] = speed;
+    misc[i * 4] = rr(rng, 0.024, 0.085);
+    misc[i * 4 + 1] = rr(rng, 0.6, 3.2);
+    misc[i * 4 + 2] = rng();
+    misc[i * 4 + 3] = rng() * TAU;
+  }
+  return { orbit, misc, count };
+}
+
+// ---- Interactive Orbital Debris World --------------------------------------
+class SpaceWorld {
+  constructor() {
+    this.rng = mkRng(2099);
+    this.debris = [];
+    this.sparks = [];
+    this.grab = null;
+    this.holdTarget = null;
+    this.hoverDebris = null;
+    this.hasSweptOnce = false;
+    this.spawnTimer = 1.5;
+
+    for (let i = 0; i < 16; i++) this.spawnDebris(false);
   }
 
-  // 2. Broad Infinite Meadow Carpet Tile (4 rows, wraps infinitely out to +/- TILE_LO/2)
-  const nLo = round(115000 * GRASS_MUL);
-  const grassLo = new Float32Array(nLo * 8);
-  for (let i = 0; i < nLo; i++) {
-    const x = rr(-TILE_LO * 0.5, TILE_LO * 0.5);
-    const z = rr(-TILE_LO * 0.5, TILE_LO * 0.5);
-    const cl = fbm2(x * 0.18 + 3.1, z * 0.18 - 5.4, 2);
-    const h = mix(0.45, 1.28, cl) * rr(0.75, 1.25);
-    const w = rr(0.010, 0.0185) * (1 + (1 - GRASS_MUL) * 0.35);
-    const swirl = (fbm2(x * 0.14 - 1.2, z * 0.14 + 2.8, 2) - 0.5) * 0.72;
-    const yaw = 1.18 + swirl + rr(-0.38, 0.38);
-    const o = i * 8;
-    grassLo[o] = x; grassLo[o + 1] = TILE_LO; grassLo[o + 2] = z; grassLo[o + 3] = h;
-    grassLo[o + 4] = yaw; grassLo[o + 5] = w; grassLo[o + 6] = rr(0.14, 0.38); grassLo[o + 7] = rnd();
+  spawnDebris(fromEdge = true) {
+    const type = (this.rng() * 4) | 0;
+    const z = rr(this.rng, -42, -13);
+    const maxX = abs(z) * 0.44 + 4;
+    const x = fromEdge ? -maxX - rr(this.rng, 1, 5) : rr(this.rng, -maxX, maxX);
+    const y = rr(this.rng, -2.5, 6.2);
+    const vx = rr(this.rng, 0.28, 0.68);
+    const scale = type === 1 ? rr(this.rng, 0.72, 1.02) : rr(this.rng, 0.75, 1.15);
+    const radius = (type === 0 || type === 2 ? 0.95 : 0.72) * scale;
+    this.debris.push({
+      type, x, y, z, vx, vy: rr(this.rng, -0.05, 0.05), vz: 0,
+      rx: this.rng() * TAU, ry: this.rng() * TAU, rz: this.rng() * TAU,
+      vrx: rr(this.rng, -0.45, 0.45), vry: rr(this.rng, -0.5, 0.5), vrz: rr(this.rng, -0.35, 0.35),
+      scale, radius,
+      state: 'orbit', // 'orbit' | 'held' | 'reentry' | 'sail_descent'
+      heat: 0,
+      sail: 0,
+      holdTime: 0,
+      sparkCd: 0,
+      dragMoved: false,
+      startX: x, startY: y,
+    });
   }
 
-  // 3. Static Moyogi Bonsai Foliage Needles (anchored directly to tree world position)
-  rseed(77);
-  const needleArr = [];
-  {
-    const { pads } = getBonsaiPads();
-    for (const [cx, cy, cz, radX, radY, radZ] of pads) {
-      const n = round(3100 * GRASS_MUL);
-      for (let i = 0; i < n; i++) {
-        const r = pow(rnd(), 0.56), a = rnd() * TAU;
-        const px = cx + cos(a) * radX * r;
-        const pz = cz + sin(a) * radZ * r;
-        const dome = sqrt(max(0, 1 - r * r));
-        const py = cy + (rnd() - 0.35) * 1.95 * radY * (0.35 + 0.65 * dome);
-        needleArr.push(px, py, pz, rr(0.24, 0.48), rr(0, TAU), rr(0.024, 0.048), -rr(0.28, 0.72), -rr(0.02, 0.98));
-      }
+  pickDebris(rayO, rayD, pad = 1.25) {
+    let best = null, bestT = 1e9;
+    for (const d of this.debris) {
+      if (d.state === 'reentry') continue;
+      const ox = d.x - rayO[0], oy = d.y - rayO[1], oz = d.z - rayO[2];
+      const proj = ox * rayD[0] + oy * rayD[1] + oz * rayD[2];
+      if (proj < 1.0) continue;
+      const d2 = (ox * ox + oy * oy + oz * oz) - proj * proj;
+      const r = d.radius * pad;
+      if (d2 <= r * r && proj < bestT) { bestT = proj; best = { d, t: proj }; }
+    }
+    return best;
+  }
+
+  beginPointer(rayO, rayD) {
+    const hit = this.pickDebris(rayO, rayD, 1.3);
+    if (!hit) return false;
+    const d = hit.d;
+    d.state = 'held';
+    d.startX = d.x; d.startY = d.y;
+    d.dragMoved = false;
+    d.holdTime = 0;
+    const ax = rayO[0] + rayD[0] * hit.t;
+    const ay = rayO[1] + rayD[1] * hit.t;
+    const az = rayO[2] + rayD[2] * hit.t;
+    this.grab = {
+      d, dist: hit.t,
+      anchor: [ax, ay, az],
+      target: [d.x, d.y, d.z],
+      tension: 0,
+    };
+    this.hasSweptOnce = true;
+    AudioEngine.playGrab();
+    return true;
+  }
+
+  updatePointer(rayO, rayD) {
+    if (!this.grab) return;
+    const g = this.grab;
+    const d = g.d;
+    const wx = rayO[0] + rayD[0] * g.dist;
+    const wy = rayO[1] + rayD[1] * g.dist;
+    const wz = rayO[2] + rayD[2] * g.dist;
+    g.anchor = [wx, wy, wz];
+    const moved = hypot(wx - d.startX, wy - d.startY);
+    if (moved > 0.75) d.dragMoved = true;
+
+    // Pull debris toward cursor, curving downward toward Earth's atmospheric limb
+    const downT = clamp((d.startY - wy) / 7.5, 0, 1);
+    g.target = [wx, wy, lerp(wz, -30, downT * 0.45)];
+    const pull = hypot(g.target[0] - d.x, g.target[1] - d.y, g.target[2] - d.z);
+    g.tension = clamp(pull / 4.5, 0, 1);
+    AudioEngine.setTether(g.tension);
+  }
+
+  endPointer() {
+    if (!this.grab) return;
+    const d = this.grab.d;
+    this.grab = null;
+    AudioEngine.setSail(0);
+
+    const alt = earthAltitude(d.x, d.y, d.z);
+    if (d.sail >= 0.98) {
+      d.state = 'sail_descent';
+      AudioEngine.playRelease(true);
+      return;
+    }
+    if (alt < 17.5 || d.vy < -2.4) {
+      d.state = 'reentry';
+      d.vx = max(d.vx, 1.4);
+      d.vy = min(d.vy, -3.2);
+      d.vz = -1.6;
+      AudioEngine.playRelease(true);
+    } else {
+      d.state = 'orbit';
+      d.vx = clamp(d.vx, 0.25, 0.85);
+      d.vy = clamp(d.vy, -0.15, 0.15);
+      d.vz = 0;
+      AudioEngine.playRelease(false);
     }
   }
-  const needles = new Float32Array(needleArr);
 
-  // 4. Flock of 44 silhouette birds circling across the horizon
-  const nBirds = 44;
-  const birds = new Float32Array(nBirds * 8);
-  for (let i = 0; i < nBirds; i++) {
-    const o = i * 8;
-    birds[o] = rr(-14, 18);
-    birds[o + 1] = rr(14, 38);
-    birds[o + 2] = rr(-165, -95);
-    birds[o + 3] = rr(8, 28);
-    birds[o + 4] = rr(0, TAU);
-    birds[o + 5] = rr(0.08, 0.24) * (rnd() < 0.5 ? 1 : -1);
-    birds[o + 6] = rr(0.32, 0.72);
-    birds[o + 7] = rr(5.5, 9.5);
+  emitSparks(x, y, z, count, vxBase, vyBase, vzBase, warm = true) {
+    for (let i = 0; i < count; i++) {
+      this.sparks.push({
+        x: x + rr(this.rng, -0.35, 0.35),
+        y: y + rr(this.rng, -0.35, 0.35),
+        z: z + rr(this.rng, -0.35, 0.35),
+        vx: vxBase + rr(this.rng, -1.8, 1.8),
+        vy: vyBase + rr(this.rng, -1.2, 1.6),
+        vz: vzBase + rr(this.rng, -1.8, 1.8),
+        age: 0,
+        life: rr(this.rng, 0.45, 1.1),
+        size: rr(this.rng, 45, 110),
+        r: warm ? 3.2 : 0.6,
+        g: warm ? rr(this.rng, 1.1, 2.4) : 1.6,
+        b: warm ? rr(this.rng, 0.25, 0.8) : 2.6,
+      });
+    }
   }
 
-  // 5. Atmospheric motes/fireflies/embers wrapping seamlessly around the viewer
-  const nEmbers = round(450 * GRASS_MUL);
-  const embers = new Float32Array(nEmbers * 8);
-  for (let i = 0; i < nEmbers; i++) {
-    const x = rr(-45, 45), z = rr(-45, 45);
-    const o = i * 8;
-    embers[o] = x; embers[o + 1] = rr(0.3, 4.4); embers[o + 2] = z; embers[o + 3] = rr(0.008, 0.018);
-    embers[o + 4] = rr(0, TAU); embers[o + 5] = rr(0.7, 1.5); embers[o + 6] = rr(0.4, 0.9); embers[o + 7] = 0;
-  }
+  update(dt, time) {
+    // Keep orbital ring populated with fresh tumbling debris
+    this.spawnTimer -= dt;
+    if (this.debris.length < 15 && this.spawnTimer <= 0) {
+      this.spawnDebris(true);
+      this.spawnTimer = 1.6;
+    }
 
-  return { grassHi, nHi, grassLo, nLo, needles, nNeedles: needles.length / 8, birds, nBirds, embers, nEmbers };
+    let maxHeat = 0;
+    for (let i = this.debris.length - 1; i >= 0; i--) {
+      const d = this.debris[i];
+      d.rx += d.vrx * dt; d.ry += d.vry * dt; d.rz += d.vrz * dt;
+
+      if (d.state === 'held') {
+        const g = this.grab;
+        if (g && g.d === d) {
+          d.vx += ((g.target[0] - d.x) * 28 - d.vx * 7.5) * dt;
+          d.vy += ((g.target[1] - d.y) * 28 - d.vy * 7.5) * dt;
+          d.vz += ((g.target[2] - d.z) * 28 - d.vz * 7.5) * dt;
+          d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
+
+          // Hold steady -> unfurl origami gold drag sail!
+          if (!d.dragMoved) {
+            d.holdTime += dt;
+            if (d.holdTime > 0.22) {
+              d.sail = clamp(d.sail + dt * 0.9, 0, 1);
+              AudioEngine.setSail(d.sail);
+              if (d.sail >= 1.0) {
+                d.state = 'sail_descent';
+                this.grab = null;
+                AudioEngine.setTether(0);
+                AudioEngine.setSail(0);
+                AudioEngine.playRelease(true);
+              }
+            }
+          } else {
+            d.sail = max(0, d.sail - dt * 2.5);
+          }
+        }
+      } else if (d.state === 'sail_descent') {
+        d.vx = lerp(d.vx, 1.8, clamp(dt * 1.2, 0, 1));
+        d.vy -= 2.4 * dt;
+        d.vz -= 0.9 * dt;
+        d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
+        if (earthAltitude(d.x, d.y, d.z) < 16.5) d.state = 'reentry';
+      } else if (d.state === 'reentry') {
+        d.vx += 1.6 * dt;
+        d.vy -= 4.8 * dt;
+        d.vz -= 1.4 * dt;
+        d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
+      } else {
+        // Serene Keplerian orbital drift
+        d.sail = max(0, d.sail - dt * 2.2);
+        d.x += d.vx * dt;
+        d.y += d.vy * dt + sin(time * 0.4 + d.rx) * 0.002;
+        const wrapX = abs(d.z) * 0.52 + 8;
+        if (d.x > wrapX) d.x = -wrapX;
+        if (d.x < -wrapX) d.x = wrapX;
+      }
+
+      // Compute atmospheric heating from true 3D altitude above Earth
+      const alt = earthAltitude(d.x, d.y, d.z);
+      const targetHeat = d.state === 'reentry' || alt < 16.5 ? clamp((17.0 - alt) / 10.5, 0, 1) : 0;
+      d.heat = lerp(d.heat, targetHeat, clamp(dt * 6, 0, 1));
+      maxHeat = max(maxHeat, d.heat);
+
+      if (d.heat > 0.28) {
+        d.sparkCd -= dt;
+        if (d.sparkCd <= 0) {
+          d.sparkCd = 0.045;
+          this.emitSparks(d.x, d.y, d.z, 2, -d.vx * 0.4, -d.vy * 0.3, -d.vz * 0.4, true);
+        }
+      }
+
+      // Shooting-star burn-up above the cloud tops
+      if ((d.state === 'reentry' || d.state === 'sail_descent') && alt < 6.2) {
+        this.emitSparks(d.x, d.y, d.z, 26, d.vx * 0.35, d.vy * 0.25, d.vz * 0.25, true);
+        AudioEngine.playBurnup(clamp(d.x / 18, -0.8, 0.8));
+        this.debris.splice(i, 1);
+      }
+    }
+    AudioEngine.setReentry(maxHeat);
+
+    for (let i = this.sparks.length - 1; i >= 0; i--) {
+      const sp = this.sparks[i];
+      sp.age += dt;
+      if (sp.age >= sp.life) { this.sparks.splice(i, 1); continue; }
+      sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.z += sp.vz * dt;
+      sp.vx *= 0.97; sp.vy *= 0.97; sp.vz *= 0.97;
+    }
+  }
 }

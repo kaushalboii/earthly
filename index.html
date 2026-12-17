@@ -1,1487 +1,2017 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Earthly</title><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%231b3554'/%3E%3Cstop offset='1' stop-color='%23d95a2b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Ccircle cx='39' cy='25' r='13' fill='%23ff9d5c'/%3E%3Cpath d='M0 44 L18 33 L38 40 L64 31 L64 64 L0 64 Z' fill='%2310151c'/%3E%3Cpath d='M16 40 L26 32 L36 40 Z' fill='%23090c10'/%3E%3Crect x='23' y='40' width='6' height='12' rx='2' fill='%23090c10'/%3E%3Cpath d='M16 45 L37 33' stroke='%23090c10' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E"><style>
-*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html,body{width:100%;height:100%;overflow:hidden;background:#080b10;color:#f5ede8;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;user-select:none}
-#c{position:fixed;inset:0;width:100%;height:100%;display:block;transition:filter .45s ease}
-body.l #c{filter:blur(10px) brightness(.65)}
-body.g.p #c{cursor:none}
-#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:20;pointer-events:none;opacity:0;transition:opacity .45s}
-body.l #load{opacity:1;pointer-events:auto}
-#load h1{font-size:22px;letter-spacing:.42em;font-weight:300;text-transform:uppercase;color:#ffb498}
-#bar{width:260px;height:2px;background:rgba(255,150,115,.22);overflow:hidden;border-radius:2px}
-#b{width:100%;height:100%;background:linear-gradient(90deg,#cc381c,#ff9b6a);transform-origin:left;transform:scaleX(0)}
-#s{font-size:12px;letter-spacing:.08em;color:#e6c4b8;text-align:center;max-width:440px;line-height:1.5}
-body.e #bar{display:none}
-body.e #s{color:#ff9e9e;font-size:14px}
-#i{position:fixed;top:14px;left:16px;z-index:10;font:11.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:rgba(255,248,242,.92);text-shadow:0 1px 6px rgba(0,0,0,.95);pointer-events:none;white-space:pre;opacity:0;transition:opacity .25s}
-#i.on{opacity:1}
-</style></style></head><body class="l"><canvas id="c"></canvas><div id="load"><h1>Earthly</h1><div id="bar"><div id="b"></div></div><div id="s">Waking WebGPU…</div></div><div id="i"></div><script>(async()=>{// ============================================================================
-// quality presets and persistence (always crisp native DPR, zero blurry scaling)
+<!doctype html><html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" /><title>SweepDebris</title><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='sp' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23070b18'/%3E%3Cstop offset='1' stop-color='%2310264a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23sp)'/%3E%3Ccircle cx='32' cy='62' r='30' fill='%23184b8c' stroke='%236eb8ff' stroke-width='2.5'/%3E%3Cpath d='M12 24 Q32 10 52 22' fill='none' stroke='%23ffd27d' stroke-width='2.2' stroke-linecap='round' stroke-dasharray='4 4'/%3E%3Ccircle cx='43' cy='18' r='3' fill='%23fff6e0'/%3E%3Ccircle cx='18' cy='14' r='1.3' fill='%23ffffff'/%3E%3Ccircle cx='50' cy='11' r='1.1' fill='%23ffffff'/%3E%3C/svg%3E" /><meta name="description" content="Low Earth Orbit. Pull orbital debris into the atmosphere and watch it burn up into shooting stars." /><style>
+:root{--ink:#f6f8ff;--display:"Iowan Old Style","Palatino Linotype",Georgia,serif;color-scheme:dark}
+html,body{height:100%;margin:0;background:#040712;color:var(--ink);overflow:hidden;font-family:var(--display);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:default}
+#scene.can-grab{cursor:grab}
+#scene.grabbing{cursor:grabbing}
+.fallback{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-size:22px;line-height:1.3;background:linear-gradient(#060a18,#10294e)}
+.fallback[hidden]{display:none}
+.hint{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:12;pointer-events:none;font-size:15px;letter-spacing:.03em;color:rgba(246,248,255,.86);text-shadow:0 1px 12px rgba(0,0,0,.75);opacity:0;transition:opacity .9s ease}
+.hint.show{opacity:1}
+.floating-controls{position:fixed;right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;gap:10px;z-index:15;pointer-events:none}
+.floating-icon-btn{pointer-events:auto;width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;padding:0;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(12,16,28,.48);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:rgba(246,248,255,.9);opacity:.82;cursor:pointer;touch-action:manipulation;box-shadow:0 6px 20px rgba(0,0,0,.28);transition:background .18s ease,border-color .18s ease,transform .14s ease,opacity .18s ease}
+.floating-icon-btn:hover{background:rgba(16,22,38,.72);border-color:rgba(255,255,255,.36);opacity:1}
+.floating-icon-btn:active{transform:scale(.96)}
+.floating-icon-btn svg{display:block;flex-shrink:0}
+.sound-toggle-icon{display:inline-flex;align-items:center}
+.gyro-toggle.is-hidden{opacity:0;transform:scale(.9);pointer-events:none}
+.gyro-toggle.is-on{background:rgba(110,184,255,.24);border-color:rgba(170,218,255,.55);opacity:1}
+</style></style></head><body><canvas id="scene" aria-label="Low Earth Orbit with sunlit Earth, starfield, and orbital debris you can de-orbit"></canvas><p class="fallback" id="fallback" hidden>This scene needs WebGL2. Open it in a current browser with hardware acceleration turned on.</p><p class="hint" id="hint">Pull debris into the atmosphere</p><div class="floating-controls" id="controls"></div><script>(() => {
 // ============================================================================
-const mob = matchMedia('(pointer:coarse)').matches;
-const mem = navigator.deviceMemory || 8;
-const keep = (k, v) => { try { v === '' ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
-
-try { localStorage.removeItem('earthly_ronin'); } catch {}
-let LV = load('earthly_lv');
-if (LV !== 0 && LV !== 1 && LV !== 2) LV = mob ? (mem >= 8 ? 1 : 2) : (mem <= 4 ? 2 : 0);
-
-// LV 0 = High, 1 = Medium, 2 = Low
-const AA = LV > 1 ? 1 : 4; // 4x MSAA for razor-sharp grass blades, twigs, and hat edges
-const GRASS_MUL = [1.0, 0.55, 0.28][LV];
-
+// Orbital Math, Noise, Matrix Helpers & Procedural Spacecraft Mesh Builders
 // ============================================================================
-// math, noise, terrain heightfield, and procedural mesh builders
-// ============================================================================
-const { sin, cos, sqrt, min, max, abs, floor, ceil, PI, pow, atan2, hypot, exp, round } = Math;
+const { sin, cos, sqrt, abs, min, max, pow, exp, floor, ceil, PI, atan2, tan, hypot, sign } = Math;
 const TAU = PI * 2;
-
-let _seed = 20261204;
-const rseed = (s) => { _seed = (20261204 + Math.imul(s, 7919)) | 0; };
-const rnd = () => {
-  _seed = (_seed + 0x6D2B79F5) | 0;
-  let t = Math.imul(_seed ^ (_seed >>> 15), 1 | _seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
-const rr = (a, b) => a + (b - a) * rnd();
-const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
-const mix = (a, b, t) => a + (b - a) * t;
-const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-
-const fract = (v) => v - floor(v);
-const h12 = (x, z) => {
-  let qx = fract(x * 123.34), qy = fract(z * 456.21);
-  const d = qx * (qx + 45.32) + qy * (qy + 45.32);
-  qx += d; qy += d;
-  return fract(qx * qy);
-};
-const vnoise2 = (x, z) => {
-  const ix = floor(x), iz = floor(z);
-  let fx = x - ix, fz = z - iz;
-  fx = fx * fx * (3 - 2 * fx); fz = fz * fz * (3 - 2 * fz);
-  return mix(
-    mix(h12(ix, iz), h12(ix + 1, iz), fx),
-    mix(h12(ix, iz + 1), h12(ix + 1, iz + 1), fx),
-    fz
-  );
-};
-const fbm2 = (x, z, oct = 4) => {
-  let a = 0.5, s = 0, norm = 0;
-  for (let i = 0; i < oct; i++) {
-    s += a * vnoise2(x, z);
-    norm += a;
-    const nx = x * 1.6 + z * 1.2 + 13.7;
-    const nz = -x * 1.2 + z * 1.6 + 29.3;
-    x = nx; z = nz; a *= 0.5;
-  }
-  return s / norm;
-};
-const ridge2 = (x, z, oct = 4) => {
-  let a = 0.5, s = 0, norm = 0;
-  for (let i = 0; i < oct; i++) {
-    const v = 1.0 - abs(vnoise2(x, z) * 2.0 - 1.0);
-    s += a * v * v;
-    norm += a;
-    const nx = x * 1.65 + z * 1.15 + 11.7;
-    const nz = -x * 1.15 + z * 1.65 + 23.3;
-    x = nx; z = nz; a *= 0.5;
-  }
-  return s / norm;
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const smoothstep = (e0, e1, x) => {
+  const t = clamp((x - e0) / (e1 - e0), 0, 1);
+  return t * t * (3 - 2 * t);
 };
 
-// Infinite continuous terrain heightfield (mirrored identically on GPU in W_COMMON):
-// - Undulating endless grassy hills & distant ranges everywhere you roam
-// - Foreground meadow ridge, hollow mist valley, and signature massif at z ~ -245
-function terrainY(x, z) {
-  const worldRoll = (fbm2(x * 0.0085 + 7.1, z * 0.0085 + 3.4, 3) - 0.5) * 14.0;
-  const fgRoll = (fbm2(x * 0.024 + 2.1, z * 0.024 - 1.4, 3) - 0.5) * 2.2;
-  const micro = (vnoise2(x * 0.16, z * 0.16) - 0.5) * 0.22;
-  const roninMound = exp(-pow(hypot(x + 2.4, z + 11.5) / 16.0, 2.0)) * 0.95;
-  const valleyDip = -9.0 * sstep(-22, -65, z) * (1.0 - sstep(-145, -210, z));
+function mkRng(seed = 4096) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rr = (rng, lo, hi) => lo + rng() * (hi - lo);
 
-  const mz = (z + 245.0) / 72.0;
-  const zMask = exp(-mz * mz);
-  const mx = (x + 115.0) / 195.0;
-  const xShape = x < -115.0 ? exp(-pow(mx * 1.4, 2.0)) : exp(-pow(mx * 0.88, 2.0));
-  const crag = ridge2(x * 0.011 + 4.3, z * 0.011 - 2.1, 6);
-  const subCrag = ridge2(x * 0.032 - 1.7, z * 0.032 + 5.1, 4);
-  const mtnDetail = 0.68 + 0.32 * crag + 0.12 * subCrag;
-  const mountain = 96.0 * zMask * xShape * mtnDetail;
+// Earth geometry in camera-local orbital frame
+const EARTH_CENTER = [0, -254, -85];
+const EARTH_RADIUS = 240;
 
-  const farHills = max(0, ridge2(x * 0.0045 - 9.2, z * 0.0045 + 6.3, 4) - 0.38) * 62.0 * sstep(220, 420, hypot(x, z));
-  const startBlend = 1.0 - sstep(25, 110, hypot(x, z + 10));
-  return worldRoll * (1.0 - startBlend * 0.85) + (fgRoll + micro) * (0.4 + 0.6 * startBlend) + roninMound + valleyDip + mountain + farHills;
+function earthAltitude(x, y, z) {
+  return hypot(x - EARTH_CENTER[0], y - EARTH_CENTER[1], z - EARTH_CENTER[2]) - EARTH_RADIUS;
 }
 
-function terrainN(x, z) {
-  const e = 0.5;
-  const hx = terrainY(x - e, z) - terrainY(x + e, z);
-  const hz = terrainY(x, z - e) - terrainY(x, z + e);
-  const l = hypot(hx, 2 * e, hz) || 1;
-  return [hx / l, (2 * e) / l, hz / l];
+// 4x4 Column-major matrices
+function mat4Perspective(fovRad, aspect, near, far, out = new Float32Array(16)) {
+  const f = 1 / tan(fovRad * 0.5), nf = 1 / (near - far);
+  out.fill(0);
+  out[0] = f / aspect; out[5] = f;
+  out[10] = (far + near) * nf; out[11] = -1;
+  out[14] = 2 * far * near * nf;
+  return out;
+}
+function mat4LookAt(eye, target, up, out = new Float32Array(16)) {
+  let zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
+  let len = hypot(zx, zy, zz) || 1;
+  zx /= len; zy /= len; zz /= len;
+  let xx = up[1] * zz - up[2] * zy, xy = up[2] * zx - up[0] * zz, xz = up[0] * zy - up[1] * zx;
+  len = hypot(xx, xy, xz) || 1;
+  xx /= len; xy /= len; xz /= len;
+  const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+  out[0] = xx; out[1] = yx; out[2] = zx; out[3] = 0;
+  out[4] = xy; out[5] = yy; out[6] = zy; out[7] = 0;
+  out[8] = xz; out[9] = yz; out[10] = zz; out[11] = 0;
+  out[12] = -(xx * eye[0] + xy * eye[1] + xz * eye[2]);
+  out[13] = -(yx * eye[0] + yy * eye[1] + yz * eye[2]);
+  out[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
+  out[15] = 1;
+  return out;
+}
+function mat4Mul(a, b, out = new Float32Array(16)) {
+  for (let c = 0; c < 4; c++) {
+    const b0 = b[c * 4], b1 = b[c * 4 + 1], b2 = b[c * 4 + 2], b3 = b[c * 4 + 3];
+    out[c * 4] = a[0] * b0 + a[4] * b1 + a[8] * b2 + a[12] * b3;
+    out[c * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9] * b2 + a[13] * b3;
+    out[c * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+    out[c * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+  }
+  return out;
+}
+function mat4Invert(m, out = new Float32Array(16)) {
+  const m00 = m[0], m01 = m[1], m02 = m[2], m03 = m[3];
+  const m10 = m[4], m11 = m[5], m12 = m[6], m13 = m[7];
+  const m20 = m[8], m21 = m[9], m22 = m[10], m23 = m[11];
+  const m30 = m[12], m31 = m[13], m32 = m[14], m33 = m[15];
+  const b00 = m00 * m11 - m01 * m10, b01 = m00 * m12 - m02 * m10;
+  const b02 = m00 * m13 - m03 * m10, b03 = m01 * m12 - m02 * m11;
+  const b04 = m01 * m13 - m03 * m11, b05 = m02 * m13 - m03 * m12;
+  const b06 = m20 * m31 - m21 * m30, b07 = m20 * m32 - m22 * m30;
+  const b08 = m20 * m33 - m23 * m30, b09 = m21 * m32 - m22 * m31;
+  const b10 = m21 * m33 - m23 * m31, b11 = m22 * m33 - m23 * m32;
+  let det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
+  if (!det) return null;
+  det = 1 / det;
+  out[0] = (m11 * b11 - m12 * b10 + m13 * b09) * det;
+  out[1] = (m02 * b10 - m01 * b11 - m03 * b09) * det;
+  out[2] = (m31 * b05 - m32 * b04 + m33 * b03) * det;
+  out[3] = (m22 * b04 - m21 * b05 - m23 * b03) * det;
+  out[4] = (m12 * b08 - m10 * b11 - m13 * b07) * det;
+  out[5] = (m00 * b11 - m02 * b08 + m03 * b07) * det;
+  out[6] = (m32 * b02 - m30 * b05 - m33 * b01) * det;
+  out[7] = (m20 * b05 - m22 * b02 + m23 * b01) * det;
+  out[8] = (m10 * b10 - m11 * b08 + m13 * b06) * det;
+  out[9] = (m01 * b08 - m00 * b10 - m03 * b06) * det;
+  out[10] = (m30 * b04 - m31 * b02 + m33 * b00) * det;
+  out[11] = (m21 * b02 - m20 * b04 - m23 * b00) * det;
+  out[12] = (m11 * b07 - m10 * b09 - m12 * b06) * det;
+  out[13] = (m00 * b09 - m01 * b07 + m02 * b06) * det;
+  out[14] = (m31 * b01 - m30 * b03 - m32 * b00) * det;
+  out[15] = (m20 * b03 - m21 * b01 + m22 * b00) * det;
+  return out;
+}
+function unprojectPoint(ndcX, ndcY, ndcZ, invVP, out = [0, 0, 0]) {
+  const x = invVP[0] * ndcX + invVP[4] * ndcY + invVP[8] * ndcZ + invVP[12];
+  const y = invVP[1] * ndcX + invVP[5] * ndcY + invVP[9] * ndcZ + invVP[13];
+  const z = invVP[2] * ndcX + invVP[6] * ndcY + invVP[10] * ndcZ + invVP[14];
+  const w = invVP[3] * ndcX + invVP[7] * ndcY + invVP[11] * ndcZ + invVP[15] || 1;
+  out[0] = x / w; out[1] = y / w; out[2] = z / w;
+  return out;
+}
+function mat4FromEulerPos(px, py, pz, rx, ry, rz, sx, sy, sz, out = new Float32Array(16)) {
+  const cy = cos(ry), syw = sin(ry);
+  const cp = cos(rx), sp = sin(rx);
+  const cr = cos(rz), sr = sin(rz);
+  const r00 = cy * cr + syw * sp * sr, r10 = cp * sr, r20 = -syw * cr + cy * sp * sr;
+  const r01 = -cy * sr + syw * sp * cr, r11 = cp * cr, r21 = syw * sr + cy * sp * cr;
+  const r02 = syw * cp, r12 = -sp, r22 = cy * cp;
+  out[0] = r00 * sx; out[1] = r10 * sx; out[2] = r20 * sx; out[3] = 0;
+  out[4] = r01 * sy; out[5] = r11 * sy; out[6] = r21 * sy; out[7] = 0;
+  out[8] = r02 * sz; out[9] = r12 * sz; out[10] = r22 * sz; out[11] = 0;
+  out[12] = px; out[13] = py; out[14] = pz; out[15] = 1;
+  return out;
 }
 
-// ---------------------------------------------------------------- Procedural Mesh Builder
-// Vertex layout (32 bytes / 8 floats): px, py, pz, nx, ny, nz, matId, mask
-class MeshBuilder {
+// ---- Procedural Mesh Builder (pos + normal + color + matId) ----------------
+// matId: 0=brushed aluminum/titanium, 1=gold Kapton foil, 2=solar panel, 3=charred nozzle/dark
+class MeshPack {
   constructor() {
-    this.v = [];
-    this.i = [];
+    this.pos = []; this.nor = []; this.col = []; this.mat = []; this.idx = [];
   }
-  get nv() { return this.v.length / 8; }
-  addVert(x, y, z, nx, ny, nz, mat, mask = 0) {
-    const idx = this.nv;
-    this.v.push(x, y, z, nx, ny, nz, mat, mask);
-    return idx;
-  }
-  tri(a, b, c) { this.i.push(a, b, c); }
-  quad(a, b, c, d) { this.i.push(a, b, c, a, c, d); }
-
-  // Smooth lathe surface from profile points [radius, y, mask] around local +Y (with optional radial ribs)
-  lathe(cx, cy, cz, pts, seg, mat, tiltX = 0, tiltZ = 0, scaleX = 1, scaleZ = 1, ribAmp = 0, ribCount = 24) {
-    const cX = cos(tiltX), sX = sin(tiltX), cZ = cos(tiltZ), sZ = sin(tiltZ);
-    const xf = (x, y, z, isDir) => {
-      const y1 = y * cX - z * sX, z1 = y * sX + z * cX;
-      const x2 = x * cZ - y1 * sZ, y2 = x * sZ + y1 * cZ;
-      return isDir ? [x2, y2, z1] : [cx + x2, cy + y2, cz + z1];
-    };
-    const base = this.nv;
-    for (let ip = 0; ip < pts.length; ip++) {
-      const [r, y, mask = 0] = pts[ip];
-      const pPrev = pts[max(0, ip - 1)];
-      const pNext = pts[min(pts.length - 1, ip + 1)];
-      const dr = pNext[0] - pPrev[0], dy = pNext[1] - pPrev[1];
-      const nl = hypot(dy, -dr) || 1;
-      const nr = dy / nl, ny = -dr / nl;
-      for (let s = 0; s <= seg; s++) {
-        const a = (s / seg) * TAU;
-        const ca = cos(a), sa = sin(a);
-        const rib = ribAmp > 0 ? 1.0 + ribAmp * cos(a * ribCount) * min(r * 3.0, 1.0) : 1.0;
-        const px = r * rib * ca * scaleX, pz = r * rib * sa * scaleZ;
-        const p = xf(px, y, pz, false);
-        const n = xf(nr * ca, ny, nr * sa, true);
-        const len = hypot(n[0], n[1], n[2]) || 1;
-        this.addVert(p[0], p[1], p[2], n[0] / len, n[1] / len, n[2] / len, mat, mask);
+  addBox(cx, cy, cz, hx, hy, hz, r, g, b, matId = 0, rx = 0, ry = 0, rz = 0) {
+    const m = mat4FromEulerPos(cx, cy, cz, rx, ry, rz, 1, 1, 1);
+    const faces = [
+      [[0, 0, 1], [-hx, -hy, hz], [hx, -hy, hz], [hx, hy, hz], [-hx, hy, hz]],
+      [[0, 0, -1], [hx, -hy, -hz], [-hx, -hy, -hz], [-hx, hy, -hz], [hx, hy, -hz]],
+      [[1, 0, 0], [hx, -hy, hz], [hx, -hy, -hz], [hx, hy, -hz], [hx, hy, hz]],
+      [[-1, 0, 0], [-hx, -hy, -hz], [-hx, -hy, hz], [-hx, hy, hz], [-hx, hy, -hz]],
+      [[0, 1, 0], [-hx, hy, hz], [hx, hy, hz], [hx, hy, -hz], [-hx, hy, -hz]],
+      [[0, -1, 0], [-hx, -hy, -hz], [hx, -hy, -hz], [hx, -hy, hz], [-hx, -hy, hz]],
+    ];
+    for (const [n, ...pts] of faces) {
+      const base = this.pos.length / 3;
+      const nx = m[0] * n[0] + m[4] * n[1] + m[8] * n[2];
+      const ny = m[1] * n[0] + m[5] * n[1] + m[9] * n[2];
+      const nz = m[2] * n[0] + m[6] * n[1] + m[10] * n[2];
+      for (const [x, y, z] of pts) {
+        this.pos.push(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]);
+        this.nor.push(nx, ny, nz);
+        this.col.push(r, g, b);
+        this.mat.push(matId);
       }
-    }
-    const row = seg + 1;
-    for (let ip = 0; ip < pts.length - 1; ip++) {
-      for (let s = 0; s < seg; s++) {
-        const a = base + ip * row + s;
-        this.quad(a, a + row, a + row + 1, a + 1);
-      }
+      this.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
   }
-
-  // Organic flattened lumpy pine foliage cloud cushion for Japanese Niwaki bonsai tiers
-  cloudPad(cx, cy, cz, rx, ry, rz, mat, mask, latSeg = 10, lonSeg = 18) {
-    const base = this.nv;
-    for (let j = 0; j <= latSeg; j++) {
-      const v = j / latSeg;
-      const phi = (v - 0.5) * PI;
-      const cp = cos(phi), sp = sin(phi);
-      const flatY = sp < 0 ? sp * 0.42 : sp * 1.08;
-      for (let i = 0; i <= lonSeg; i++) {
-        const u = i / lonSeg;
-        const th = u * TAU;
-        const ct = cos(th), st = sin(th);
-        const bx = cp * ct, bz = cp * st;
-        const lump = 0.82 + 0.32 * fbm2(cx * 0.7 + bx * 2.2, cz * 0.7 + bz * 2.2, 3);
-        const px = cx + bx * rx * lump;
-        const py = cy + flatY * ry * (0.86 + 0.28 * lump);
-        const pz = cz + bz * rz * lump;
-        const nl = hypot(bx / rx, flatY / ry, bz / rz) || 1;
-        this.addVert(px, py, pz, (bx / rx) / nl, (flatY / ry) / nl, (bz / rz) / nl, mat, mask);
+  addLathe(rings, segs, r, g, b, matId = 0, rx = 0, ry = 0, rz = 0, tx = 0, ty = 0, tz = 0) {
+    const m = mat4FromEulerPos(tx, ty, tz, rx, ry, rz, 1, 1, 1);
+    const base = this.pos.length / 3;
+    const localP = [], localI = [];
+    for (const [y, rad] of rings) {
+      for (let u = 0; u < segs; u++) {
+        const a = (u / segs) * TAU;
+        localP.push(cos(a) * rad, y, sin(a) * rad);
       }
     }
-    const row = lonSeg + 1;
-    for (let j = 0; j < latSeg; j++) {
-      for (let i = 0; i < lonSeg; i++) {
-        const a = base + j * row + i;
-        this.quad(a, a + row, a + row + 1, a + 1);
+    for (let a = 0; a < rings.length - 1; a++) {
+      for (let u = 0; u < segs; u++) {
+        const u2 = (u + 1) % segs;
+        const i0 = a * segs + u, i1 = a * segs + u2, i2 = (a + 1) * segs + u, i3 = (a + 1) * segs + u2;
+        localI.push(i0, i2, i1, i1, i2, i3);
       }
     }
+    const localN = new Float32Array(localP.length);
+    for (let i = 0; i < localI.length; i += 3) {
+      const a = localI[i] * 3, b0 = localI[i + 1] * 3, c = localI[i + 2] * 3;
+      const ux = localP[b0] - localP[a], uy = localP[b0 + 1] - localP[a + 1], uz = localP[b0 + 2] - localP[a + 2];
+      const vx = localP[c] - localP[a], vy = localP[c + 1] - localP[a + 1], vz = localP[c + 2] - localP[a + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      localN[a] += nx; localN[a + 1] += ny; localN[a + 2] += nz;
+      localN[b0] += nx; localN[b0 + 1] += ny; localN[b0 + 2] += nz;
+      localN[c] += nx; localN[c + 1] += ny; localN[c + 2] += nz;
+    }
+    for (let i = 0; i < localP.length; i += 3) {
+      const x = localP[i], y = localP[i + 1], z = localP[i + 2];
+      const nl = hypot(localN[i], localN[i + 1], localN[i + 2]) || 1;
+      const nx = localN[i] / nl, ny = localN[i + 1] / nl, nz = localN[i + 2] / nl;
+      this.pos.push(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]);
+      this.nor.push(m[0] * nx + m[4] * ny + m[8] * nz, m[1] * nx + m[5] * ny + m[9] * nz, m[2] * nx + m[6] * ny + m[10] * nz);
+      this.col.push(r, g, b);
+      this.mat.push(matId);
+    }
+    for (const id of localI) this.idx.push(base + id);
   }
-
-  // Tapered cylinder / branch segment between two 3D points
-  limb(ax, ay, az, bx, by, bz, r0, r1, seg, mat, mask = 0) {
-    let dx = bx - ax, dy = by - ay, dz = bz - az;
-    const len = hypot(dx, dy, dz) || 1;
-    dx /= len; dy /= len; dz /= len;
-    const ax0 = abs(dy) < 0.9 ? 0 : 1, ay0 = abs(dy) < 0.9 ? 1 : 0, az0 = 0;
-    let rx = ay0 * dz - az0 * dy, ry = az0 * dx - ax0 * dz, rz = ax0 * dy - ay0 * dx;
-    const rl = hypot(rx, ry, rz) || 1; rx /= rl; ry /= rl; rz /= rl;
-    const ux = dy * rz - dz * ry, uy = dz * rx - dx * rz, uz = dx * ry - dy * rx;
-    const base = this.nv;
-    for (let s = 0; s <= 1; s++) {
-      const r = s ? r1 : r0;
-      const px = s ? bx : ax, py = s ? by : ay, pz = s ? bz : az;
-      for (let i = 0; i <= seg; i++) {
-        const a = (i / seg) * TAU, ca = cos(a), sa = sin(a);
-        const nx = rx * ca + ux * sa, ny = ry * ca + uy * sa, nz = rz * ca + uz * sa;
-        this.addVert(px + nx * r, py + ny * r, pz + nz * r, nx, ny, nz, mat, mask);
-      }
-    }
-    const row = seg + 1;
-    for (let i = 0; i < seg; i++) this.quad(base + i, base + i + 1, base + row + i + 1, base + row + i);
-  }
-
-  // Seamless continuous parallel-transport spline tube (zero creases along curved bonsai trunks)
-  tube(pts, seg, mat, mask0 = 0, mask1 = 1) {
-    const n = pts.length;
-    if (n < 2) return;
-    const base = this.nv;
-    let rx = 1, ry = 0, rz = 0;
-    for (let i = 0; i < n; i++) {
-      const pPrev = pts[max(0, i - 1)], pNext = pts[min(n - 1, i + 1)];
-      let tx = pNext[0] - pPrev[0], ty = pNext[1] - pPrev[1], tz = pNext[2] - pPrev[2];
-      const tl = hypot(tx, ty, tz) || 1;
-      tx /= tl; ty /= tl; tz /= tl;
-      if (i === 0) {
-        const ax0 = abs(ty) < 0.9 ? 0 : 1, ay0 = abs(ty) < 0.9 ? 1 : 0;
-        rx = ay0 * tz; ry = -ax0 * tz; rz = ax0 * ty - ay0 * tx;
-      } else {
-        const d = rx * tx + ry * ty + rz * tz;
-        rx -= d * tx; ry -= d * ty; rz -= d * tz;
-      }
-      const rl = hypot(rx, ry, rz) || 1; rx /= rl; ry /= rl; rz /= rl;
-      const ux = ty * rz - tz * ry, uy = tz * rx - tx * rz, uz = tx * ry - ty * rx;
-      const r = pts[i][3], msk = mix(mask0, mask1, i / (n - 1));
-      const [px, py, pz] = pts[i];
-      for (let s = 0; s <= seg; s++) {
-        const a = (s / seg) * TAU, ca = cos(a), sa = sin(a);
-        const nx = rx * ca + ux * sa, ny = ry * ca + uy * sa, nz = rz * ca + uz * sa;
-        this.addVert(px + nx * r, py + ny * r, pz + nz * r, nx, ny, nz, mat, msk);
-      }
-    }
-    const row = seg + 1;
-    for (let i = 0; i < n - 1; i++) {
-      for (let s = 0; s < seg; s++) {
-        const a = base + i * row + s;
-        this.quad(a, a + 1, a + row + 1, a + row);
-      }
-    }
-  }
-
-  build() {
+  finish() {
     return {
-      vb: new Float32Array(this.v),
-      ib: new Uint32Array(this.i),
-      ni: this.i.length,
+      pos: new Float32Array(this.pos),
+      nor: new Float32Array(this.nor),
+      col: new Float32Array(this.col),
+      mat: new Float32Array(this.mat),
+      idx: new Uint16Array(this.idx),
     };
   }
 }
 
 // ============================================================================
-// WGSL shaders: Infinite Terrain & Grass, Time-of-Day Climate, Articulated Ronin
+// Procedural Space Audio: Orbital Resonance, Ambient Pads, Tether & Re-entry
 // ============================================================================
+const AudioEngine = (() => {
+  let ac = null, master = null, wet = null, noiseBuf = null;
+  let tetherGain = null, tetherOsc = null;
+  let sailGain = null, sailOsc = null;
+  let reentryGain = null, reentryFilt = null;
+  let padTimer = 1.5, chimeTimer = 4.0, chordIdx = 0;
+  let muted = false, active = false, ready = false;
+  const VOL = 0.72;
+  const listeners = new Set();
 
-const W_COMMON = `struct U{vp:mat4x4f,cam:vec4f,camFwd:vec4f,camRight:vec4f,camUp:vec4f,sunDir:vec4f,params:vec4f,ronin:vec4f,tod:vec4f,roninAnim:vec4f,moonDir:vec4f,terrainOff:vec4f,};struct Pal{skyTop:vec3f,skyHor:vec3f,sunCol:vec3f,haloCol:vec3f,mtnForest:vec3f,mtnRock:vec3f,mistCol:vec3f,grassLush:vec3f,grassDry:vec3f,grassTip:vec3f,cloudCol:vec3f,emberCol:vec3f,sunAmb:f32,starVis:f32,horBand:f32,cloudCov:f32,mistAmt:f32,};fn h12(p:vec2f)->f32{var q=fract(p*vec2f(123.34,456.21));q+=dot(q,q+45.32);return fract(q.x*q.y);}fn vn2(p:vec2f)->f32{let i=floor(p);let f=fract(p);let u=f*f*(3.0-2.0*f);return mix(mix(h12(i),h12(i+vec2f(1.0,0.0)),u.x),mix(h12(i+vec2f(0.0,1.0)),h12(i+vec2f(1.0,1.0)),u.x),u.y);}fn fbm2(p:vec2f,n:i32)->f32{var s=0.0;var a=0.5;var q=p;var norm=0.0;for(var i=0;i<n;i++){s+=a*vn2(q);norm+=a;q=mat2x2f(1.6,-1.2,1.2,1.6)*q+vec2f(13.7,29.3);a*=0.5;}return s/norm;}fn ridge2(p:vec2f,n:i32)->f32{var s=0.0;var a=0.5;var q=p;var norm=0.0;for(var i=0;i<n;i++){let v=1.0-abs(vn2(q)*2.0-1.0);s+=a*v*v;norm+=a;q=mat2x2f(1.65,-1.15,1.15,1.65)*q+vec2f(11.7,23.3);a*=0.5;}return s/norm;}fn terrainY(x:f32,z:f32)->f32{let worldRoll=(fbm2(vec2f(x*0.0085+7.1,z*0.0085+3.4),3)-0.5)*14.0;let fgRoll=(fbm2(vec2f(x*0.024+2.1,z*0.024-1.4),3)-0.5)*2.2;let micro=(vn2(vec2f(x*0.16,z*0.16))-0.5)*0.22;let dRonin=length(vec2f(x+2.4,z+11.5))/16.0;let roninMound=exp(-(dRonin*dRonin))*0.95;let valleyDip=-9.0*smoothstep(-22.0,-65.0,z)*(1.0-smoothstep(-145.0,-210.0,z));let mz=(z+245.0)/72.0;let zMask=exp(-mz*mz);let mx=(x+115.0)/195.0;let xExp=select(mx*0.88,mx*1.4,x<-115.0);let xShape=exp(-(xExp*xExp));let crag=ridge2(vec2f(x*0.011+4.3,z*0.011-2.1),6);let subCrag=ridge2(vec2f(x*0.032-1.7,z*0.032+5.1),4);let mtnDetail=0.68+0.32*crag+0.12*subCrag;let mountain=96.0*zMask*xShape*mtnDetail;let distXZ=length(vec2f(x,z));let farHills=max(0.0,ridge2(vec2f(x*0.0045-9.2,z*0.0045+6.3),4)-0.38)*62.0*smoothstep(220.0,420.0,distXZ);let startBlend=1.0-smoothstep(25.0,110.0,length(vec2f(x,z+10.0)));return worldRoll*(1.0-startBlend*0.85)+(fgRoll+micro)*(0.4+0.6*startBlend)+roninMound+valleyDip+mountain+farHills;}fn terrainN(x:f32,z:f32)->vec3f{let e=0.55;let hx=terrainY(x-e,z)-terrainY(x+e,z);let hz=terrainY(x,z-e)-terrainY(x,z+e);return normalize(vec3f(hx,2.0*e,hz));}fn palKey(idx:i32)->Pal{if(idx==0){return Pal(vec3f(0.005,0.012,0.028),vec3f(0.016,0.038,0.068),vec3f(0.90,0.94,1.00),vec3f(0.14,0.24,0.36),vec3f(0.008,0.016,0.024),vec3f(0.016,0.024,0.038),vec3f(0.022,0.044,0.068),vec3f(0.005,0.012,0.014),vec3f(0.010,0.016,0.018),vec3f(0.14,0.24,0.34),vec3f(0.025,0.042,0.068),vec3f(0.28,0.68,0.72),0.05,1.00,0.12,0.14,0.65);}if(idx==1){return Pal(vec3f(0.048,0.125,0.285),vec3f(1.22,0.56,0.22),vec3f(2.95,1.32,0.45),vec3f(1.32,0.54,0.18),vec3f(0.038,0.058,0.072),vec3f(0.14,0.11,0.12),vec3f(0.68,0.38,0.22),vec3f(0.022,0.042,0.016),vec3f(0.048,0.045,0.018),vec3f(0.95,0.44,0.14),vec3f(0.95,0.54,0.36),vec3f(0.95,0.58,0.24),0.38,0.08,0.90,0.26,0.88);}if(idx==2){return Pal(vec3f(0.14,0.42,0.88),vec3f(1.08,0.84,0.68),vec3f(3.40,2.55,1.70),vec3f(1.18,0.84,0.56),vec3f(0.068,0.155,0.082),vec3f(0.28,0.25,0.24),vec3f(0.92,0.78,0.68),vec3f(0.052,0.142,0.022),vec3f(0.135,0.120,0.034),vec3f(0.65,0.62,0.22),vec3f(1.25,1.10,0.96),vec3f(1.00,0.90,0.72),0.95,0.0,0.40,0.18,0.50);}if(idx==3){return Pal(vec3f(0.085,0.44,1.05),vec3f(0.58,0.84,1.08),vec3f(4.20,3.90,3.35),vec3f(1.12,1.12,1.08),vec3f(0.058,0.195,0.075),vec3f(0.32,0.33,0.34),vec3f(0.62,0.82,0.98),vec3f(0.062,0.185,0.022),vec3f(0.175,0.160,0.038),vec3f(0.55,0.78,0.16),vec3f(1.62,1.65,1.68),vec3f(0.98,1.00,0.78),1.32,0.0,0.05,0.24,0.14);}if(idx==4){return Pal(vec3f(0.10,0.34,0.82),vec3f(0.78,0.72,0.62),vec3f(3.40,2.55,1.65),vec3f(1.12,0.78,0.48),vec3f(0.064,0.148,0.072),vec3f(0.28,0.24,0.21),vec3f(0.72,0.64,0.54),vec3f(0.050,0.138,0.020),vec3f(0.145,0.125,0.032),vec3f(0.62,0.56,0.18),vec3f(1.12,0.98,0.82),vec3f(1.00,0.82,0.52),0.98,0.0,0.26,0.36,0.24);}if(idx==5){return Pal(vec3f(0.055,0.075,0.190),vec3f(1.45,0.30,0.09),vec3f(2.75,0.68,0.16),vec3f(1.42,0.36,0.10),vec3f(0.028,0.032,0.048),vec3f(0.16,0.080,0.065),vec3f(0.46,0.16,0.10),vec3f(0.012,0.018,0.008),vec3f(0.028,0.022,0.010),vec3f(0.86,0.20,0.06),vec3f(1.10,0.38,0.26),vec3f(0.92,0.24,0.08),0.28,0.06,0.85,0.44,0.46);}return Pal(vec3f(0.018,0.042,0.105),vec3f(0.095,0.155,0.240),vec3f(0.98,1.00,0.96),vec3f(0.24,0.34,0.45),vec3f(0.016,0.032,0.052),vec3f(0.042,0.065,0.098),vec3f(0.078,0.130,0.195),vec3f(0.009,0.016,0.018),vec3f(0.016,0.022,0.024),vec3f(0.26,0.35,0.44),vec3f(0.11,0.15,0.22),vec3f(0.45,0.62,0.76),0.09,0.56,0.22,0.20,0.55);}fn mixPal(a:Pal,b:Pal,w:f32)->Pal{let t=w*w*(3.0-2.0*w);return Pal(mix(a.skyTop,b.skyTop,t),mix(a.skyHor,b.skyHor,t),mix(a.sunCol,b.sunCol,t),mix(a.haloCol,b.haloCol,t),mix(a.mtnForest,b.mtnForest,t),mix(a.mtnRock,b.mtnRock,t),mix(a.mistCol,b.mistCol,t),mix(a.grassLush,b.grassLush,t),mix(a.grassDry,b.grassDry,t),mix(a.grassTip,b.grassTip,t),mix(a.cloudCol,b.cloudCol,t),mix(a.emberCol,b.emberCol,t),mix(a.sunAmb,b.sunAmb,t),mix(a.starVis,b.starVis,t),mix(a.horBand,b.horBand,t),mix(a.cloudCov,b.cloudCov,t),mix(a.mistAmt,b.mistAmt,t));}fn samplePalette(hr:f32)->Pal{let h=hr-24.0*floor(hr/24.0);if(h<5.75){return mixPal(palKey(0),palKey(1),smoothstep(3.8,5.75,h));}if(h<8.5){return mixPal(palKey(1),palKey(2),(h-5.75)/2.75);}if(h<12.5){return mixPal(palKey(2),palKey(3),(h-8.5)/4.0);}if(h<15.5){return mixPal(palKey(3),palKey(4),(h-12.5)/3.0);}if(h<18.25){return mixPal(palKey(4),palKey(5),(h-15.5)/2.75);}if(h<20.0){return mixPal(palKey(5),palKey(6),(h-18.25)/1.75);}return mixPal(palKey(6),palKey(0),(h-20.0)/4.0);}fn skyColorAt(rd:vec3f,pal:Pal,uSun:vec4f,uMoon:vec4f,sunVis:f32,moonVis:f32,time:f32)->vec3f{let sunDir=normalize(uSun.xyz);let moonDir=normalize(uMoon.xyz);let hCurve=pow(1.0-clamp(max(rd.y,0.0),0.0,1.0),mix(1.4,3.2,pal.horBand));var col=mix(pal.skyTop,pal.skyHor,hCurve);let horRibbon=pow(1.0-clamp(abs(rd.y),0.0,1.0),8.5);col+=pal.haloCol*horRibbon*0.45*pal.horBand;if(pal.starVis>0.01&&rd.y>0.02){let sp=rd.xz/max(rd.y+0.32,0.32)*130.0;let id=floor(sp);let f=fract(sp)-0.5;let h=h12(id);if(h>0.985){let twk=0.55+0.45*sin(time*2.2+h*115.0);let st=exp(-dot(f,f)*52.0)*smoothstep(0.02,0.25,rd.y);col+=mix(vec3f(0.75,0.88,1.0),vec3f(1.0,0.88,0.72),fract(h*37.0))*st*twk*pal.starVis*1.65;}}if(rd.y>0.012){let uvC=rd.xz/(rd.y+0.20)*0.95;let drift=vec2f(time*0.011,time*0.004);let cMacro=fbm2(uvC+drift,4);let cDetail=fbm2(uvC*2.8-drift*1.3,3);let shape=cMacro*0.74+cDetail*0.26;let loT=mix(0.68,0.52,pal.cloudCov);let dens=smoothstep(loT,loT+0.24,shape)*smoothstep(0.012,0.20,rd.y);let lightV=normalize(mix(moonDir,sunDir,smoothstep(0.05,0.25,sunVis)));let muC=max(dot(rd,lightV),0.0);let cRim=pow(muC,4.5)*0.55;let cShadow=mix(pal.skyTop*0.65+pal.skyHor*0.35,pal.cloudCol,0.58+0.42*(1.0-cDetail))+pal.haloCol*cRim;col=mix(col,cShadow,dens*0.82);}if(sunVis>0.005){let angS=acos(clamp(dot(rd,sunDir),-1.0,1.0));let muS=max(dot(rd,sunDir),0.0);col+=pal.haloCol*pow(muS,6.0)*0.35*sunVis;col+=pal.sunCol*pow(muS,42.0)*0.45*sunVis;let elevFade=smoothstep(0.05,0.36,sunDir.y);let rSun=mix(0.068,0.028,elevFade);let halo=exp(-max(angS-rSun,0.0)*(18.0+18.0*elevFade));col+=pal.sunCol*halo*0.32*sunVis;let crisp=1.0-smoothstep(rSun*0.90,rSun*1.15,angS);col=mix(col,pal.sunCol*1.35,crisp*sunVis);}if(moonVis>0.005){let angM=acos(clamp(dot(rd,moonDir),-1.0,1.0));let rMoon=0.048;let haloM=exp(-max(angM-rMoon,0.0)*18.0);col+=vec3f(0.32,0.46,0.62)*haloM*0.35*moonVis;let edgeM=1.0-smoothstep(rMoon*0.96,rMoon*1.05,angM);if(edgeM>0.001){let mr=normalize(cross(vec3f(0.0,1.0,0.0),moonDir));let mu=cross(moonDir,mr);let diskUV=vec2f(dot(rd-moonDir,mr),dot(rd-moonDir,mu))/rMoon;let sphereZ=sqrt(max(1.0-dot(diskUV,diskUV),0.01));let maria=fbm2(diskUV*2.8+vec2f(1.4,-0.7),4);let fine=fbm2(diskUV*8.5+vec2f(4.2,2.1),3);let surf=mix(vec3f(0.62,0.65,0.68),vec3f(1.45,1.42,1.32),smoothstep(0.32,0.68,maria*0.72+fine*0.28));col=mix(col,surf*(0.76+0.28*pow(sphereZ,0.28)),edgeM*moonVis);}}return col;}`;
-
-// ---------------------------------------------------------------- Sky Pass
-const W_SKY = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;struct VSOut{@builtin(position)pos:vec4f,@location(0)ndc:vec2f,};@vertex fn vs(@builtin(vertex_index)i:u32)->VSOut{let x=f32(i32(i&1u)*4-1);let y=f32(i32(i>>1u)*4-1);var o:VSOut;o.pos=vec4f(x,y,0.0,1.0);o.ndc=vec2f(x,y);return o;}@fragment fn fs(in:VSOut)->@location(0)vec4f{let rd=normalize(u.camFwd.xyz+u.camRight.xyz*(in.ndc.x*u.camFwd.w*u.camRight.w)+u.camUp.xyz*(in.ndc.y*u.camFwd.w));let pal=samplePalette(u.tod.y);return vec4f(skyColorAt(rd,pal,u.sunDir,u.moonDir,u.tod.z,u.tod.w,u.cam.w),1.0);}`;
-
-// ---------------------------------------------------------------- Infinite Terrain & Articulated Ronin
-const W_SOLID = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;struct VIn{@location(0)pos:vec3f,@location(1)norm:vec3f,@location(2)data:vec2f,};struct VOut{@builtin(position)clip:vec4f,@location(0)wPos:vec3f,@location(1)norm:vec3f,@location(2)data:vec2f,@location(3)lPos:vec3f,};fn rotX(p:vec3f,pivY:f32,ang:f32)->vec3f{let dy=p.y-pivY;let c=cos(ang);let s=sin(ang);return vec3f(p.x,pivY+dy*c-p.z*s,dy*s+p.z*c);}fn rotNX(n:vec3f,ang:f32)->vec3f{let c=cos(ang);let s=sin(ang);return vec3f(n.x,n.y*c-n.z*s,n.y*s+n.z*c);}fn rotY(p:vec3f,ang:f32)->vec3f{let c=cos(ang);let s=sin(ang);return vec3f(p.x*c+p.z*s,p.y,-p.x*s+p.z*c);}fn rotNY(n:vec3f,ang:f32)->vec3f{let c=cos(ang);let s=sin(ang);return vec3f(n.x*c+n.z*s,n.y,-n.x*s+n.z*c);}@vertex fn vs(v:VIn)->VOut{var p=v.pos;var n=v.norm;let mat=i32(round(v.data.x));let mask=v.data.y;let wt=u.cam.w*u.params.z;if(mat==0){let wx=p.x+u.terrainOff.x;let wz=p.z+u.terrainOff.y;p=vec3f(wx,terrainY(wx,wz),wz);n=terrainN(wx,wz);}else if(mat==1||mat==2||mat==4||mat==6||mat==8||mat==9){let walkPhase=u.roninAnim.x;let walkBlend=u.roninAnim.y;let breath=u.roninAnim.z;let windStr=u.terrainOff.z;let sinP=sin(walkPhase);let cosP=cos(walkPhase);let bob=(abs(sinP)*0.038)*walkBlend+breath*0.006*(1.0-walkBlend);let hipSway=sinP*0.018*walkBlend+sin(wt*0.72)*0.008*(1.0-walkBlend)*smoothstep(0.45,1.35,p.y);let idleScan=sin(wt*0.45)*0.08*(1.0-walkBlend);let walkLean=(0.065*walkBlend+u.roninAnim.w*0.14)*smoothstep(0.88,1.45,p.y);let torsoTwist=-sinP*0.085*walkBlend*smoothstep(0.90,1.40,p.y);if(mat==4){let side=select(1.0,-1.0,mask<0.0);let kWeight=smoothstep(0.55,0.41,p.y);let kneeAng=(max(-side*sinP,0.0)*0.56+max(side*sinP,0.0)*0.16)*walkBlend*kWeight;p=rotX(p,0.49,kneeAng);n=rotNX(n,kneeAng);let hipAng=side*sinP*0.42*walkBlend;p=rotX(p,0.94,hipAng);n=rotNX(n,hipAng);let lift=max(side*sinP,0.0)*walkBlend;p.y+=lift*0.045*smoothstep(0.62,0.10,p.y);}else if(mat==6){let isLeft=mask<0.0;let sideScale=select(0.40,0.18,isLeft);let armAng=select(-sinP,sinP,isLeft)*sideScale*walkBlend;let elWeight=smoothstep(1.16,1.02,p.y);let elAng=-max(armAng,0.0)*0.55*elWeight;p=rotX(p,1.12,elAng);n=rotNX(n,elAng);p=rotX(p,1.32,armAng);n=rotNX(n,armAng);let cuff=clamp((1.34-p.y)/0.50,0.0,1.0);p.x+=sin(wt*2.5+p.y*4.0)*0.012*windStr*cuff;p=rotY(p,torsoTwist);n=rotNY(n,torsoTwist);p=rotX(p,0.94,walkLean);n=rotNX(n,walkLean);}else if(mat==2){p.z+=breath*0.008*smoothstep(1.05,1.36,p.y);if(mask>0.01){let w1=sin(p.y*5.2+p.z*3.8-wt*3.2);let w2=cos(p.y*9.0-p.x*4.5-wt*4.8)*0.35;p.z-=(0.014+0.075*walkBlend+0.032*(w1+w2)*windStr)*mask;p.x+=(0.022*w1+0.016*w2)*windStr*mask;}p=rotY(p,torsoTwist);n=rotNY(n,torsoTwist);p=rotX(p,0.94,walkLean);n=rotNX(n,walkLean);p.x+=hipSway*(1.0-mask*0.45);}else if(mat==8||mat==1){p=rotY(p,idleScan+torsoTwist*0.35);n=rotNY(n,idleScan+torsoTwist*0.35);p=rotX(p,0.94,walkLean);n=rotNX(n,walkLean);p.x+=hipSway*0.45;}else if(mat==9){p=rotY(p,torsoTwist*0.45);n=rotNY(n,torsoTwist*0.45);p=rotX(p,0.94,walkLean*0.5);n=rotNX(n,walkLean*0.5);p.x+=hipSway*0.85;}p.y+=bob;let cy=cos(u.ronin.w);let sy=sin(u.ronin.w);let wx=p.x*cy+p.z*sy;let wz=-p.x*sy+p.z*cy;p=vec3f(u.ronin.x+wx,u.ronin.y+p.y,u.ronin.z+wz);n=vec3f(n.x*cy+n.z*sy,n.y,-n.x*sy+n.z*cy);}else if((mat==3||mat==5)&&mask>0.01){let sway=sin(p.x*0.35+p.y*0.55-wt*1.8)+0.3*cos(p.y*1.2-wt*2.9);p.x+=sway*0.11*mask*u.terrainOff.z;p.y-=abs(sway)*0.02*mask*u.terrainOff.z;}var o:VOut;o.clip=u.vp*vec4f(p,1.0);o.wPos=p;o.norm=n;o.data=v.data;o.lPos=v.pos;return o;}@fragment fn fs(in:VOut)->@location(0)vec4f{let n=normalize(in.norm);let V=normalize(u.cam.xyz-in.wPos);let lightDir=normalize(mix(u.moonDir.xyz,u.sunDir.xyz,smoothstep(0.05,0.25,u.tod.z)));let pal=samplePalette(u.tod.y);let mat=i32(round(in.data.x));let dist=length(in.wPos-u.cam.xyz);let skyFill=mix(pal.skyHor*0.45,pal.skyTop*0.55,0.5+0.5*n.y);let ndl=max(dot(n,lightDir),0.0);let dirLight=mix(vec3f(0.14,0.22,0.34),pal.sunCol*0.34,smoothstep(0.05,0.35,u.tod.z))*ndl;let totalLight=skyFill*(0.28+0.22*pal.sunAmb)+dirLight*pal.sunAmb;let minAmb=mix(0.024,0.15,min(pal.sunAmb,1.0));if(mat==0){let rockTex=fbm2(in.wPos.xz*0.09,4);let fineTex=fbm2(in.wPos.xz*0.48,3);let crispCrag=fbm2(vec2f(in.wPos.x*0.22,in.wPos.y*0.65),3);let slope=clamp(1.0-n.y,0.0,1.0);let rockMask=smoothstep(0.16,0.40,slope+(rockTex-0.5)*0.24+smoothstep(20.0,52.0,in.wPos.y)*0.35);let mtnAlbedo=mix(pal.mtnForest*(0.76+0.48*rockTex),pal.mtnRock*(0.70+0.42*fineTex+0.26*crispCrag),rockMask);let mtnLit=mtnAlbedo*(0.44+0.96*ndl+0.22*(0.5+0.5*n.y));let soilCol=pal.grassLush*vec3f(0.45,0.38,0.28)*(0.65+0.35*fineTex);let nearMask=max(smoothstep(24.0,52.0,dist),smoothstep(0.18,0.38,slope));var col=mix(soilCol,mtnLit,nearMask);let fogCol=mix(pal.skyHor,pal.mistCol,0.35);let hazeRate=mix(0.0015,0.0034,pal.mistAmt);let haze=1.0-exp(-max(dist-42.0,0.0)*hazeRate);col=mix(col,fogCol,haze*mix(0.28,0.58,pal.mistAmt));let mistBand=smoothstep(10.0,-4.0,in.wPos.y)*smoothstep(38.0,88.0,dist)*(1.0-smoothstep(175.0,275.0,dist));let mistTex=fbm2(in.wPos.xz*0.020-vec2f(u.cam.w*0.09,0.0),3);col=mix(col,pal.mistCol,mistBand*(0.14+0.30*mistTex)*pal.mistAmt);return vec4f(col,1.0);}if(mat==3){let bark=fbm2(vec2f(in.lPos.x*18.0+in.lPos.z*18.0,in.lPos.y*5.0),3);let albedo=mix(vec3f(0.055,0.038,0.028),vec3f(0.115,0.082,0.058),bark);return vec4f(albedo*(vec3f(minAmb)+totalLight),1.0);}if(mat==5){let topShade=0.45+0.55*clamp(n.y*0.7+0.3,0.0,1.0);let albedo=pal.grassLush*vec3f(0.55,0.72,0.55);return vec4f(albedo*(vec3f(minAmb*1.2)+totalLight)*topShade,1.0);}var albedo=vec3f(0.026,0.032,0.048);var specAmt=0.05;if(mat==1){let weave=0.84+0.26*sin(atan2(in.lPos.z-0.015,in.lPos.x)*30.0);let isKnot=smoothstep(0.05,0.02,length(in.lPos.xz-vec2f(0.0,0.015)))*smoothstep(1.76,1.80,in.lPos.y);let topMask=smoothstep(-0.12,0.25,n.y);let topCol=mix(vec3f(0.145,0.100,0.054)*weave,vec3f(0.048,0.034,0.022),isKnot);albedo=mix(vec3f(0.036,0.024,0.016),topCol,topMask);specAmt=0.08*topMask;}else if(mat==8){let hairMask=smoothstep(1.52,1.59,in.lPos.y)+smoothstep(0.02,-0.04,in.lPos.z)*smoothstep(1.42,1.50,in.lPos.y);albedo=mix(vec3f(0.165,0.112,0.082),vec3f(0.020,0.018,0.022),clamp(hairMask,0.0,1.0));specAmt=0.03;}else if(mat==6&&abs(in.data.y)>1.5){albedo=vec3f(0.160,0.108,0.078);specAmt=0.03;}else if(mat==9){let isTsuba=step(-0.22,in.lPos.z)*step(in.lPos.z,-0.15)*step(1.32,in.lPos.y);albedo=mix(vec3f(0.024,0.024,0.030),vec3f(0.068,0.062,0.054),isTsuba);specAmt=0.38;}else if(mat==2&&in.lPos.y>=0.92&&in.lPos.y<=1.02){albedo=vec3f(0.068,0.026,0.028);specAmt=0.09;}else if(mat==4){let isShin=smoothstep(0.38,0.32,in.lPos.y);let isSandal=smoothstep(0.065,0.035,in.lPos.y);albedo=mix(vec3f(0.022,0.025,0.036),vec3f(0.034,0.032,0.038),isShin);albedo=mix(albedo,vec3f(0.085,0.062,0.038),isSandal);specAmt=0.05;}let H=normalize(lightDir+V);let spec=pow(max(dot(n,H),0.0),28.0)*specAmt*pal.sunAmb;let rimUp=smoothstep(-0.20,0.35,n.y);let rim=pal.haloCol*pow(1.0-clamp(abs(dot(n,V)),0.0,1.0),6.0)*(0.03+0.14*pow(max(dot(-V,lightDir),0.0),2.5))*rimUp;return vec4f(albedo*(vec3f(minAmb)+totalLight*1.15)+pal.sunCol*spec*0.25+rim,1.0);}`;
-
-// ---------------------------------------------------------------- Infinite Wrapping Grass & Bonsai Needles
-const W_GRASS = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;override ROWS:u32=8u;struct Inst{@location(0)posH:vec4f,@location(1)data:vec4f,};struct VOut{@builtin(position)clip:vec4f,@location(0)wPos:vec3f,@location(1)uv:vec2f,@location(2)info:vec2f,};@vertex fn vs(inst:Inst,@builtin(vertex_index)vid:u32)->VOut{let row=vid>>1u;let side=f32(i32(vid&1u)*2-1);let t=f32(row)/f32(ROWS);let curve=inst.data.z;let isNeedle=select(0.0,1.0,curve<0.0);var root=inst.posH.xyz;var slopeGrass=1.0;if(isNeedle<0.5){let span=inst.posH.y;let wx=u.cam.x+(fract((inst.posH.x-u.cam.x)/span+0.5)*span-0.5*span);let wz=u.cam.z+(fract((inst.posH.z-u.cam.z)/span+0.5)*span-0.5*span);let wy=terrainY(wx,wz);let tn=terrainN(wx,wz);slopeGrass=smoothstep(0.68,0.88,tn.y)*(1.0-smoothstep(38.0,68.0,wy));root=vec3f(wx,wy-0.05,wz);}let h=inst.posH.w*select(1.0,0.35+0.65*slopeGrass,isNeedle<0.5);let yaw=inst.data.x;let wBase=inst.data.y;let seed=inst.data.w;let isPlume=smoothstep(0.85,0.90,seed)*(1.0-isNeedle);let distCam=length(root-u.cam.xyz);let fadeMax=select(u.camUp.w,inst.posH.y*0.48,isNeedle<0.5);let fade=(1.0-smoothstep(fadeMax*0.72,fadeMax,distCam))*select(1.0,smoothstep(0.04,0.25,slopeGrass),isNeedle<0.5);let taper=pow(max(1.0-t*0.96,0.015),0.75);let plumeSwell=1.0+isPlume*smoothstep(0.62,0.80,t)*(1.0-smoothstep(0.88,1.0,t))*1.4;let halfW=wBase*taper*plumeSwell*fade;let wt=u.cam.w*u.terrainOff.z;let g1=sin(root.x*0.16+root.z*0.12-wt*2.4+seed*1.8);let g2=cos(root.x*0.38-root.z*0.30-wt*4.1+seed*5.7)*0.40;let gust=(g1+g2)*(0.55+0.45*u.terrainOff.z);let cY=cos(yaw);let sY=sin(yaw);let right=vec3f(cY,0.0,-sY);let fwd=vec3f(sY,0.0,cY);let windDir=normalize(vec3f(0.94,0.0,0.34));let bendG=(0.22*u.terrainOff.z+0.16*gust)*h*(0.45*t*t+0.55*t*t*t);let bendN=(0.04+0.06*gust)*h*t;let bend=select(bendG,bendN,isNeedle>0.5);let droopG=t*t*t*(0.14+0.07*max(gust,0.0));let yGrass=h*(t-droopG);let nLift=0.08+0.30*fract(abs(seed)*13.7);let yNeedle=h*t*nLift;let yGrow=select(yGrass,yNeedle,isNeedle>0.5);var wPos=root;wPos+=vec3f(0.0,yGrow*fade,0.0);wPos+=right*(side*halfW);wPos+=fwd*(h*abs(curve)*(t*t));wPos+=windDir*bend;var o:VOut;o.clip=u.vp*vec4f(wPos,1.0);o.wPos=wPos;o.uv=vec2f(side,t);o.info=vec2f(select(seed,-1.0,isNeedle>0.5),clamp(0.5+0.5*gust,0.0,1.0));return o;}@fragment fn fs(in:VOut)->@location(0)vec4f{let t=in.uv.y;let seed=in.info.x;let gust=in.info.y;let pal=samplePalette(u.tod.y);let V=normalize(u.cam.xyz-in.wPos);let lightDir=normalize(mix(u.moonDir.xyz,u.sunDir.xyz,smoothstep(0.05,0.25,u.tod.z)));let skyLight=pal.skyHor*0.38+pal.skyTop*0.30;let dirLight=pal.sunCol*0.25*max(lightDir.y,0.15)*smoothstep(0.05,0.35,u.tod.z);if(seed<0.0){let pineBase=pal.grassLush*vec3f(0.45,0.65,0.52);let nightMin=mix(0.03,0.22,min(pal.sunAmb,1.0));let tip=(0.35+0.65*t)*(vec3f(nightMin)+skyLight*0.4+dirLight*0.55);return vec4f(pineBase*tip,1.0);}let ao=mix(0.20,1.0,smoothstep(0.0,0.44,t));let isDry=smoothstep(0.35,0.90,fract(seed*27.3));let bladeTint=mix(pal.grassLush,pal.grassDry,isDry*0.52);let back=pow(max(dot(-V,lightDir),0.0),2.4);let sunSheen=pow(max(dot(normalize(vec3f(0.0,1.0,0.0)+lightDir),V),0.0),6.0)*0.18*pal.sunAmb;let nightDim=smoothstep(0.05,0.35,pal.sunAmb);let sss=pal.grassTip*(0.28+0.72*back)*smoothstep(0.45,0.99,t)*(0.30+0.70*gust)*mix(0.28,1.0,nightDim);let isPlume=smoothstep(0.85,0.92,seed);let plumeGlow=isPlume*smoothstep(0.65,0.95,t)*pal.grassTip*mix(0.18,0.45,nightDim);var col=(bladeTint*(mix(0.25,0.55,nightDim)+0.75*pal.sunAmb+skyLight*0.45)+sunSheen+sss+plumeGlow)*ao;let dist=length(in.wPos-u.cam.xyz);let fogCol=mix(pal.skyHor,pal.mistCol,0.35);let fog=(1.0-exp(-max(dist-34.0,0.0)*mix(0.0018,0.0036,pal.mistAmt)))*0.45;col=mix(col,fogCol,fog);return vec4f(col,1.0);}`;
-
-// ---------------------------------------------------------------- Circling Silhouette Birds
-const W_BIRD = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;struct BIn{@location(0)centerR:vec4f,@location(1)info:vec4f,};@vertex fn vs(b:BIn,@builtin(vertex_index)vid:u32)->@builtin(position)vec4f{let ang=b.info.x+u.cam.w*b.info.y;let pos=b.centerR.xyz+vec3f(cos(ang)*b.centerR.w,sin(ang*1.7+b.info.x)*3.5,sin(ang)*b.centerR.w*0.35);let flap=sin(u.cam.w*b.info.w+b.info.x*7.0)*0.48;let sc=b.info.z;var lx=0.0;var ly=0.0;var lz=0.0;if(vid==0u||vid==3u){lx=0.0;ly=0.0;lz=0.35*sc;}else if(vid==1u||vid==4u){lx=0.0;ly=0.0;lz=-0.35*sc;}else if(vid==2u){lx=-1.0*sc;ly=flap*sc;lz=-0.15*sc;}else{lx=1.0*sc;ly=flap*sc;lz=-0.15*sc;}let tang=normalize(vec3f(-sin(ang),0.0,cos(ang)*0.35));let side=normalize(cross(tang,vec3f(0.0,1.0,0.0)));let wPos=pos+side*lx+vec3f(0.0,ly,0.0)+tang*lz;return u.vp*vec4f(wPos,1.0);}@fragment fn fs()->@location(0)vec4f{let pal=samplePalette(u.tod.y);return vec4f(mix(vec3f(0.015,0.016,0.020),pal.mtnRock*0.45,0.4),1.0);}`;
-
-// ---------------------------------------------------------------- Infinite Wrapping Motes / Fireflies / Embers
-const W_EMBER = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;struct EIn{@location(0)posSz:vec4f,@location(1)info:vec4f,};struct VOut{@builtin(position)clip:vec4f,@location(0)uv:vec2f,@location(1)col:vec3f,};@vertex fn vs(e:EIn,@builtin(vertex_index)vid:u32)->VOut{let sx=f32(i32(vid&1u)*2-1);let sy=f32(i32(vid>>1u)*2-1);let t=u.cam.w*e.info.y*u.terrainOff.z+e.info.x;let span=90.0;let wx=u.cam.x+(fract((e.posSz.x+t*2.2-u.cam.x)/span+0.5)*span-0.5*span);let wz=u.cam.z+(fract((e.posSz.z+cos(t*1.1)*0.8-u.cam.z)/span+0.5)*span-0.5*span);let pos=vec3f(wx,terrainY(wx,wz)+e.posSz.y+sin(t*1.4+e.info.x)*0.4,wz);let wPos=pos+u.camRight.xyz*(sx*e.posSz.w)+u.camUp.xyz*(sy*e.posSz.w);let twk=0.55+0.45*sin(t*3.1+e.info.x*5.0);let pal=samplePalette(u.tod.y);var o:VOut;o.clip=u.vp*vec4f(wPos,1.0);o.uv=vec2f(sx,sy);o.col=pal.emberCol*e.info.z*twk*0.65;return o;}@fragment fn fs(in:VOut)->@location(0)vec4f{let r2=dot(in.uv,in.uv);if(r2>1.0){discard;}let a=pow(1.0-r2,2.2);return vec4f(in.col*a,a);}`;
-
-// ---------------------------------------------------------------- HDR Post: Karis Bloom + AgX + Dither
-const W_POST = W_COMMON + `@group(0)@binding(0)var<uniform>u:U;@group(0)@binding(1)var tSrc:texture_2d<f32>;@group(0)@binding(2)var tAux:texture_2d<f32>;@group(0)@binding(3)var sLin:sampler;struct VSOut{@builtin(position)pos:vec4f,@location(0)uv:vec2f,};@vertex fn vs(@builtin(vertex_index)i:u32)->VSOut{let x=f32(i32(i&1u)*4-1);let y=f32(i32(i>>1u)*4-1);var o:VSOut;o.pos=vec4f(x,y,0.0,1.0);o.uv=vec2f(x*0.5+0.5,0.5-y*0.5);return o;}fn karis(c:vec3f)->f32{return 1.0/(1.0+dot(c,vec3f(0.2126,0.7152,0.0722)));}@fragment fn fsDown0(in:VSOut)->@location(0)vec4f{let t=1.0/vec2f(textureDimensions(tSrc));let a=max(textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,-t.y),0.0).rgb,vec3f(0.0));let b=max(textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,-t.y),0.0).rgb,vec3f(0.0));let c=max(textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,t.y),0.0).rgb,vec3f(0.0));let d=max(textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,t.y),0.0).rgb,vec3f(0.0));let wa=karis(a);let wb=karis(b);let wc=karis(c);let wd=karis(d);var col=(a*wa+b*wb+c*wc+d*wd)/(wa+wb+wc+wd);let lum=dot(col,vec3f(0.2126,0.7152,0.0722));col*=smoothstep(1.45,3.20,lum);return vec4f(col,1.0);}@fragment fn fsDown(in:VSOut)->@location(0)vec4f{let t=1.0/vec2f(textureDimensions(tSrc));var col=textureSampleLevel(tSrc,sLin,in.uv,0.0).rgb*0.25;col+=textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,-t.y),0.0).rgb*0.1875;col+=textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,-t.y),0.0).rgb*0.1875;col+=textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,t.y),0.0).rgb*0.1875;col+=textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,t.y),0.0).rgb*0.1875;return vec4f(col,1.0);}@fragment fn fsUp(in:VSOut)->@location(0)vec4f{let t=1.5/vec2f(textureDimensions(tSrc));var col=textureSampleLevel(tSrc,sLin,in.uv,0.0).rgb*(4.0/16.0);col+=(textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,0.0),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,0.0),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(0.0,-t.y),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(0.0,t.y),0.0).rgb)*(2.0/16.0);col+=(textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,-t.y),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,-t.y),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(-t.x,t.y),0.0).rgb+textureSampleLevel(tSrc,sLin,in.uv+vec2f(t.x,t.y),0.0).rgb)*(1.0/16.0);return vec4f(col,1.0);}fn agx(c:vec3f)->vec3f{let M1=mat3x3f(0.84247906,0.04232824,0.04237565,0.07843360,0.87846864,0.07843360,0.07922375,0.07916613,0.87914297);let M2=mat3x3f(1.1968790,-0.05289685,-0.05297163,-0.09802088,1.1519031,-0.09804345,-0.09902975,-0.09896118,1.1510737);var v=M1*max(c,vec3f(0.0));v=(log2(max(v,vec3f(1e-10)))+12.47393)/16.5;v=clamp(v,vec3f(0.0),vec3f(1.0));let v2=v*v;let v4=v2*v2;v=15.5*v4*v2*v-40.14*v4*v2+31.96*v4*v-6.868*v4+0.4298*v2*v+0.1191*v2-0.00232*v;return clamp(M2*v,vec3f(0.0),vec3f(1.0));}@fragment fn fsPost(in:VSOut)->@location(0)vec4f{let tx=1.0/vec2f(textureDimensions(tSrc));let hdr=textureSampleLevel(tSrc,sLin,in.uv,0.0).rgb;let n0=textureSampleLevel(tSrc,sLin,in.uv+vec2f(tx.x,0.0),0.0).rgb;let n1=textureSampleLevel(tSrc,sLin,in.uv+vec2f(-tx.x,0.0),0.0).rgb;let n2=textureSampleLevel(tSrc,sLin,in.uv+vec2f(0.0,tx.y),0.0).rgb;let n3=textureSampleLevel(tSrc,sLin,in.uv+vec2f(0.0,-tx.y),0.0).rgb;let sharp=max(vec3f(0.0),hdr+(hdr*4.0-n0-n1-n2-n3)*0.16);let blm=textureSampleLevel(tAux,sLin,in.uv,0.0).rgb;let col=(sharp+blm*u.params.y)*u.params.x;let q=in.uv-0.5;let vig=1.0-dot(q,q)*0.14;var mapped=agx(col*vig);mapped+=(h12(in.pos.xy)-0.5)/255.0;return vec4f(mapped,1.0);}`;
-
-// ============================================================================
-// procedural world: infinite terrain grid, articulated Samurai, Moyogi bonsai, wrapping grass
-// ============================================================================
-const TERRAIN_STEP = 2.6;
-const TILE_HI = 52;
-const TILE_LO = 92;
-const BONSAI_BASE = [-10.8, -15.4];
-
-function buildTerrainMesh() {
-  // Grid snaps in TERRAIN_STEP increments around the camera/player so terrain extends infinitely with zero vertex swim
-  const NX = 240, NZ = 240;
-  const halfX = (NX * TERRAIN_STEP) * 0.5;
-  const halfZ = (NZ * TERRAIN_STEP) * 0.5;
-  const nv = (NX + 1) * (NZ + 1);
-  const vb = new Float32Array(nv * 8);
-  const ib = new Uint32Array(NX * NZ * 6);
-
-  let vi = 0;
-  for (let iz = 0; iz <= NZ; iz++) {
-    const z = -halfZ + iz * TERRAIN_STEP;
-    for (let ix = 0; ix <= NX; ix++) {
-      const x = -halfX + ix * TERRAIN_STEP;
-      vb[vi++] = x; vb[vi++] = 0; vb[vi++] = z;
-      vb[vi++] = 0; vb[vi++] = 1; vb[vi++] = 0;
-      vb[vi++] = 0; vb[vi++] = 0;
-    }
-  }
-  let ii = 0, row = NX + 1;
-  for (let iz = 0; iz < NZ; iz++) {
-    for (let ix = 0; ix < NX; ix++) {
-      const a = iz * row + ix;
-      ib[ii++] = a; ib[ii++] = a + row; ib[ii++] = a + row + 1;
-      ib[ii++] = a; ib[ii++] = a + row + 1; ib[ii++] = a + 1;
-    }
-  }
-  return { vb, ib, ni: ib.length };
-}
-
-// First-website iconic Ronin Samurai aligned properly: wide Kasa hat, matte flowing Haori cloak (zero cap ring),
-// articulated striding Hakama legs & arms, and crisp shoulder-to-hip diagonal Katana & Tsuba.
-function buildRonin() {
-  const m = new MeshBuilder();
-
-  // 1. Classic wide woven-bamboo Kasa conical hat (r = 0.49m, centered & seated cleanly over brow)
-  m.lathe(0, 1.60, 0.015, [
-    [0.001,  0.245, 0],
-    [0.022,  0.236, 0],
-    [0.030,  0.215, 0],
-    [0.020,  0.200, 0],
-    [0.135,  0.132, 0],
-    [0.285,  0.042, 0],
-    [0.435, -0.044, 0],
-    [0.490, -0.078, 0],
-    [0.495, -0.086, 0],
-    [0.465, -0.090, 0],
-    [0.375, -0.070, 0],
-    [0.160, -0.008, 0],
-    [0.001,  0.036, 0],
-  ], 56, 1, 0.055, 0.0, 1.0, 1.02, 0.018, 30);
-
-  // 2. Sculpted Head & Neck tucked cleanly inside hat cavity & high kimono collar (mat = 8)
-  m.lathe(0, 0, 0.015, [
-    [0.001, 1.68, 0],
-    [0.072, 1.62, 0],
-    [0.080, 1.55, 0],
-    [0.072, 1.49, 0],
-    [0.056, 1.44, 0],
-    [0.048, 1.39, 0],
-    [0.001, 1.37, 0],
-  ], 24, 8, 0.0, 0.0, 0.88, 1.04);
-
-  // 3. Flowing Haori Cloak & Kimono Torso (mat = 2, clean tunic hem at y=0.72 with dark downward seam, zero grey bottom cap)
-  m.lathe(0, 0, 0, [
-    [0.068, 1.44, 0.00], // high kimono collar wrapping neck cleanly
-    [0.178, 1.39, 0.02], // natural cloak shoulders
-    [0.210, 1.28, 0.10], // chest drape
-    [0.188, 1.05, 0.20], // cinched waist
-    [0.205, 0.94, 0.25], // obi sash contour
-    [0.215, 0.80, 0.36], // upper haori coat flare
-    [0.220, 0.72, 0.44], // clean tunic hem
-    [0.185, 0.71, 0.30], // downward-facing shadow seam (no bright inner disk)
-    [0.001, 0.71, 0.15],
-  ], 40, 2, 0.0, 0.0, 1.08, 0.78, 0.012, 12);
-
-  // 4. Emerging Kimono Sleeves & Hands (mat = 6, rooted smoothly inside cloak shoulders)
-  m.tube([
-    [-0.165, 1.33,  0.02, 0.058],
-    [-0.205, 1.18,  0.04, 0.065],
-    [-0.210, 1.04,  0.11, 0.050],
-    [-0.192, 0.96,  0.18, 0.030],
-  ], 12, 6, -1.0, -1.0);
-  m.limb(-0.192, 0.96, 0.175, -0.188, 0.94, 0.235, 0.027, 0.021, 10, 6, -2.0);
-
-  m.tube([
-    [0.165, 1.33,  0.02, 0.058],
-    [0.205, 1.18,  0.02, 0.065],
-    [0.208, 1.02,  0.05, 0.048],
-    [0.198, 0.88,  0.09, 0.028],
-  ], 12, 6, 1.0, 1.0);
-  m.limb(0.198, 0.88, 0.09, 0.194, 0.81, 0.105, 0.026, 0.020, 10, 6, 2.0);
-
-  // 5. Articulated Striding Hakama Legs, Tied Calf Wraps & Sandals visible below the flowing cloak (mat = 4)
-  for (const side of [-1, 1]) {
-    const sx = side * 0.098;
-    const mask = side < 0 ? 1.0 : -1.0;
-    const zOff = side < 0 ? 0.025 : -0.025;
-    m.tube([
-      [sx, 0.94,  0.00 + zOff * 0.2, 0.112],
-      [sx, 0.72,  0.02 + zOff * 0.5, 0.122],
-      [sx, 0.50,  0.035 + zOff * 0.8, 0.102],
-      [sx, 0.36,  0.01 + zOff,       0.054],
-      [sx, 0.18, -0.01 + zOff,       0.045],
-      [sx, 0.06,  0.00 + zOff,       0.038],
-      [sx, 0.026, 0.08 + zOff,       0.038],
-      [sx, 0.020, 0.16 + zOff,       0.028],
-    ], 14, 4, mask, mask);
-  }
-
-  // 6. Iconic Diagonal Katana along Left Shoulder-to-Hip Plane (mat = 9, concentric Tsuba, zero chest clipping)
-  m.tube([
-    [-0.175, 1.46, -0.28, 0.014], // hilt pommel rising behind left shoulder
-    [-0.185, 1.37, -0.18, 0.015], // tsuba guard seat
-    [-0.195, 1.13,  0.08, 0.016], // scabbard passing cleanly outside hip
-    [-0.192, 0.87,  0.34, 0.012], // tapered scabbard tip
-  ], 12, 9, 0, 0);
-  m.limb(-0.184, 1.377, -0.188, -0.186, 1.363, -0.172, 0.048, 0.048, 16, 9, 0); // circular Tsuba perpendicular to blade
-
-  return m.build();
-}
-
-function getBonsaiPads() {
-  const [tx, tz] = BONSAI_BASE;
-  const ty = terrainY(tx, tz) - 0.32;
-  return {
-    tx, ty, tz,
-    pads: [
-      [tx + 2.55, ty + 2.18, tz + 0.16, 1.55, 0.32, 1.08, 0.48],
-      [tx - 2.65, ty + 2.68, tz + 0.12, 1.75, 0.35, 1.18, 0.62],
-      [tx + 1.85, ty + 3.26, tz - 0.18, 1.38, 0.30, 0.98, 0.74],
-      [tx - 1.55, ty + 3.74, tz - 0.10, 1.20, 0.27, 0.92, 0.84],
-      [tx - 0.15, ty + 4.26, tz + 0.04, 1.68, 0.34, 1.14, 0.96],
-    ],
-  };
-}
-
-function buildProps() {
-  const m = new MeshBuilder();
-  const { tx, ty, tz, pads } = getBonsaiPads();
-
-  const drawBranch = (pts, seg, mask0, mask1) => {
-    const dense = [];
-    const n = pts.length - 1;
-    const sub = 5;
-    for (let i = 0; i < n; i++) {
-      const p0 = pts[max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[min(n, i + 2)];
-      for (let s = 0; s < sub; s++) {
-        const t = s / sub, t2 = t * t, t3 = t2 * t;
-        const c = [0, 1, 2, 3].map((k) =>
-          0.5 * ((2 * p1[k]) + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3)
-        );
-        c[3] = max(0.004, c[3]);
-        dense.push(c);
-      }
-    }
-    dense.push(pts[n]);
-    m.tube(dense, seg, 3, mask0, mask1);
-  };
-
-  for (let i = 0; i < 4; i++) {
-    const a = i * (TAU / 4) + 0.45;
-    drawBranch([
-      [tx + 0.15, ty + 0.45, tz, 0.24],
-      [tx + cos(a) * 0.65, ty + 0.12, tz + sin(a) * 0.55, 0.11],
-      [tx + cos(a) * 1.25, ty - 0.18, tz + sin(a) * 0.95, 0.02],
-    ], 8, 0.0, 0.02);
-  }
-
-  drawBranch([
-    [tx + 0.18, ty, tz, 0.36],
-    [tx - 0.65, ty + 0.72, tz - 0.08, 0.25],
-    [tx - 0.25, ty + 1.52, tz + 0.08, 0.19],
-    [tx + 0.78, ty + 2.32, tz - 0.04, 0.145],
-    [tx + 0.16, ty + 3.12, tz - 0.12, 0.105],
-    [tx - 0.52, ty + 3.74, tz - 0.04, 0.072],
-    [tx - 0.18, ty + 4.18, tz + 0.04, 0.032],
-    [tx + 0.10, ty + 4.28, tz + 0.05, 0.008],
-  ], 14, 0.0, 0.96);
-
-  const boughs = [
-    [[tx - 0.18, ty + 1.65, tz + 0.06, 0.11], [tx + 0.85, ty + 1.98, tz + 0.12, 0.078], [tx + 1.95, ty + 2.08, tz + 0.16, 0.044], [tx + 2.85, ty + 2.16, tz + 0.15, 0.008]],
-    [[tx - 0.24, ty + 1.56, tz + 0.08, 0.12], [tx - 1.25, ty + 2.18, tz + 0.14, 0.082], [tx - 2.25, ty + 2.52, tz + 0.12, 0.045], [tx - 3.05, ty + 2.66, tz + 0.10, 0.008]],
-    [[tx + 0.68, ty + 2.46, tz - 0.06, 0.085], [tx + 1.38, ty + 2.95, tz - 0.14, 0.050], [tx + 2.05, ty + 3.22, tz - 0.18, 0.008]],
-    [[tx - 0.15, ty + 3.25, tz - 0.10, 0.072], [tx - 0.92, ty + 3.55, tz - 0.12, 0.042], [tx - 1.72, ty + 3.72, tz - 0.10, 0.008]],
+  const CHORDS = [
+    { root: 110.0, pad: [164.81, 220.0, 261.63, 329.63], chimes: [523.25, 659.25, 783.99, 987.77, 1046.5] },
+    { root: 146.83, pad: [220.0, 261.63, 329.63, 440.0], chimes: [440.0, 523.25, 659.25, 783.99, 880.0] },
+    { root: 130.81, pad: [196.0, 246.94, 329.63, 392.0], chimes: [493.88, 587.33, 659.25, 783.99, 987.77] },
+    { root: 116.54, pad: [174.61, 220.0, 293.66, 349.23], chimes: [440.0, 587.33, 698.46, 880.0, 1046.5] },
   ];
-  for (let bi = 0; bi < boughs.length; bi++) drawBranch(boughs[bi], 10, 0.28, pads[bi][6]);
 
-  for (const [cx, cy, cz, rx, ry, rz, swayMask] of pads) {
-    m.cloudPad(cx, cy - ry * 0.06, cz, rx * 0.20, ry * 0.26, rz * 0.20, 5, swayMask, 6, 8);
+  function notify() {
+    for (const fn of listeners) fn({ ready, active: active && !muted, muted });
   }
 
-  return m.build();
-}
-
-function makeWorld() {
-  rseed(303);
-
-  // 1. Dense High-Detail Grass Tile (8 rows, wraps infinitely around viewer within +/- TILE_HI/2)
-  const nHi = round(76000 * GRASS_MUL);
-  const grassHi = new Float32Array(nHi * 8);
-  for (let i = 0; i < nHi; i++) {
-    const x = rr(-TILE_HI * 0.5, TILE_HI * 0.5);
-    const z = rr(-TILE_HI * 0.5, TILE_HI * 0.5);
-    const isPlume = rnd() > 0.86;
-    const h = isPlume ? rr(1.05, 1.50) : rr(0.50, 1.15);
-    const w = rr(0.0085, 0.0155) * (1 + (1 - GRASS_MUL) * 0.35);
-    const swirl = (fbm2(x * 0.16 - 1.2, z * 0.16 + 2.8, 2) - 0.5) * 0.65;
-    const yaw = 1.18 + swirl + rr(-0.34, 0.34);
-    const seed = isPlume ? rr(0.87, 0.995) : rr(0.01, 0.84);
-    const o = i * 8;
-    grassHi[o] = x; grassHi[o + 1] = TILE_HI; grassHi[o + 2] = z; grassHi[o + 3] = h;
-    grassHi[o + 4] = yaw; grassHi[o + 5] = w; grassHi[o + 6] = rr(0.16, 0.42); grassHi[o + 7] = seed;
-  }
-
-  // 2. Broad Infinite Meadow Carpet Tile (4 rows, wraps infinitely out to +/- TILE_LO/2)
-  const nLo = round(115000 * GRASS_MUL);
-  const grassLo = new Float32Array(nLo * 8);
-  for (let i = 0; i < nLo; i++) {
-    const x = rr(-TILE_LO * 0.5, TILE_LO * 0.5);
-    const z = rr(-TILE_LO * 0.5, TILE_LO * 0.5);
-    const cl = fbm2(x * 0.18 + 3.1, z * 0.18 - 5.4, 2);
-    const h = mix(0.45, 1.28, cl) * rr(0.75, 1.25);
-    const w = rr(0.010, 0.0185) * (1 + (1 - GRASS_MUL) * 0.35);
-    const swirl = (fbm2(x * 0.14 - 1.2, z * 0.14 + 2.8, 2) - 0.5) * 0.72;
-    const yaw = 1.18 + swirl + rr(-0.38, 0.38);
-    const o = i * 8;
-    grassLo[o] = x; grassLo[o + 1] = TILE_LO; grassLo[o + 2] = z; grassLo[o + 3] = h;
-    grassLo[o + 4] = yaw; grassLo[o + 5] = w; grassLo[o + 6] = rr(0.14, 0.38); grassLo[o + 7] = rnd();
-  }
-
-  // 3. Static Moyogi Bonsai Foliage Needles (anchored directly to tree world position)
-  rseed(77);
-  const needleArr = [];
-  {
-    const { pads } = getBonsaiPads();
-    for (const [cx, cy, cz, radX, radY, radZ] of pads) {
-      const n = round(3100 * GRASS_MUL);
-      for (let i = 0; i < n; i++) {
-        const r = pow(rnd(), 0.56), a = rnd() * TAU;
-        const px = cx + cos(a) * radX * r;
-        const pz = cz + sin(a) * radZ * r;
-        const dome = sqrt(max(0, 1 - r * r));
-        const py = cy + (rnd() - 0.35) * 1.95 * radY * (0.35 + 0.65 * dome);
-        needleArr.push(px, py, pz, rr(0.24, 0.48), rr(0, TAU), rr(0.024, 0.048), -rr(0.28, 0.72), -rr(0.02, 0.98));
-      }
-    }
-  }
-  const needles = new Float32Array(needleArr);
-
-  // 4. Flock of 44 silhouette birds circling across the horizon
-  const nBirds = 44;
-  const birds = new Float32Array(nBirds * 8);
-  for (let i = 0; i < nBirds; i++) {
-    const o = i * 8;
-    birds[o] = rr(-14, 18);
-    birds[o + 1] = rr(14, 38);
-    birds[o + 2] = rr(-165, -95);
-    birds[o + 3] = rr(8, 28);
-    birds[o + 4] = rr(0, TAU);
-    birds[o + 5] = rr(0.08, 0.24) * (rnd() < 0.5 ? 1 : -1);
-    birds[o + 6] = rr(0.32, 0.72);
-    birds[o + 7] = rr(5.5, 9.5);
-  }
-
-  // 5. Atmospheric motes/fireflies/embers wrapping seamlessly around the viewer
-  const nEmbers = round(450 * GRASS_MUL);
-  const embers = new Float32Array(nEmbers * 8);
-  for (let i = 0; i < nEmbers; i++) {
-    const x = rr(-45, 45), z = rr(-45, 45);
-    const o = i * 8;
-    embers[o] = x; embers[o + 1] = rr(0.3, 4.4); embers[o + 2] = z; embers[o + 3] = rr(0.008, 0.018);
-    embers[o + 4] = rr(0, TAU); embers[o + 5] = rr(0.7, 1.5); embers[o + 6] = rr(0.4, 0.9); embers[o + 7] = 0;
-  }
-
-  return { grassHi, nHi, grassLo, nLo, needles, nNeedles: needles.length / 8, birds, nBirds, embers, nEmbers };
-}
-
-// ============================================================================
-// procedural audio: windswept grass, deep low drone, Hirajoshi pentatonic shimmer
-// ============================================================================
-let AC, OUT, muted = false;
-const VOL = 0.72;
-
-function mkSound(ac) {
-  const sr = ac.sampleRate;
-  const N = (C, o, ...to) => {
-    const n = new C(ac, o);
-    for (const d of to) n.connect(d);
-    if (n.start) n.start();
-    return n;
-  };
-  const G = (gain, ...to) => N(GainNode, { gain }, ...to);
-  const BQ = (type, frequency, Q, ...to) => N(BiquadFilterNode, { type, frequency, Q }, ...to);
-  const lfo = (frequency, depth, to) => N(OscillatorNode, { frequency }, G(depth, to));
-  const noise = (secs, f) => {
-    const n = (sr * secs) | 0;
-    const b = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: sr });
-    f(b.getChannelData(0), n); f(b.getChannelData(1), n);
+  function makeNoise(ctx, secs, shape) {
+    const sr = ctx.sampleRate, n = (sr * secs) | 0;
+    const b = ctx.createBuffer(2, n, sr);
+    for (let ch = 0; ch < 2; ch++) shape(b.getChannelData(ch), n, sr);
     return b;
-  };
-
-  const nb = noise(12, (d, n) => {
-    for (let i = 0, b = 0; i < n + 4096; i++) {
-      b = (b + 0.024 * (rnd() * 2 - 1)) / 1.024;
-      if (i < n) d[i] = b * 3.5;
-      else { const k = (i - n) / 4096; d[i - n] = d[i - n] * k + b * 3.5 * (1 - k); }
-    }
-  });
-  const ir = noise(5.5, (d, n) => {
-    for (let i = 0, b = 0; i < n; i++) {
-      const t = i / sr;
-      b += (rnd() * 2 - 1 - b) * (0.035 + 0.38 * exp(-t * 1.4));
-      d[i] = b * (1 - exp(-t * 22)) * exp(-t * 1.25) * (1 - i / n);
-    }
-  });
-
-  const lim = N(DynamicsCompressorNode, { threshold: -6, knee: 6, ratio: 18, attack: 0.004, release: 0.35 }, ac.destination);
-  const out = OUT = G(0, lim);
-  const wet = N(ConvolverNode, { buffer: ir }, out);
-
-  const sub = G(0.24, out);
-  N(AudioBufferSourceNode, { buffer: nb, loop: true, playbackRate: 0.72 }, BQ('lowpass', 110, 0.7, sub));
-  lfo(0.055, 0.08, sub.gain);
-
-  const windG = G(0.22, out, G(0.45, wet));
-  const windF = BQ('bandpass', 440, 0.65, windG);
-  N(AudioBufferSourceNode, { buffer: nb, loop: true, playbackRate: 1.0 }, windF);
-  lfo(0.11, 160, windF.frequency);
-  lfo(0.14, 0.08, windG.gain);
-
-  // Sparse low D-A-Bb drone
-  const pad = G(0.6, out, G(1.4, wet));
-  [73.42, 110.0, 146.83, 233.08].forEach((f, i) => {
-    const g = G(0.016 - i * 0.002, pad);
-    lfo(0.04 + i * 0.012, 0.004, g.gain);
-    N(OscillatorNode, { type: i < 2 ? 'triangle' : 'sine', frequency: f }, g);
-    N(OscillatorNode, { type: 'sine', frequency: f + rr(0.03, 0.11) }, g);
-  });
-
-  // Hirajoshi pentatonic chimes (D, E, F, A, Bb)
-  const pool = Array.from({ length: 3 }, () => {
-    const p = N(StereoPannerNode, {}, out, G(1.6, wet));
-    const g = G(0, p);
-    return { p, g, o: N(OscillatorNode, { type: 'sine' }, g) };
-  });
-  const HIRAJOSHI = [0, 2, 3, 7, 8, 12, 14, 15, 19];
-  let tNext = ac.currentTime + 2.0;
-  out.gain.setTargetAtTime(VOL, ac.currentTime, 1.2);
-
-  return (speed01) => {
-    const now = ac.currentTime, t = now + 0.05;
-    windG.gain.setTargetAtTime(0.18 + 0.18 * speed01, t, 0.35);
-    if (t > tNext) {
-      const v = pool.shift(); pool.push(v);
-      const f = 293.66 * pow(2, HIRAJOSHI[(rnd() * HIRAJOSHI.length) | 0] / 12);
-      v.p.pan.setValueAtTime(rr(-0.7, 0.7), t);
-      v.o.frequency.setValueAtTime(f, t);
-      v.g.gain.setValueAtTime(0, t);
-      v.g.gain.linearRampToValueAtTime(rr(0.018, 0.036), t + 0.04);
-      v.g.gain.setTargetAtTime(0, t + 0.06, 1.1);
-      tNext = t + rr(3.0, 8.5);
-    }
-  };
-}
-
-let tickAudio = null;
-function sound() {
-  if (!AC) { AC = new AudioContext({ latencyHint: 'playback' }); tickAudio = mkSound(AC); }
-  if (AC.state === 'suspended' && !document.hidden) AC.resume();
-}
-const mute = () => { muted = !muted; if (OUT) OUT.gain.setTargetAtTime(muted ? 0 : VOL, AC.currentTime, 0.08); };
-document.addEventListener('visibilitychange', () => { if (AC) document.hidden ? AC.suspend() : AC.resume(); });
-
-// ============================================================================
-// WebGPU renderer, 24h cycle, manual Ronin control, C-angle switcher, shortcut HUD
-// ============================================================================
-const $ = (id) => document.getElementById(id);
-const canvas = $('c'), info = $('i'), body = document.body;
-const qs = new URLSearchParams(location.search);
-
-let loaded = 0, dead = false;
-const say = (m, to, ms) => {
-  if (!dead) $('s').textContent = m;
-  const a = $('b').animate({ transform: [`scaleX(${loaded})`, `scaleX(${to})`] }, { duration: ms, fill: 'forwards', easing: 'cubic-bezier(.3,.5,.5,1)' });
-  loaded = to;
-  return new Promise((r) => { a.ready.then(() => setTimeout(r)); setTimeout(r, document.hidden ? 0 : 650); });
-};
-const fail = (m) => { throw new Error(m, { cause: 1 }); };
-
-if (!navigator.gpu) fail('This scene needs WebGPU. Try Chrome or Edge on desktop.');
-const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
-if (!adapter) fail('No WebGPU adapter found.');
-
-const hasTS = adapter.features.has('timestamp-query');
-const device = await adapter.requestDevice({ requiredFeatures: hasTS ? ['timestamp-query'] : [] });
-device.addEventListener('uncapturederror', (e) => {
-  console.error('GPU error:', e.error.message);
-  try { fetch('/__log', { method: 'POST', body: 'GPU: ' + e.error.message }).catch(() => {}); } catch {}
-});
-device.lost.then((l) => {
-  if (l.reason === 'destroyed') return;
-  if (LV < 2) { keep('earthly_ronin', LV + 1); location.reload(); }
-  dead = true; body.className = 'l e';
-  $('s').textContent = 'The graphics device was lost. Reload the page to try again.';
-});
-
-const ctx = canvas.getContext('webgpu');
-const FMT = navigator.gpu.getPreferredCanvasFormat();
-const Q = device.queue, HDR = 'rgba16float', DEPTH = 'depth32float';
-const TU = GPUTextureUsage, BU = GPUBufferUsage, SS = GPUShaderStage;
-
-async function mod(code, label) {
-  const m = device.createShaderModule({ code, label });
-  const ci = await m.getCompilationInfo();
-  for (const msg of ci.messages) {
-    if (msg.type === 'error') {
-      const line = code.split('\n')[msg.lineNum - 1] || '';
-      console.error(`[${label}] ${msg.lineNum}:${msg.linePos} ${msg.message}\n${line}`);
-    }
-  }
-  return m;
-}
-const buf = (data, usage) => {
-  const b = device.createBuffer({ size: (data.byteLength + 3) & ~3, usage: usage | BU.COPY_DST });
-  Q.writeBuffer(b, 0, data.buffer || data, data.byteOffset || 0, data.byteLength);
-  return b;
-};
-const tex = (w, h, format, usage, samples = 1) =>
-  device.createTexture({ size: [max(1, w), max(1, h), 1], format, usage, sampleCount: samples });
-
-// ---------------------------------------------------------------- static layouts & pipelines
-const sLin = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
-const U_FLOATS = 60; // 240 bytes matching WGSL U
-const UB = new Float32Array(U_FLOATS);
-const ubo = device.createBuffer({ size: U_FLOATS * 4, usage: BU.UNIFORM | BU.COPY_DST });
-
-const VF = SS.VERTEX | SS.FRAGMENT;
-const bglScene = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: VF, buffer: {} }] });
-const bgScene = device.createBindGroup({ layout: bglScene, entries: [{ binding: 0, resource: { buffer: ubo } }] });
-const plScene = device.createPipelineLayout({ bindGroupLayouts: [bglScene] });
-
-const bglPost = device.createBindGroupLayout({
-  entries: [
-    { binding: 0, visibility: SS.FRAGMENT, buffer: {} },
-    { binding: 1, visibility: SS.FRAGMENT, texture: {} },
-    { binding: 2, visibility: SS.FRAGMENT, texture: {} },
-    { binding: 3, visibility: SS.FRAGMENT, sampler: {} },
-  ],
-});
-const plPost = device.createPipelineLayout({ bindGroupLayouts: [bglPost] });
-
-await say('Compiling 24-hour atmosphere shaders…', 0.22, 260);
-const [mSky, mSolid, mGrass, mBird, mEmber, mPost] = await Promise.all([
-  mod(W_SKY, 'sky'),
-  mod(W_SOLID, 'solid'),
-  mod(W_GRASS, 'grass'),
-  mod(W_BIRD, 'bird'),
-  mod(W_EMBER, 'ember'),
-  mod(W_POST, 'post'),
-]);
-
-const pSky = device.createRenderPipeline({
-  layout: plScene,
-  vertex: { module: mSky, entryPoint: 'vs' },
-  fragment: { module: mSky, entryPoint: 'fs', targets: [{ format: HDR }] },
-  depthStencil: { format: DEPTH, depthWriteEnabled: false, depthCompare: 'greater-equal' },
-  multisample: { count: AA },
-});
-
-const vbSolidLayout = {
-  arrayStride: 32,
-  attributes: [
-    { shaderLocation: 0, offset: 0, format: 'float32x3' },
-    { shaderLocation: 1, offset: 12, format: 'float32x3' },
-    { shaderLocation: 2, offset: 24, format: 'float32x2' },
-  ],
-};
-const pSolid = device.createRenderPipeline({
-  layout: plScene,
-  vertex: { module: mSolid, entryPoint: 'vs', buffers: [vbSolidLayout] },
-  fragment: { module: mSolid, entryPoint: 'fs', targets: [{ format: HDR }] },
-  primitive: { topology: 'triangle-list', cullMode: 'back' },
-  depthStencil: { format: DEPTH, depthWriteEnabled: true, depthCompare: 'greater' },
-  multisample: { count: AA },
-});
-const pProps = device.createRenderPipeline({
-  layout: plScene,
-  vertex: { module: mSolid, entryPoint: 'vs', buffers: [vbSolidLayout] },
-  fragment: { module: mSolid, entryPoint: 'fs', targets: [{ format: HDR }] },
-  primitive: { topology: 'triangle-list', cullMode: 'none' },
-  depthStencil: { format: DEPTH, depthWriteEnabled: true, depthCompare: 'greater' },
-  multisample: { count: AA },
-});
-
-const ibInstLayout = {
-  arrayStride: 32,
-  stepMode: 'instance',
-  attributes: [
-    { shaderLocation: 0, offset: 0, format: 'float32x4' },
-    { shaderLocation: 1, offset: 16, format: 'float32x4' },
-  ],
-};
-const grassPipe = (rows) => device.createRenderPipeline({
-  layout: plScene,
-  vertex: { module: mGrass, entryPoint: 'vs', buffers: [ibInstLayout], constants: { ROWS: rows } },
-  fragment: { module: mGrass, entryPoint: 'fs', targets: [{ format: HDR }] },
-  primitive: { topology: 'triangle-strip', cullMode: 'none' },
-  depthStencil: { format: DEPTH, depthWriteEnabled: true, depthCompare: 'greater' },
-  multisample: { count: AA },
-});
-const pGrassHi = grassPipe(8);
-const pGrassLo = grassPipe(4);
-
-const pBird = device.createRenderPipeline({
-  layout: plScene,
-  vertex: { module: mBird, entryPoint: 'vs', buffers: [ibInstLayout] },
-  fragment: { module: mBird, entryPoint: 'fs', targets: [{ format: HDR }] },
-  primitive: { topology: 'triangle-list', cullMode: 'none' },
-  depthStencil: { format: DEPTH, depthWriteEnabled: true, depthCompare: 'greater' },
-  multisample: { count: AA },
-});
-
-const ADD = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'one', dstFactor: 'one' } };
-const pEmber = device.createRenderPipeline({
-  layout: plScene,
-  vertex: { module: mEmber, entryPoint: 'vs', buffers: [ibInstLayout] },
-  fragment: { module: mEmber, entryPoint: 'fs', targets: [{ format: HDR, blend: ADD }] },
-  primitive: { topology: 'triangle-strip', cullMode: 'none' },
-  depthStencil: { format: DEPTH, depthWriteEnabled: false, depthCompare: 'greater' },
-  multisample: { count: AA },
-});
-
-const postPipe = (entry, format, add = false) => device.createRenderPipeline({
-  layout: plPost,
-  vertex: { module: mPost, entryPoint: 'vs' },
-  fragment: { module: mPost, entryPoint: entry, targets: [{ format, blend: add ? ADD : undefined }] },
-});
-const pDown0 = postPipe('fsDown0', HDR);
-const pDown = postPipe('fsDown', HDR);
-const pUp = postPipe('fsUp', HDR, true);
-const pPost = postPipe('fsPost', FMT);
-
-// ---------------------------------------------------------------- build procedural world
-await say('Sculpting samurai & Moyogi bonsai…', 0.48, 360);
-const terr = buildTerrainMesh();
-const props = buildProps();
-const ronin = buildRonin();
-const vbTerr = buf(terr.vb, BU.VERTEX), ibTerr = buf(terr.ib, BU.INDEX);
-const vbProps = buf(props.vb, BU.VERTEX), ibProps = buf(props.ib, BU.INDEX);
-const vbRonin = buf(ronin.vb, BU.VERTEX), ibRonin = buf(ronin.ib, BU.INDEX);
-
-await say('Growing endless grass & bonsai…', 0.78, 520);
-const world = makeWorld();
-const ibGrassHi = buf(world.grassHi, BU.VERTEX);
-const ibGrassLo = buf(world.grassLo, BU.VERTEX);
-const ibNeedles = buf(world.needles, BU.VERTEX);
-const ibBirds = buf(world.birds, BU.VERTEX);
-const ibEmbers = buf(world.embers, BU.VERTEX);
-
-// ---------------------------------------------------------------- real-world time & 24h cycle + Camera Angles (cycled with C)
-const SUN_RAD = 0.072;
-const MOON_RAD = 0.048;
-const DAY_SPEED = 0.28; // timelapse hours per second (~85s full 24h cycle)
-const nowRealHours = () => {
-  const d = new Date();
-  return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600 + d.getMilliseconds() / 3600000;
-};
-let realTimeClock = !qs.has('hour') && qs.get('pause') !== '1';
-let hours = qs.has('hour') ? ((Number(qs.get('hour')) % 24) + 24) % 24 : nowRealHours();
-let timePaused = qs.get('pause') === '1';
-
-const phaseName = (h) => {
-  if (h >= 21.5 || h < 4.5) return 'Night';
-  if (h < 7.2) return 'Dawn';
-  if (h < 11.2) return 'Morning';
-  if (h < 14.5) return 'Midday';
-  if (h < 17.2) return 'Afternoon';
-  if (h < 19.3) return 'Evening Sunset';
-  return 'Twilight Moonrise';
-};
-
-const ANGLES = [
-  { name: 'Epic Horizon',       dist: 8.6,  relYaw:  0.18, pit:  0.03, targetY: 1.32, fov: 46, chase: false },
-  { name: 'Samurai Follow',     dist: 4.5,  relYaw:  0.16, pit: -0.09, targetY: 1.38, fov: 50, chase: true  },
-  { name: 'Blade & Hat Profile',dist: 3.5,  relYaw:  0.26, pit:  0.03, targetY: 1.30, fov: 44, chase: false },
-  { name: 'Meadow Worm’s-Eye',  dist: 4.6,  relYaw: -0.48, pit:  0.14, targetY: 1.46, fov: 50, chase: false },
-  { name: 'Bonsai Sanctuary',   dist: 0,    eye: [-16.2, -10.8], look: [-3.0, -16.8], targetY: 1.6, fov: 46, chase: false },
-  { name: 'Skyline Overlook',   dist: 24.5, relYaw: -0.52, pit: -0.26, targetY: 1.20, fov: 52, chase: false },
-];
-
-let camIdx = clamp((Number(qs.get('pose')) || 1) - 1, 0, ANGLES.length - 1);
-let orbitYaw = 0, orbitPit = 0, zoomMul = 1.0, fovNow = 46;
-let freeFly = false;
-
-// Ronin manual state (zero automatic movement, infinite free roaming anywhere across hills & peaks)
-const initRx = qs.has('rx') ? Number(qs.get('rx')) : -1.4;
-const initRz = qs.has('rz') ? Number(qs.get('rz')) : -11.5;
-const R = {
-  x: initRx,
-  z: initRz,
-  y: terrainY(initRx, initRz) - 0.03,
-  yaw: 1.15,
-  vx: 0,
-  vz: 0,
-  walkPhase: qs.has('walk') ? Number(qs.get('walk')) : 0,
-  walkBlend: qs.has('walk') ? 1 : 0,
-};
-
-const F = new Float64Array(16);
-const CX = 0, CY = 1, CZ = 2, YAW = 3, PIT = 4, VX = 5, VY = 6, VZ = 7, TIME = 8, LAST = 9, GPU = 10;
-
-function angleCamGoal(idx) {
-  const a = ANGLES[idx];
-  if (a.eye) {
-    const ey = terrainY(a.eye[0], a.eye[1]) + 1.5;
-    const lx = mix(a.look[0], R.x, 0.25), lz = mix(a.look[1], R.z, 0.25);
-    const ly = terrainY(lx, lz) + 2.4;
-    const dx = lx - a.eye[0], dy = ly - ey, dz = lz - a.eye[1];
-    const yaw = atan2(dx, -dz) + orbitYaw;
-    const pit = clamp(atan2(dy, hypot(dx, dz)) + orbitPit, -1.35, 1.35);
-    return { cx: a.eye[0], cy: ey, cz: a.eye[1], yaw, pit, fov: a.fov };
-  }
-  const baseYaw = (a.chase ? PI - R.yaw : 0) + a.relYaw + orbitYaw;
-  const pit = clamp(a.pit + orbitPit, -1.35, 1.35);
-  const d = a.dist * zoomMul;
-  const tx = R.x, ty = R.y + a.targetY, tz = R.z;
-  const cp = cos(pit), sp = sin(pit), sy = sin(baseYaw), cy = cos(baseYaw);
-  const fx = sy * cp, fy = sp, fz = -cy * cp;
-  const cx = tx - fx * d;
-  const cz = tz - fz * d;
-  let cyPos = ty - fy * d;
-  const pad = idx === 3 ? 0.42 : 1.25;
-  let minGround = max(terrainY(cx, cz), terrainY(cx + cy * 1.2, cz + sy * 1.2), terrainY(cx - cy * 1.2, cz - sy * 1.2)) + pad;
-  for (const s of [0.15, 0.35, 0.55, 0.75, 0.90]) {
-    const reqY = terrainY(mix(cx, tx, s), mix(cz, tz, s)) + pad;
-    if (reqY > minGround) minGround = reqY;
-  }
-  let outPit = pit;
-  if (cyPos < minGround) {
-    cyPos = minGround;
-    outPit = clamp(atan2(ty - cyPos, hypot(tx - cx, tz - cz)), -1.35, 1.35);
-  }
-  return { cx, cy: cyPos, cz, yaw: baseYaw, pit: outPit, fov: a.fov };
-}
-
-function selectAngle(idx, snap = false) {
-  camIdx = ((idx % ANGLES.length) + ANGLES.length) % ANGLES.length;
-  freeFly = false;
-  orbitYaw = 0; orbitPit = 0; zoomMul = 1.0;
-  if (snap) {
-    const g = angleCamGoal(camIdx);
-    F[CX] = g.cx; F[CY] = g.cy; F[CZ] = g.cz;
-    F[YAW] = g.yaw; F[PIT] = g.pit; fovNow = g.fov;
-  }
-}
-
-// ---------------------------------------------------------------- resize & MSAA render targets (crisp native HiDPI, no blurry downscale)
-let W = 0, H = 0, DW = 0, DH = 0;
-const det = [1.0, 0.85, 0.7][LV];
-let tMsaa, vMsaa, tHdr, vHdr, tDepth, vDepth, tBlm = [], vBlm = [];
-let bgDown = [], bgUp = [], bgPost;
-let passScene, bloomPass = [], passPost;
-const colorAtt = (view, clear, resolveTarget) => ({
-  view, resolveTarget, loadOp: clear ? 'clear' : 'load', storeOp: 'store', clearValue: [0, 0, 0, 0],
-});
-
-function makePostBG(srcV, auxV) {
-  return device.createBindGroup({
-    layout: bglPost,
-    entries: [
-      { binding: 0, resource: { buffer: ubo } },
-      { binding: 1, resource: srcV },
-      { binding: 2, resource: auxV },
-      { binding: 3, resource: sLin },
-    ],
-  });
-}
-
-function rebuildTargets() {
-  if (tHdr) { tHdr.destroy(); tDepth.destroy(); if (tMsaa) tMsaa.destroy(); tBlm.forEach((t) => t.destroy()); }
-  tHdr = tex(W, H, HDR, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING);
-  vHdr = tHdr.createView();
-  tDepth = tex(W, H, DEPTH, TU.RENDER_ATTACHMENT, AA);
-  vDepth = tDepth.createView();
-  if (AA > 1) {
-    tMsaa = tex(W, H, HDR, TU.RENDER_ATTACHMENT, AA);
-    vMsaa = tMsaa.createView();
   }
 
-  tBlm = []; vBlm = [];
-  let bw = max(2, W >> 1), bh = max(2, H >> 1);
-  for (let i = 0; i < 5; i++) {
-    const bt = tex(bw, bh, HDR, TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING);
-    tBlm.push(bt);
-    vBlm.push(bt.createView());
-    bw = max(2, bw >> 1); bh = max(2, bh >> 1);
-  }
-  bgDown = [makePostBG(vHdr, vHdr)];
-  for (let i = 0; i < 4; i++) bgDown.push(makePostBG(vBlm[i], vHdr));
-  bgUp = [];
-  for (let i = 0; i < 4; i++) bgUp.push(makePostBG(vBlm[4 - i], vHdr));
-  bgPost = makePostBG(vHdr, vBlm[0]);
+  function initGraph() {
+    if (ac) return;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    ac = new Ctx({ latencyHint: 'playback' });
 
-  passScene = {
-    colorAttachments: [AA > 1 ? colorAtt(vMsaa, true, vHdr) : colorAtt(vHdr, true)],
-    depthStencilAttachment: { view: vDepth, depthLoadOp: 'clear', depthStoreOp: 'discard', depthClearValue: 0 },
-  };
-  bloomPass = [];
-  for (let i = 0; i < 5; i++) bloomPass.push({ colorAttachments: [colorAtt(vBlm[i], true)] });
-  for (let i = 0; i < 4; i++) bloomPass.push({ colorAttachments: [colorAtt(vBlm[3 - i], false)] });
-  passPost = { colorAttachments: [colorAtt(undefined, false)] };
-}
+    const comp = ac.createDynamicsCompressor();
+    comp.threshold.value = -9; comp.knee.value = 10; comp.ratio.value = 8;
+    comp.attack.value = 0.005; comp.release.value = 0.35;
+    comp.connect(ac.destination);
 
-function resize() {
-  const dpr = Math.min(devicePixelRatio || 1, 2);
-  DW = Math.max(1, Math.round(innerWidth * dpr));
-  DH = Math.max(1, Math.round(innerHeight * dpr));
-  const qw = Number(qs.get('w')), qh = Number(qs.get('h'));
-  if (qw > 0 && qh > 0) {
-    W = qw; H = qh;
-  } else {
-    W = DW;
-    H = DH;
-  }
-  canvas.width = W; canvas.height = H;
-  ctx.configure({ device, format: FMT, usage: TU.RENDER_ATTACHMENT | TU.COPY_SRC, alphaMode: 'opaque' });
-  rebuildTargets();
-}
+    master = ac.createGain();
+    master.gain.value = 0;
+    master.connect(comp);
 
-// ---------------------------------------------------------------- GPU timestamp queries & frustum culling
-const qSet = hasTS ? device.createQuerySet({ type: 'timestamp', count: 2 }) : null;
-const qResolve = hasTS ? device.createBuffer({ size: 16, usage: BU.QUERY_RESOLVE | BU.COPY_SRC }) : null;
-const qRead = hasTS ? device.createBuffer({ size: 16, usage: BU.MAP_READ | BU.COPY_DST }) : null;
-let qPending = false, dynT = 0, dynN = 0, dynG = 0, dynGN = 0;
+    noiseBuf = makeNoise(ac, 10, (d, n) => {
+      let b0 = 0, b1 = 0, b2 = 0;
+      for (let i = 0; i < n + 2048; i++) {
+        const w = Math.random() * 2 - 1;
+        b0 = 0.997 * b0 + w * 0.029;
+        b1 = 0.985 * b1 + w * 0.032;
+        b2 = 0.950 * b2 + w * 0.048;
+        const v = (b0 + b1 + b2 + w * 0.02) * 1.4;
+        if (i < n) d[i] = v;
+        else { const k = (i - n) / 2048; d[i - n] = d[i - n] * k + v * (1 - k); }
+      }
+    });
 
-const planes = new Float32Array(24);
-function extractPlanes(vp) {
-  for (let i = 0; i < 4; i++) {
-    planes[i] = vp[i * 4 + 3] + vp[i * 4];
-    planes[4 + i] = vp[i * 4 + 3] - vp[i * 4];
-    planes[8 + i] = vp[i * 4 + 3] + vp[i * 4 + 1];
-    planes[12 + i] = vp[i * 4 + 3] - vp[i * 4 + 1];
-    planes[16 + i] = vp[i * 4 + 2];
-    planes[20 + i] = vp[i * 4 + 3] - vp[i * 4 + 2];
-  }
-}
-function cellVisible(cx, cz, loY, hiY, rPad) {
-  const cy = (loY + hiY) * 0.5, ry = (hiY - loY) * 0.5 + 1.0;
-  for (let p = 0; p < 6; p++) {
-    const a = planes[p * 4], b = planes[p * 4 + 1], c = planes[p * 4 + 2], d = planes[p * 4 + 3];
-    if (a * cx + b * cy + c * cz + d < -(abs(a) * rPad + abs(b) * ry + abs(c) * rPad)) return false;
-  }
-  return true;
-}
+    // Deep orbital space reverb
+    const ir = makeNoise(ac, 4.2, (d, n, sr) => {
+      let lp = 0;
+      for (let i = 0; i < n; i++) {
+        const t = i / sr;
+        lp += (Math.random() * 2 - 1 - lp) * (0.05 + 0.22 * exp(-t * 1.2));
+        d[i] = lp * (1 - exp(-t * 16)) * exp(-t * 1.25) * (1 - i / n);
+      }
+    });
+    const conv = ac.createConvolver();
+    conv.buffer = ir;
+    wet = ac.createGain();
+    wet.gain.value = 0.52;
+    conv.connect(wet);
+    wet.connect(master);
 
-// ---------------------------------------------------------------- celestial sun & moon arcs over 24 hours
-function updateCelestial(hr) {
-  // Natural solar path: Dawn horizon (05:15) -> high sunlit sky (12:30, ~44 deg) -> Evening sunset ridge (18:30)
-  const su = clamp((hr - 5.2) / 13.6, 0, 1);
-  const sunEl = 0.04 + sin(su * PI) * 0.72;
-  const sunAz = mix(-0.34, 0.22, su);
-  const sdx = sin(sunAz) * cos(sunEl), sdy = sin(sunEl), sdz = -cos(sunAz) * cos(sunEl);
-  const sl = hypot(sdx, sdy, sdz) || 1;
-  UB[32] = sdx / sl; UB[33] = sdy / sl; UB[34] = sdz / sl; UB[35] = SUN_RAD;
+    // Subtle spacecraft hull resonance & solar wind bed
+    const hull = ac.createOscillator();
+    hull.type = 'sine'; hull.frequency.value = 55.0;
+    const hullG = ac.createGain(); hullG.gain.value = 0.038;
+    hull.connect(hullG); hullG.connect(master);
+    hull.start();
 
-  // Natural nocturnal Moon path rising gracefully over the evening/night ridge
-  const mHr = hr < 12 ? hr + 24 : hr;
-  const mu = clamp((mHr - 19.0) / 10.4, 0, 1);
-  const moonEl = 0.14 + sin(mu * PI) * 0.34;
-  const moonAz = mix(0.08, 0.28, mu);
-  const mdx = sin(moonAz) * cos(moonEl), mdy = sin(moonEl), mdz = -cos(moonAz) * cos(moonEl);
-  const ml = hypot(mdx, mdy, mdz) || 1;
-  UB[52] = mdx / ml; UB[53] = mdy / ml; UB[54] = mdz / ml; UB[55] = MOON_RAD;
+    const windSrc = ac.createBufferSource();
+    windSrc.buffer = noiseBuf; windSrc.loop = true;
+    const wf = ac.createBiquadFilter(); wf.type = 'lowpass'; wf.frequency.value = 210;
+    const wg = ac.createGain(); wg.gain.value = 0.11;
+    windSrc.connect(wf); wf.connect(wg); wg.connect(master); wg.connect(conv);
+    windSrc.start();
 
-  const sunVis = sstep(4.9, 5.6, hr) * (1.0 - sstep(18.5, 19.2, hr));
-  const moonVis = sstep(18.8, 19.8, mHr) * (1.0 - sstep(28.5, 29.6, mHr));
-  const dayLight = sunVis * (0.18 + 0.82 * sin(su * PI));
-  return { sunVis, moonVis, dayLight };
-}
+    // Magnetic tether continuous harmonic resonance
+    tetherOsc = ac.createOscillator();
+    tetherOsc.type = 'sine'; tetherOsc.frequency.value = 220;
+    tetherGain = ac.createGain(); tetherGain.gain.value = 0;
+    tetherOsc.connect(tetherGain); tetherGain.connect(master); tetherGain.connect(conv);
+    tetherOsc.start();
 
-// ---------------------------------------------------------------- render frame
-const submitList = [null];
-let frameIdx = 0;
-let shotName = qs.get('shot') || '';
-let shotTaken = false;
+    // Drag sail deploy shimmer
+    sailOsc = ac.createOscillator();
+    sailOsc.type = 'triangle'; sailOsc.frequency.value = 180;
+    sailGain = ac.createGain(); sailGain.gain.value = 0;
+    sailOsc.connect(sailGain); sailGain.connect(master); sailGain.connect(conv);
+    sailOsc.start();
 
-function render() {
-  const yaw = F[YAW], pit = F[PIT];
-  const cp = cos(pit), sp = sin(pit), sy = sin(yaw), cy = cos(yaw);
-  const fx = sy * cp, fy = sp, fz = -cy * cp;
-  const rx = cy, ry = 0, rz = sy;
-  const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
+    // Atmospheric re-entry plasma roar
+    const reSrc = ac.createBufferSource();
+    reSrc.buffer = noiseBuf; reSrc.loop = true;
+    reentryFilt = ac.createBiquadFilter();
+    reentryFilt.type = 'bandpass'; reentryFilt.frequency.value = 600; reentryFilt.Q.value = 0.9;
+    reentryGain = ac.createGain(); reentryGain.gain.value = 0;
+    reSrc.connect(reentryFilt); reentryFilt.connect(reentryGain);
+    reentryGain.connect(master); reentryGain.connect(conv);
+    reSrc.start();
 
-  const aspect = W / H;
-  const tanHalf = Math.tan(fovNow * (PI / 360));
-  const f = 1.0 / tanHalf;
-  const near = 0.15;
-
-  const cx = F[CX], cyPos = F[CY], cz = F[CZ];
-  const tx = -(rx * cx + ry * cyPos + rz * cz);
-  const ty = -(ux * cx + uy * cyPos + uz * cz);
-  const tz = (fx * cx + fy * cyPos + fz * cz);
-
-  const sx = f / aspect;
-  UB[0] = rx * sx; UB[4] = ry * sx; UB[8]  = rz * sx; UB[12] = tx * sx;
-  UB[1] = ux * f;  UB[5] = uy * f;  UB[9]  = uz * f;  UB[13] = ty * f;
-  UB[2] = 0;       UB[6] = 0;       UB[10] = 0;       UB[14] = near;
-  UB[3] = fx;      UB[7] = fy;      UB[11] = fz;      UB[15] = -tz;
-
-  const drawDist = 72.0 * det;
-  UB[16] = cx; UB[17] = cyPos; UB[18] = cz; UB[19] = F[TIME];
-  UB[20] = fx; UB[21] = fy;    UB[22] = fz; UB[23] = tanHalf;
-  UB[24] = rx; UB[25] = ry;    UB[26] = rz; UB[27] = aspect;
-  UB[28] = ux; UB[29] = uy;    UB[30] = uz; UB[31] = drawDist;
-
-const climateWind = (hr) => {
-  const h = ((hr % 24) + 24) % 24;
-  // Calm crisp dawn/night (~0.55) -> rising morning breeze (~0.85) -> gusty sunny afternoon/sunset (~1.42)
-  return 0.88 - 0.34 * cos((h - 4.0) * (TAU / 24)) + 0.18 * sin((h - 12.0) * (TAU / 12));
-};
-
-  const cel = updateCelestial(hours);
-  const cw = climateWind(hours);
-  UB[36] = 1.04; UB[37] = mix(0.10, 0.05, cel.dayLight); UB[38] = 1.0; UB[39] = cel.dayLight;
-  UB[40] = R.x; UB[41] = R.y; UB[42] = R.z; UB[43] = R.yaw;
-  UB[44] = hours / 24.0; UB[45] = hours; UB[46] = cel.sunVis; UB[47] = cel.moonVis;
-  const slopeFwd = terrainY(R.x + sin(R.yaw) * 0.6, R.z + cos(R.yaw) * 0.6) - terrainY(R.x, R.z);
-  UB[48] = R.walkPhase; UB[49] = R.walkBlend; UB[50] = sin(F[TIME] * 1.4); UB[51] = clamp(slopeFwd, -0.35, 0.35);
-  UB[56] = round(cx / TERRAIN_STEP) * TERRAIN_STEP;
-  UB[57] = round(cz / TERRAIN_STEP) * TERRAIN_STEP;
-  UB[58] = cw;
-  UB[59] = 0;
-
-  Q.writeBuffer(ubo, 0, UB);
-  extractPlanes(UB);
-
-  const enc = device.createCommandEncoder();
-  const doTS = hasTS && !qPending && (frameIdx & 7) === 0;
-  if (doTS) {
-    passScene.timestampWrites = { querySet: qSet, beginningOfPassWriteIndex: 0 };
-    passPost.timestampWrites = { querySet: qSet, endOfPassWriteIndex: 1 };
-  } else {
-    passScene.timestampWrites = undefined;
-    passPost.timestampWrites = undefined;
+    ready = true;
   }
 
-  let rp = enc.beginRenderPass(passScene);
-  rp.setBindGroup(0, bgScene);
-  rp.setPipeline(pSolid);
-  rp.setVertexBuffer(0, vbTerr); rp.setIndexBuffer(ibTerr, 'uint32');
-  rp.drawIndexed(terr.ni);
-  rp.setVertexBuffer(0, vbRonin); rp.setIndexBuffer(ibRonin, 'uint32');
-  rp.drawIndexed(ronin.ni);
-
-  rp.setPipeline(pProps);
-  rp.setVertexBuffer(0, vbProps); rp.setIndexBuffer(ibProps, 'uint32');
-  rp.drawIndexed(props.ni);
-
-  // Infinite toroidal wrapping grass around viewer + static Moyogi bonsai pine needle rosettes
-  rp.setPipeline(pGrassHi);
-  rp.setVertexBuffer(0, ibGrassHi);
-  rp.draw(18, world.nHi);
-
-  rp.setPipeline(pGrassLo);
-  rp.setVertexBuffer(0, ibGrassLo);
-  rp.draw(10, world.nLo);
-  if (world.nNeedles) {
-    rp.setVertexBuffer(0, ibNeedles);
-    rp.draw(10, world.nNeedles);
-  }
-
-  rp.setPipeline(pBird);
-  rp.setVertexBuffer(0, ibBirds);
-  rp.draw(6, world.nBirds);
-
-  rp.setPipeline(pSky);
-  rp.draw(3);
-
-  if (world.nEmbers) {
-    rp.setPipeline(pEmber);
-    rp.setVertexBuffer(0, ibEmbers);
-    rp.draw(4, world.nEmbers);
-  }
-  rp.end();
-
-  for (let i = 0; i < 5; i++) {
-    rp = enc.beginRenderPass(bloomPass[i]);
-    rp.setPipeline(i === 0 ? pDown0 : pDown);
-    rp.setBindGroup(0, bgDown[i]);
-    rp.draw(3);
-    rp.end();
-  }
-  for (let i = 0; i < 4; i++) {
-    rp = enc.beginRenderPass(bloomPass[5 + i]);
-    rp.setPipeline(pUp);
-    rp.setBindGroup(0, bgUp[i]);
-    rp.draw(3);
-    rp.end();
-  }
-
-  const swapTex = ctx.getCurrentTexture();
-  passPost.colorAttachments[0].view = swapTex.createView();
-  rp = enc.beginRenderPass(passPost);
-  rp.setPipeline(pPost);
-  rp.setBindGroup(0, bgPost);
-  rp.draw(3);
-  rp.end();
-
-  if (doTS) {
-    enc.resolveQuerySet(qSet, 0, 2, qResolve, 0);
-    enc.copyBufferToBuffer(qResolve, 0, qRead, 0, 16);
-  }
-
-  let shotBuf = null, shotBpr = 0;
-  if (shotName && !shotTaken && frameIdx >= 8) {
-    shotTaken = true;
-    shotBpr = Math.ceil((W * 4) / 256) * 256;
-    shotBuf = device.createBuffer({ size: shotBpr * H, usage: BU.MAP_READ | BU.COPY_DST });
-    enc.copyTextureToBuffer({ texture: swapTex }, { buffer: shotBuf, bytesPerRow: shotBpr }, [W, H]);
-  }
-
-  submitList[0] = enc.finish();
-  Q.submit(submitList);
-
-  if (doTS) {
-    qPending = true;
-    qRead.mapAsync(GPUMapMode.READ).then(() => {
-      const t = new BigInt64Array(qRead.getMappedRange());
-      const ms = Number(t[1] - t[0]) * 1e-6;
-      qRead.unmap();
-      qPending = false;
-      if (ms > 0 && ms < 200) { F[GPU] = ms; dynG += ms; dynGN++; }
-    }, () => { qPending = false; });
-  }
-  if (shotBuf) saveShot(shotBuf, shotBpr);
-  frameIdx++;
-}
-
-async function saveShot(buf, bpr) {
-  await buf.mapAsync(GPUMapMode.READ);
-  const src = new Uint8Array(buf.getMappedRange());
-  const img = new ImageData(W, H);
-  const bgra = FMT === 'bgra8unorm';
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const s = y * bpr + x * 4, d = (y * W + x) * 4;
-      img.data[d] = src[s + (bgra ? 2 : 0)];
-      img.data[d + 1] = src[s + 1];
-      img.data[d + 2] = src[s + (bgra ? 0 : 2)];
-      img.data[d + 3] = 255;
-    }
-  }
-  buf.unmap();
-  buf.destroy();
-  const oc = new OffscreenCanvas(W, H);
-  oc.getContext('2d').putImageData(img, 0, 0);
-  const blob = await oc.convertToBlob({ type: 'image/png' });
-  await fetch('/__shot?name=' + encodeURIComponent(shotName), { method: 'POST', body: blob });
-  document.title = 'SHOT DONE';
-}
-
-// ---------------------------------------------------------------- controls & frame loop (zero UI buttons!)
-let kf = 0, kb = 0, kl = 0, kr = 0, ku = 0, kd = 0, ks = 0, tBack = 0, tFwd = 0;
-let mdx = 0, mdy = 0, lkx = 0, lky = 0, l2x = 0, l2y = 0;
-let hud = qs.get('hud') === '1', hN = 0, hT = 0;
-if (hud) info.className = 'on';
-
-const wrapAngle = (a) => ((a + PI) % TAU + TAU) % TAU - PI;
-const fmtClock = (hr) => {
-  const mTotal = Math.floor(((hr % 24 + 24) % 24) * 60);
-  const hh = String(Math.floor(mTotal / 60)).padStart(2, '0');
-  const mm = String(mTotal % 60).padStart(2, '0');
-  return `${hh}:${mm}`;
-};
-
-function frame(now) {
-  requestAnimationFrame(frame);
-  const dtr = now - F[LAST];
-  F[LAST] = now;
-  const dt = min(dtr / 1000, 0.1);
-  F[TIME] += dt;
-
-  // Sync live with local real-world clock OR run 24h timelapse + manual [ / ] time scrub
-  if (tFwd - tBack !== 0) {
-    realTimeClock = false;
-    hours = ((hours + (tFwd - tBack) * 2.4 * dt) % 24 + 24) % 24;
-  } else if (realTimeClock) {
-    hours = nowRealHours();
-  } else if (!timePaused) {
-    hours = (hours + DAY_SPEED * dt) % 24;
-  }
-
-  // Native HiDPI kept crisp cleanly; only GPU timestamps sampled when available
-  if (0) {
-    dynT += dtr;
-  }
-
-  // Mouse look smoothing
-  const kq = 1 - exp(-dt * 28);
-  lkx += mdx * 0.0022; lky += mdy * 0.0022; mdx = 0; mdy = 0;
-  const ax = lkx * kq, ay = lky * kq; lkx -= ax; lky -= ay; l2x += ax; l2y += ay;
-  const dyw = l2x * kq, dpt = l2y * kq; l2x -= dyw; l2y -= dpt;
-
-  const mf = kf - kb, mr = kr - kl, mu = ku - kd;
-
-  if (freeFly) {
-    // Free-Fly exploration camera
-    F[YAW] += dyw;
-    F[PIT] = clamp(F[PIT] - dpt, -1.52, 1.52);
-    const sp = ks ? 16 : 6.0;
-    const k = 1 - exp(-dt * 6.0);
-    const sy = sin(F[YAW]), cy = cos(F[YAW]), cp = cos(F[PIT]), spt = sin(F[PIT]);
-    const dirX = sy * cp * mf + cy * mr;
-    const dirY = spt * mf + mu;
-    const dirZ = -cy * cp * mf + sy * mr;
-    F[VX] += (dirX * sp - F[VX]) * k;
-    F[VY] += (dirY * sp - F[VY]) * k;
-    F[VZ] += (dirZ * sp - F[VZ]) * k;
-    // Infinite Free-Fly exploration camera anywhere across the world
-    F[CX] += F[VX] * dt;
-    F[CZ] += F[VZ] * dt;
-    const floorY = terrainY(F[CX], F[CZ]) + 0.9;
-    F[CY] = clamp(F[CY] + F[VY] * dt, floorY, 180);
-    R.walkBlend *= exp(-dt * 8.0);
-    R.vx *= exp(-dt * 8.0);
-    R.vz *= exp(-dt * 8.0);
-  } else {
-    // Manual Ronin control ONLY (camera orbits smoothly, WASD/Arrows move the Ronin infinitely!)
-    orbitYaw += dyw;
-    orbitPit = clamp(orbitPit - dpt, -0.75, 0.75);
-
-    const kR = 1 - exp(-dt * 9.0);
-    let moveX = sin(F[YAW]) * mf + cos(F[YAW]) * mr;
-    let moveZ = -cos(F[YAW]) * mf + sin(F[YAW]) * mr;
-    const mag = hypot(moveX, moveZ);
-    const targetSp = ks ? 8.8 : 3.8;
-    if (mag > 0.01) {
-      moveX /= mag; moveZ /= mag;
-      R.vx += (moveX * targetSp - R.vx) * kR;
-      R.vz += (moveZ * targetSp - R.vz) * kR;
+  function unlock() {
+    if (!ac) initGraph();
+    if (!ac) return;
+    if (ac.state === 'suspended') {
+      ac.resume().then(() => {
+        active = ac.state === 'running';
+        if (master) master.gain.setTargetAtTime(muted ? 0 : VOL, ac.currentTime, 0.3);
+        notify();
+      }).catch(() => {});
     } else {
-      R.vx += -R.vx * kR;
-      R.vz += -R.vz * kR;
-    }
-    const rSpeed = hypot(R.vx, R.vz);
-    if (rSpeed > 0.06) {
-      const targetYaw = atan2(R.vx, R.vz);
-      R.yaw += wrapAngle(targetYaw - R.yaw) * (1 - exp(-dt * 9.5));
-      R.walkPhase += rSpeed * dt * 1.45;
-    }
-    const targetBlend = qs.has('walk') ? 1 : clamp(rSpeed / 3.0, 0, 1);
-    R.walkBlend += (targetBlend - R.walkBlend) * (1 - exp(-dt * 12.0));
-    R.x += R.vx * dt;
-    R.z += R.vz * dt;
-    R.y = terrainY(R.x, R.z) - 0.03;
-
-    // Smooth camera glide to selected C angle framing the Ronin
-    const g = angleCamGoal(camIdx);
-    const kc = 1 - exp(-dt * 7.5);
-    F[CX] = mix(F[CX], g.cx, kc);
-    F[CY] = mix(F[CY], g.cy, kc);
-    F[CZ] = mix(F[CZ], g.cz, kc);
-    F[YAW] += wrapAngle(g.yaw - F[YAW]) * kc;
-    F[PIT] = mix(F[PIT], g.pit, kc);
-    fovNow = mix(fovNow, g.fov, kc);
-  }
-
-  if (tickAudio) tickAudio(clamp(hypot(R.vx, R.vz) / 8 + (freeFly ? hypot(F[VX], F[VZ]) / 12 : 0), 0, 1));
-  render();
-
-  if (hud) {
-    hN++; hT += dtr / 1000;
-    if (hT > 0.25) {
-      const qName = ['Low', 'Med', 'High'][LV];
-      const timeLabel = realTimeClock ? 'Real-Time Clock [T]' : timePaused ? 'Paused [Space]' : '24h Timelapse [T]';
-      info.textContent =
-        `${fmtClock(hours)} · ${phaseName(hours)} (${timeLabel})\n` +
-        `Camera [C]: ${camIdx + 1}/${ANGLES.length} ${ANGLES[camIdx].name}${freeFly ? ' · Free-Fly [F]' : ''}\n` +
-        `${(hN / hT).toFixed(0)} fps · GPU ${F[GPU].toFixed(2)} ms · ${W}x${H} · ${AA}x MSAA · ${qName} [P]\n` +
-        `WASD/Arrows Move Ronin · Shift Sprint · Mouse Look · Scroll Zoom\n` +
-        `C Angle (1-6) · T Real-Time / 24h · Space Pause · [ ] Scrub · 7-0 Presets · F Fly · M Audio · H HUD`;
-      hN = 0; hT = 0;
+      active = ac.state === 'running';
+      if (master) master.gain.setTargetAtTime(muted ? 0 : VOL, ac.currentTime, 0.3);
+      notify();
     }
   }
+
+  function toggleMute() {
+    if (!ac) { muted = false; unlock(); return; }
+    muted = !muted;
+    if (ac.state === 'suspended' && !muted) ac.resume();
+    if (master) master.gain.setTargetAtTime(muted ? 0 : VOL, ac.currentTime, 0.08);
+    notify();
+  }
+
+  function playPad(chord) {
+    if (!ac || muted || ac.state !== 'running') return;
+    const t = ac.currentTime;
+    const freqs = [chord.root, ...chord.pad];
+    for (let i = 0; i < freqs.length; i++) {
+      const o = ac.createOscillator();
+      o.type = i === 0 ? 'triangle' : 'sine';
+      o.frequency.value = freqs[i];
+      const g = ac.createGain();
+      const peak = i === 0 ? 0.022 : 0.013;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(peak, t + 2.4);
+      g.gain.setValueAtTime(peak * 0.85, t + 6.0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 9.5);
+      o.connect(g); g.connect(master); g.connect(wet);
+      o.start(t); o.stop(t + 9.6);
+    }
+  }
+
+  function playChime(freq, vol = 0.036, panVal = 0) {
+    if (!ac || muted || ac.state !== 'running') return;
+    const t = ac.currentTime;
+    const pan = ac.createStereoPanner();
+    pan.pan.value = clamp(panVal, -0.8, 0.8);
+    pan.connect(master); pan.connect(wet);
+    const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = freq;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0005, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.025);
+    g.gain.exponentialRampToValueAtTime(0.0002, t + 1.45);
+    o.connect(g); g.connect(pan);
+    o.start(t); o.stop(t + 1.5);
+  }
+
+  function playGrab() {
+    if (!ac || muted || ac.state !== 'running') return;
+    const t = ac.currentTime;
+    const o = ac.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(260, t); o.frequency.exponentialRampToValueAtTime(520, t + 0.11);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.055, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + 0.18);
+    o.connect(g); g.connect(master); g.connect(wet);
+    o.start(t); o.stop(t + 0.2);
+  }
+
+  function setTether(amount) {
+    if (!ac || !tetherGain) return;
+    const t = ac.currentTime;
+    const a = clamp(amount, 0, 1);
+    tetherGain.gain.setTargetAtTime(muted ? 0 : a * 0.036, t, 0.04);
+    tetherOsc.frequency.setTargetAtTime(210 + a * 260, t, 0.05);
+  }
+
+  function playRelease(committed) {
+    setTether(0);
+    if (!ac || muted || ac.state !== 'running') return;
+    const t = ac.currentTime;
+    const o = ac.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(committed ? 440 : 310, t);
+    o.frequency.exponentialRampToValueAtTime(committed ? 220 : 180, t + 0.25);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.05, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0004, t + 0.28);
+    o.connect(g); g.connect(master); g.connect(wet);
+    o.start(t); o.stop(t + 0.3);
+  }
+
+  function setSail(amount) {
+    if (!ac || !sailGain) return;
+    const t = ac.currentTime;
+    const a = clamp(amount, 0, 1);
+    sailGain.gain.setTargetAtTime(muted ? 0 : a * 0.032, t, 0.04);
+    sailOsc.frequency.setTargetAtTime(160 + a * 240, t, 0.04);
+  }
+
+  function setReentry(heat) {
+    if (!ac || !reentryGain) return;
+    const t = ac.currentTime;
+    const h = clamp(heat, 0, 1);
+    reentryGain.gain.setTargetAtTime(muted ? 0 : h * 0.095, t, 0.05);
+    reentryFilt.frequency.setTargetAtTime(380 + h * 1500, t, 0.06);
+  }
+
+  function playBurnup(panVal = 0) {
+    if (!ac || muted || ac.state !== 'running') return;
+    const ch = CHORDS[chordIdx % CHORDS.length];
+    const f = ch.chimes[(Math.random() * ch.chimes.length) | 0];
+    playChime(f, 0.055, panVal);
+    playChime(f * 0.5, 0.04, panVal);
+  }
+
+  function playSweepSparkle(panVal = 0) {
+    if (!ac || muted || ac.state !== 'running') return;
+    const ch = CHORDS[chordIdx % CHORDS.length];
+    const f = ch.chimes[(Math.random() * ch.chimes.length) | 0];
+    playChime(f * (1 + (Math.random() < 0.3 ? 0.5 : 0)), 0.028, panVal);
+  }
+
+  function update(dt) {
+    if (!ac || ac.state !== 'running') return;
+    padTimer -= dt;
+    if (padTimer <= 0) {
+      const ch = CHORDS[chordIdx % CHORDS.length];
+      chordIdx++;
+      playPad(ch);
+      padTimer = 9.0;
+    }
+    chimeTimer -= dt;
+    if (chimeTimer <= 0) {
+      const ch = CHORDS[chordIdx % CHORDS.length];
+      const f = ch.chimes[(Math.random() * ch.chimes.length) | 0];
+      playChime(f, 0.024, (Math.random() - 0.5) * 0.8);
+      chimeTimer = 4.5 + Math.random() * 5.5;
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (!ac) return;
+    if (document.hidden) ac.suspend().catch(() => {});
+    else if (!muted) ac.resume().catch(() => {});
+  });
+
+  return {
+    unlock, toggleMute, update,
+    playGrab, setTether, playRelease, setSail, setReentry, playBurnup, playSweepSparkle,
+    onStateChange(fn) {
+      listeners.add(fn);
+      fn({ ready, active: active && !muted, muted });
+      return () => listeners.delete(fn);
+    },
+  };
+})();
+
+// ============================================================================
+// GLSL 300 es Shaders: Earth & Rayleigh Limb, Starfield, Aurora, Hero Debris,
+// Instanced Micro-Shards, Volumetric Tether & Plasma Wakes, DoF, Bloom, ACES
+// ============================================================================
+const QUAD_VS = `#version 300 es
+out vec2 vUv;
+void main() {
+vec2 p = vec2((gl_VertexID & 1) * 4 - 1, (gl_VertexID & 2) * 2 - 1);
+vUv = p * 0.5 + 0.5;
+gl_Position = vec4(p, 0.0, 1.0);
+}`;
+
+// ---- 3D Perlin-Worley Noise Texture Baker ----------------------------------
+const NOISE3D_FS = `#version 300 es
+precision highp float;
+uniform float uLayer;
+uniform float uSize;
+in vec2 vUv;
+out vec4 outColor;
+vec3 hash33(vec3 p) {
+p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));
+return -1.0 + 2.0 * fract(sin(p) * 43758.5453123);
+}
+float gradNoise(vec3 x, float freq) {
+vec3 p = floor(x), w = fract(x);
+vec3 u = w * w * w * (w * (w * 6.0 - 15.0) + 10.0);
+vec3 ga = hash33(mod(p + vec3(0,0,0), freq)), gb = hash33(mod(p + vec3(1,0,0), freq));
+vec3 gc = hash33(mod(p + vec3(0,1,0), freq)), gd = hash33(mod(p + vec3(1,1,0), freq));
+vec3 ge = hash33(mod(p + vec3(0,0,1), freq)), gf = hash33(mod(p + vec3(1,0,1), freq));
+vec3 gg = hash33(mod(p + vec3(0,1,1), freq)), gh = hash33(mod(p + vec3(1,1,1), freq));
+float va = dot(ga, w - vec3(0,0,0)), vb = dot(gb, w - vec3(1,0,0));
+float vc = dot(gc, w - vec3(0,1,0)), vd = dot(gd, w - vec3(1,1,0));
+float ve = dot(ge, w - vec3(0,0,1)), vf = dot(gf, w - vec3(1,0,1));
+float vg = dot(gg, w - vec3(0,1,1)), vh = dot(gh, w - vec3(1,1,1));
+return va + u.x*(vb-va) + u.y*(vc-va) + u.z*(ve-va)
++ u.x*u.y*(va-vb-vc+vd) + u.y*u.z*(va-vc-ve+vg)
++ u.z*u.x*(va-vb-ve+vf) + u.x*u.y*u.z*(-va+vb+vc-vd+ve-vf-vg+vh);
+}
+float worley(vec3 uv, float freq) {
+vec3 id = floor(uv), p = fract(uv);
+float minD = 1e4;
+for (float x = -1.0; x <= 1.0; x += 1.0)
+for (float y = -1.0; y <= 1.0; y += 1.0)
+for (float z = -1.0; z <= 1.0; z += 1.0) {
+vec3 off = vec3(x, y, z);
+vec3 h = hash33(mod(id + off, vec3(freq))) * 0.5 + 0.5 + off;
+vec3 d = p - h;
+minD = min(minD, dot(d, d));
+}
+return 1.0 - minD;
+}
+float perlinFbm(vec3 p, float freq) {
+float G = exp2(-0.85), amp = 1.0, s = 0.0;
+for (int i = 0; i < 5; i++) { s += amp * gradNoise(p * freq, freq); freq *= 2.0; amp *= G; }
+return s;
+}
+float worleyFbm(vec3 p, float freq) {
+return worley(p * freq, freq) * 0.625 + worley(p * freq * 2.0, freq * 2.0) * 0.25 + worley(p * freq * 4.0, freq * 4.0) * 0.125;
+}
+void main() {
+vec3 p = vec3(vUv, (uLayer + 0.5) / uSize);
+float pf = abs(mix(1.0, perlinFbm(p, 4.0), 0.5) * 2.0 - 1.0);
+float w1 = worleyFbm(p, 4.0);
+float w2 = worleyFbm(p, 8.0);
+outColor = vec4(clamp(pf * (1.0 - w1) + w1, 0.0, 1.0), clamp(w1, 0.0, 1.0), clamp(w2, 0.0, 1.0), 1.0);
+}`;
+
+// ---- Deep Space + Ray-Traced Earth + Rayleigh Atmospheric Limb + Aurora ----
+const SPACE_EARTH_FS = `#version 300 es
+precision highp float;
+precision highp sampler3D;
+uniform mat4 uVP;
+uniform mat4 uInvVP;
+uniform vec3 uCamPos;
+uniform vec3 uSunDir;
+uniform vec3 uEarthCenter;
+uniform float uEarthRadius;
+uniform float uTime;
+uniform sampler3D uNoise;
+in vec2 vUv;
+layout(location = 0) out vec4 outColor;
+float hash31(vec3 p) {
+p = fract(p * 0.1031);
+p += dot(p, p.yzx + 33.33);
+return fract((p.x + p.y) * p.z);
+}
+float vnoise3(vec3 p) {
+vec3 i = floor(p), f = fract(p);
+f = f * f * (3.0 - 2.0 * f);
+return mix(
+mix(mix(hash31(i), hash31(i + vec3(1,0,0)), f.x), mix(hash31(i + vec3(0,1,0)), hash31(i + vec3(1,1,0)), f.x), f.y),
+mix(mix(hash31(i + vec3(0,0,1)), hash31(i + vec3(1,0,1)), f.x), mix(hash31(i + vec3(0,1,1)), hash31(i + vec3(1,1,1)), f.x), f.y),
+f.z
+);
+}
+float fbm3(vec3 p) {
+float s = 0.0, a = 0.5;
+for (int i = 0; i < 5; i++) { s += a * vnoise3(p); p = p * 2.04 + vec3(7.1, 13.3, 3.7); a *= 0.5; }
+return s;
+}
+vec3 starfield(vec3 rd) {
+vec3 col = vec3(0.004, 0.007, 0.018);
+float band = exp(-pow((rd.y * 0.72 - rd.x * 0.55 + 0.12) * 3.6, 2.0));
+float dust = fbm3(rd * 3.5 + vec3(1.2, 0.4, 2.1));
+float rift = smoothstep(0.38, 0.72, fbm3(rd * 7.5 + 4.0));
+col += vec3(0.032, 0.044, 0.088) * band * dust * (1.0 - rift * 0.55);
+for (int layer = 0; layer < 3; layer++) {
+float scale = layer == 0 ? 115.0 : (layer == 1 ? 210.0 : 360.0);
+vec3 p = rd * scale;
+vec3 id = floor(p);
+vec3 f = fract(p) - 0.5;
+float r1 = hash31(id);
+if (r1 > 0.965) {
+vec3 jitter = (vec3(hash31(id + 1.3), hash31(id + 7.1), hash31(id + 19.7)) - 0.5) * 0.65;
+float d = length(f - jitter);
+float sz = mix(0.04, 0.12, pow((r1 - 0.965) / 0.035, 2.0));
+float bright = smoothstep(sz, 0.0, d) * (layer == 0 ? 2.6 : (layer == 1 ? 1.5 : 0.85));
+float temp = hash31(id + 31.4);
+vec3 starCol = mix(vec3(1.0, 0.82, 0.64), vec3(0.72, 0.86, 1.05), temp);
+float twinkle = 0.85 + 0.15 * sin(uTime * (1.5 + temp * 2.5) + r1 * 80.0);
+col += starCol * bright * twinkle;
+}
+}
+return col;
+}
+void main() {
+vec2 ndc = vUv * 2.0 - 1.0;
+vec4 farW = uInvVP * vec4(ndc, 1.0, 1.0);
+vec3 rd = normalize(farW.xyz / farW.w - uCamPos);
+vec3 ro = uCamPos;
+float mu = dot(rd, uSunDir);
+vec3 spaceCol = starfield(rd);
+float sunDisc = smoothstep(0.99945, 0.99982, mu);
+spaceCol += vec3(4.2, 3.3, 2.2) * sunDisc;
+spaceCol += vec3(1.1, 0.72, 0.38) * pow(max(mu, 0.0), 48.0) * 0.85;
+spaceCol += vec3(0.35, 0.45, 0.75) * pow(max(mu, 0.0), 6.0) * 0.18;
+vec3 oc = ro - uEarthCenter;
+float b = dot(oc, rd);
+float c = dot(oc, oc) - uEarthRadius * uEarthRadius;
+float disc = b * b - c;
+float tClosest = max(-b, 0.0);
+vec3 pClosest = ro + rd * tClosest;
+float limbAlt = length(pClosest - uEarthCenter) - uEarthRadius;
+if (disc >= 0.0) {
+float tHit = -b - sqrt(disc);
+if (tHit > 0.0) {
+vec3 wp = ro + rd * tHit;
+vec3 N = normalize(wp - uEarthCenter);
+vec3 V = -rd;
+float rot = uTime * 0.004;
+float cr = cos(rot), sr = sin(rot);
+vec3 sp = vec3(N.x * cr - N.z * sr, N.y, N.x * sr + N.z * cr);
+float cont = fbm3(sp * 2.8 + vec3(0.4, -0.7, 1.1));
+float detail = vnoise3(sp * 14.0);
+float landMask = smoothstep(0.48, 0.54, cont + (detail - 0.5) * 0.08);
+float polar = smoothstep(0.68, 0.86, abs(sp.y) + (cont - 0.5) * 0.14);
+vec3 oceanCol = mix(vec3(0.012, 0.055, 0.155), vec3(0.025, 0.115, 0.24), smoothstep(0.25, 0.49, cont));
+vec3 forestCol = vec3(0.048, 0.115, 0.038);
+vec3 desertCol = vec3(0.24, 0.18, 0.105);
+float arid = smoothstep(0.28, 0.65, vnoise3(sp * 4.5 + 3.2)) * (1.0 - smoothstep(0.35, 0.65, abs(sp.y)));
+vec3 landCol = mix(forestCol, desertCol, arid) * (0.78 + 0.42 * detail);
+vec3 surfAlb = mix(oceanCol, landCol, landMask);
+surfAlb = mix(surfAlb, vec3(0.75, 0.82, 0.88), polar);
+vec3 cp = sp * 2.4 + vec3(uTime * 0.002, 0.0, 0.0);
+vec4 cn = texture(uNoise, cp);
+vec4 cn2 = texture(uNoise, cp * 2.4 + 0.37);
+float cloudDens = smoothstep(0.48, 0.82, cn.r * 0.68 + cn2.g * 0.32);
+vec4 cnSh = texture(uNoise, cp + uSunDir * 0.025);
+float cloudSh = smoothstep(0.50, 0.82, cnSh.r);
+float ndl = dot(N, uSunDir);
+float term = smoothstep(-0.14, 0.18, ndl);
+float sunDiff = max(ndl, 0.0);
+vec3 terminatorWarm = mix(vec3(1.0, 0.42, 0.16), vec3(1.0, 0.94, 0.88), smoothstep(-0.04, 0.32, ndl));
+vec3 sunLight = terminatorWarm * 3.1 * sunDiff * (1.0 - cloudSh * 0.65);
+vec3 H = normalize(uSunDir + V);
+float specPow = mix(36.0, 12.0, landMask);
+float spec = pow(max(dot(N, H), 0.0), specPow) * (1.0 - landMask) * (1.0 - polar) * (1.0 - cloudDens * 0.85);
+vec3 col = surfAlb * (sunLight + vec3(0.014, 0.024, 0.048) * term);
+col += vec3(1.6, 1.05, 0.58) * spec * 0.85 * term;
+float nightMask = 1.0 - smoothstep(-0.12, 0.06, ndl);
+float cities = pow(max(vnoise3(sp * 32.0) * vnoise3(sp * 11.0 + 2.0), 0.0), 4.5);
+col += vec3(1.35, 0.84, 0.36) * cities * landMask * (1.0 - polar) * nightMask * (1.0 - cloudDens * 0.7) * 2.4;
+vec3 cloudCol = mix(vec3(0.018, 0.028, 0.055), vec3(0.95, 0.92, 0.90) * terminatorWarm * (0.32 + 1.45 * sunDiff), term);
+col = mix(col, cloudCol, cloudDens * 0.86);
+float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.6);
+float sunTerm = pow(max(dot(N, uSunDir) * 0.5 + 0.5, 0.0), 1.6);
+vec3 limbBlue = mix(vec3(0.22, 0.54, 1.18), vec3(1.25, 0.62, 0.28), pow(max(dot(rd, uSunDir), 0.0), 3.0) * 0.65);
+col += limbBlue * fresnel * (0.28 + 1.45 * sunTerm);
+vec4 clip = uVP * vec4(wp, 1.0);
+gl_FragDepth = (clip.z / clip.w) * 0.5 + 0.5;
+outColor = vec4(col, 1.0);
+return;
+}
+}
+gl_FragDepth = 0.99999;
+vec3 col = spaceCol;
+if (limbAlt < 16.0) {
+vec3 Nl = normalize(pClosest - uEarthCenter);
+float sunSide = smoothstep(-0.22, 0.45, dot(Nl, uSunDir));
+float h = clamp(limbAlt / 12.5, 0.0, 1.0);
+float rayleigh = exp(-h * 4.4) * (1.0 - smoothstep(0.7, 1.0, h));
+vec3 limbCol = mix(vec3(0.20, 0.54, 1.25), vec3(1.45, 0.68, 0.30), pow(max(mu, 0.0), 4.0) * 0.72);
+col += limbCol * rayleigh * (0.22 + 1.65 * sunSide);
+float aurBand = exp(-pow((limbAlt - 2.6) / 1.8, 2.0)) * smoothstep(-0.15, 0.45, -Nl.x);
+float curtain = smoothstep(0.42, 0.82, vnoise3(Nl * 9.0 + vec3(uTime * 0.05, -uTime * 0.03, 0.0)));
+vec3 aurCol = mix(vec3(0.12, 0.95, 0.52), vec3(0.55, 0.25, 0.95), h);
+col += aurCol * aurBand * curtain * 0.48;
+}
+outColor = vec4(col, 1.0);
+}`;
+
+// ---- Instanced Sun-Glinting Micro-Debris Swarms ----------------------------
+const MICRO_VS = `#version 300 es
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNor;
+layout(location=2) in vec4 aOrbit;
+layout(location=3) in vec4 aMisc;
+uniform mat4 uVP;
+uniform vec3 uCamPos;
+uniform vec3 uEarthCenter;
+uniform float uTime;
+uniform vec3 uSweepPos;
+uniform float uSweepStr;
+out vec3 vW;
+out vec3 vN;
+out float vSeed;
+out float vSweepGlow;
+void main() {
+float ang = aOrbit.x + uTime * aOrbit.w;
+float r = aOrbit.y;
+float x = sin(ang) * r;
+float z = -cos(ang) * r * 0.42 - 18.0;
+float y = aOrbit.z + cos(ang * 1.4 + aMisc.w) * 1.6;
+vec3 center = vec3(x, y, z);
+float dSweep = length(center - uSweepPos);
+float sweep = smoothstep(3.8, 0.2, dSweep) * uSweepStr;
+center.y -= sweep * 1.6;
+vSweepGlow = sweep;
+float t = uTime * aMisc.y + aMisc.w;
+float ct = cos(t), st = sin(t);
+mat3 rot = mat3(
+ct, st * 0.6, -st * 0.8,
+-st, ct * 0.8, st * 0.4,
+st * 0.5, -st * 0.4, ct
+);
+vec3 lp = rot * (aPos * aMisc.x * (1.0 - sweep * 0.45));
+vec3 wp = center + lp;
+vW = wp;
+vN = normalize(rot * aNor);
+vSeed = aMisc.z;
+gl_Position = uVP * vec4(wp, 1.0);
+}`;
+
+const MICRO_FS = `#version 300 es
+precision highp float;
+uniform vec3 uCamPos;
+uniform vec3 uSunDir;
+in vec3 vW;
+in vec3 vN;
+in float vSeed;
+in float vSweepGlow;
+layout(location = 0) out vec4 outColor;
+void main() {
+vec3 N = normalize(vN);
+vec3 V = normalize(uCamPos - vW);
+float ndl = max(dot(N, uSunDir), 0.0);
+vec3 H = normalize(uSunDir + V);
+float glint = pow(max(dot(N, H), 0.0), 72.0);
+vec3 metal = mix(vec3(0.75, 0.80, 0.88), vec3(1.0, 0.78, 0.36), step(0.68, vSeed));
+vec3 col = metal * (0.08 + ndl * 1.4) + vec3(2.8, 2.4, 1.8) * glint * 1.8;
+col += vec3(0.08, 0.16, 0.34) * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0);
+col += vec3(0.45, 1.35, 1.85) * vSweepGlow * 2.2;
+outColor = vec4(col, 1.0);
+}`;
+
+// ---- Hero Spacecraft & Debris Shader (PBR + Gold Foil + Solar Grid + Heat) -
+const DEBRIS_VS = `#version 300 es
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNor;
+layout(location=2) in vec3 aCol;
+layout(location=3) in float aMat;
+uniform mat4 uVP;
+uniform mat4 uModel;
+out vec3 vW;
+out vec3 vN;
+out vec3 vLocal;
+out vec3 vCol;
+out float vMat;
+void main() {
+vec4 wp = uModel * vec4(aPos, 1.0);
+vW = wp.xyz;
+vN = normalize(mat3(uModel) * aNor);
+vLocal = aPos;
+vCol = aCol;
+vMat = aMat;
+gl_Position = uVP * wp;
+}`;
+
+const DEBRIS_FS = `#version 300 es
+precision highp float;
+uniform vec3 uCamPos;
+uniform vec3 uSunDir;
+uniform float uHeat;
+uniform vec3 uVelDir;
+uniform float uHighlight;
+uniform float uTime;
+in vec3 vW;
+in vec3 vN;
+in vec3 vLocal;
+in vec3 vCol;
+in float vMat;
+layout(location = 0) out vec4 outColor;
+float hash31(vec3 p) {
+p = fract(p * 0.1031);
+p += dot(p, p.yzx + 33.33);
+return fract((p.x + p.y) * p.z);
+}
+void main() {
+vec3 N = normalize(vN);
+vec3 V = normalize(uCamPos - vW);
+if (dot(N, V) < 0.0 && vMat > 3.5) N = -N;
+if (vMat > 0.5 && vMat < 1.5 || vMat > 3.5) {
+float c1 = sin(vLocal.x * 38.0 + vLocal.y * 29.0) * cos(vLocal.z * 34.0);
+float c2 = sin(vLocal.y * 55.0 - vLocal.z * 42.0);
+N = normalize(N + vec3(c1, c2, c1 - c2) * 0.14);
+}
+vec3 alb = vCol;
+float rough = 0.28;
+float metal = 0.78;
+if (vMat > 1.5 && vMat < 2.5) {
+vec2 g = abs(fract(vLocal.xz * 7.5 + 0.5) - 0.5);
+float line = smoothstep(0.05, 0.09, min(g.x, g.y));
+alb = mix(vec3(0.55, 0.62, 0.72), alb, line);
+rough = 0.16; metal = 0.35;
+} else if (vMat > 2.5 && vMat < 3.5) {
+rough = 0.65; metal = 0.25;
+}
+float ndl = max(dot(N, uSunDir), 0.0);
+vec3 H = normalize(uSunDir + V);
+float ndh = max(dot(N, H), 0.0);
+float spec = pow(ndh, mix(86.0, 18.0, rough)) * mix(0.6, 2.2, metal);
+float fres = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+vec3 earthBounce = vec3(0.14, 0.32, 0.68) * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0) * 0.75;
+vec3 col = alb * (ndl * 2.4 + 0.06) + mix(vec3(1.0), alb, metal) * spec * 1.35 + alb * earthBounce;
+col += vec3(0.35, 0.85, 1.25) * fres * uHighlight * 1.25;
+if (uHeat > 0.01) {
+float lead = clamp(dot(N, uVelDir) * 0.55 + 0.45, 0.0, 1.0);
+float h = uHeat * (0.35 + 0.65 * lead);
+vec3 glow = mix(vec3(1.4, 0.28, 0.04), vec3(3.4, 1.65, 0.65), smoothstep(0.25, 0.9, h));
+glow = mix(glow, vec3(4.5, 4.0, 3.4), smoothstep(0.75, 1.0, h));
+col += glow * pow(h, 1.3) * 1.4;
+}
+outColor = vec4(col, vMat > 3.5 ? 0.88 : 1.0);
+}`;
+
+// ---- Half-Res Volumetric Tether & Re-entry Plasma Trail Raymarch -----------
+// uFxData (128 x 4 RGBA32F):
+//   Row 0 (Trail/Plume objects, up to 32): pos.xyz, radius
+//   Row 1: velDir.xyz, heat (0..1)
+//   Row 2: tetherA.xyz, active (0/1) in col 0; tetherB.xyz, tension in col 1
+const FX_FS = `#version 300 es
+precision highp float;
+precision highp sampler3D;
+uniform sampler3D uNoise;
+uniform sampler2D uDepth;
+uniform sampler2D uFxData;
+uniform mat4 uProjInv;
+uniform mat4 uViewInv;
+uniform vec3 uCamPos;
+uniform float uNear;
+uniform float uFar;
+uniform int uCount;
+uniform float uTime;
+in vec2 vUv;
+layout(location = 0) out vec4 outColor;
+layout(location = 1) out vec4 outDepth;
+float sdCapsule(vec3 p, vec3 a, vec3 b, float r) {
+vec3 pa = p - a, ba = b - a;
+float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-5), 0.0, 1.0);
+return length(pa - ba * h) - r;
+}
+bool sphereHit(vec3 ro, vec3 rd, vec4 s, out float t0, out float t1) {
+vec3 oc = ro - s.xyz;
+float b = dot(oc, rd), c = dot(oc, oc) - s.w * s.w;
+float h = b * b - c;
+if (h < 0.0) return false;
+h = sqrt(h); t0 = -b - h; t1 = -b + h;
+return t1 > 0.0;
+}
+void main() {
+vec2 ndc = vUv * 2.0 - 1.0;
+vec4 v = uProjInv * vec4(ndc, 1.0, 1.0);
+vec3 rd = normalize((uViewInv * vec4(v.xyz / v.w, 0.0)).xyz);
+vec3 ro = uCamPos;
+vec3 fwd = -normalize(uViewInv[2].xyz);
+float cosF = max(dot(rd, fwd), 0.01);
+float zb = texture(uDepth, vUv).r;
+float sceneT = 1e9;
+if (zb < 0.99998) {
+float zn = zb * 2.0 - 1.0;
+sceneT = (2.0 * uNear * uFar / (uFar + uNear - zn * (uFar - uNear))) / cosF;
+}
+vec3 col = vec3(0.0);
+float alpha = 0.0;
+float depthAcc = 0.0;
+vec4 tA = texelFetch(uFxData, ivec2(0, 2), 0);
+vec4 tB = texelFetch(uFxData, ivec2(1, 2), 0);
+if (tA.w > 0.5) {
+vec3 mid = mix(tA.xyz, tB.xyz, 0.5) + vec3(0.0, -0.45 * (1.0 - tB.w), 0.0);
+vec3 pMin = min(min(tA.xyz, tB.xyz), mid) - 0.8;
+vec3 pMax = max(max(tA.xyz, tB.xyz), mid) + 0.8;
+vec3 c = (pMin + pMax) * 0.5;
+float br = length(pMax - pMin) * 0.5;
+float t0, t1;
+if (sphereHit(ro, rd, vec4(c, br), t0, t1)) {
+t0 = max(t0, 0.0); t1 = min(t1, sceneT);
+if (t1 > t0) {
+int steps = 22;
+float ds = (t1 - t0) / float(steps);
+float t = t0 + ds * 0.5;
+for (int i = 0; i < 22; i++) {
+vec3 p = ro + rd * t;
+float d1 = sdCapsule(p, tA.xyz, mid, 0.04);
+float d2 = sdCapsule(p, mid, tB.xyz, 0.04);
+float d = min(d1, d2);
+float glow = exp(-max(d, 0.0) * 14.0);
+float pulse = 0.75 + 0.25 * sin(length(p - tA.xyz) * 5.0 - uTime * 9.0);
+vec3 tc = mix(vec3(0.28, 0.92, 1.55), vec3(1.8, 1.1, 0.45), tB.w);
+float add = glow * ds * 1.45 * pulse;
+col += (1.0 - alpha) * tc * add;
+depthAcc += (1.0 - alpha) * t * clamp(add, 0.0, 1.0);
+alpha = clamp(alpha + add * 0.65, 0.0, 1.0);
+t += ds;
+}
+}
+}
+}
+for (int o = 0; o < 24; o++) {
+if (o >= uCount || alpha > 0.96) break;
+vec4 P = texelFetch(uFxData, ivec2(o, 0), 0);
+vec4 V = texelFetch(uFxData, ivec2(o, 1), 0);
+float heat = V.w;
+if (heat < 0.02) continue;
+vec3 trailEnd = P.xyz - V.xyz * (P.w * (2.5 + heat * 9.5));
+vec3 mid = mix(P.xyz, trailEnd, 0.5);
+float boundR = P.w * (3.2 + heat * 5.5);
+float t0, t1;
+if (sphereHit(ro, rd, vec4(mid, boundR), t0, t1)) {
+t0 = max(t0, 0.0); t1 = min(t1, sceneT);
+if (t1 > t0) {
+int steps = 18;
+float ds = (t1 - t0) / float(steps);
+float t = t0 + ds * 0.5;
+for (int i = 0; i < 18; i++) {
+vec3 p = ro + rd * t;
+vec3 pa = p - P.xyz, ba = trailEnd - P.xyz;
+float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-4), 0.0, 1.0);
+float rad = mix(P.w * 0.55, P.w * 0.12, h);
+float d = length(pa - ba * h) - rad;
+if (d < P.w * 1.4) {
+float n = texture(uNoise, p * 0.28 + V.xyz * uTime * 1.4).r;
+float dens = exp(-max(d, 0.0) * 2.2) * (1.0 - h * 0.85) * (0.45 + 0.9 * n) * heat;
+vec3 pc = mix(vec3(2.8, 1.15, 0.35), vec3(0.95, 0.55, 1.25), h * 0.65);
+pc = mix(pc, vec3(4.2, 3.6, 2.8), smoothstep(0.5, 1.0, heat) * (1.0 - h));
+float aStep = clamp(dens * ds * 0.9, 0.0, 0.6);
+col += (1.0 - alpha) * pc * aStep * 1.8;
+depthAcc += (1.0 - alpha) * t * aStep;
+alpha = clamp(alpha + aStep, 0.0, 1.0);
+}
+t += ds;
+}
+}
+}
+}
+outColor = vec4(col, alpha);
+outDepth = vec4(alpha > 0.001 ? (depthAcc / alpha) * cosF : 0.0, alpha, 0.0, 1.0);
+}`;
+
+// ---- HDR Sparks (Shooting-Star Embers & Micro-Sweep Sparkles) --------------
+const SPARK_VS = `#version 300 es
+layout(location=0) in vec4 aPosS;
+layout(location=1) in vec4 aColA;
+uniform mat4 uVP;
+out vec4 vColA;
+void main() {
+vColA = aColA;
+gl_Position = uVP * vec4(aPosS.xyz, 1.0);
+gl_PointSize = clamp(aPosS.w / max(gl_Position.w, 0.5), 1.5, 18.0);
+}`;
+
+const SPARK_FS = `#version 300 es
+precision highp float;
+in vec4 vColA;
+layout(location = 0) out vec4 outColor;
+void main() {
+float d = length(gl_PointCoord - 0.5) * 2.0;
+if (d > 1.0) discard;
+float glow = exp(-d * d * 3.8);
+outColor = vec4(vColA.rgb * glow * 2.2, vColA.a * glow);
+}`;
+
+// ---- Post-Processing: Composite + DoF Bokeh + 5-Level Bloom + ACES ---------
+const COMP_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uScene;
+uniform sampler2D uSceneDepth;
+uniform sampler2D uFx;
+uniform sampler2D uFxDepth;
+uniform float uNear;
+uniform float uFar;
+uniform float uFocus;
+uniform float uAperture;
+uniform float uMaxCoc;
+in vec2 vUv;
+out vec4 outColor;
+float linearZ(float zb) {
+float zn = zb * 2.0 - 1.0;
+return 2.0 * uNear * uFar / (uFar + uNear - zn * (uFar - uNear));
+}
+void main() {
+vec3 sc = texture(uScene, vUv).rgb;
+float zb = texture(uSceneDepth, vUv).r;
+float zScene = zb > 0.9999 ? uFar : linearZ(zb);
+vec4 fx = texture(uFx, vUv);
+vec4 fd = texture(uFxDepth, vUv);
+vec3 col = sc + fx.rgb;
+float zEff = zScene;
+if (fx.a > 0.05) {
+float zFx = fd.r / max(fd.g, 1e-4);
+if (zFx > 0.1) zEff = mix(zScene, zFx, clamp(fx.a, 0.0, 1.0));
+}
+float coc = clamp(abs(zEff - uFocus) / max(zEff, 1.0) * uAperture * 1.4, 0.0, uMaxCoc);
+if (zEff > 180.0) coc = min(coc, 1.8);
+outColor = vec4(col, coc / max(uMaxCoc, 1.0));
+}`;
+
+const BOKEH_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uColor;
+uniform vec2 uTexel;
+uniform float uMaxRadius;
+in vec2 vUv;
+out vec4 outColor;
+void main() {
+vec4 c0 = texture(uColor, vUv);
+float r = c0.a * uMaxRadius;
+if (r < 0.35) { outColor = vec4(c0.rgb, 0.0); return; }
+vec3 acc = c0.rgb;
+float wsum = 1.0;
+const float GA = 2.39996323;
+for (int i = 1; i <= 16; i++) {
+float fi = float(i);
+float rad = sqrt(fi / 16.0) * r;
+float ang = fi * GA;
+vec4 s = texture(uColor, vUv + vec2(cos(ang), sin(ang)) * rad * uTexel);
+float w = 0.4 + 0.6 * smoothstep(0.05, 0.45, s.a);
+acc += s.rgb * w; wsum += w;
+}
+outColor = vec4(acc / wsum, smoothstep(0.06, 0.45, c0.a));
+}`;
+
+const BLOOM_DOWN_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uSrc;
+uniform vec2 uTexel;
+uniform float uThreshold;
+in vec2 vUv;
+out vec4 outColor;
+void main() {
+vec3 c = texture(uSrc, vUv + uTexel * vec2(-1.0, -1.0)).rgb
++ texture(uSrc, vUv + uTexel * vec2( 1.0, -1.0)).rgb
++ texture(uSrc, vUv + uTexel * vec2(-1.0,  1.0)).rgb
++ texture(uSrc, vUv + uTexel * vec2( 1.0,  1.0)).rgb;
+c = max(c * 0.25, vec3(0.0));
+if (uThreshold > 0.0) {
+float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+c *= smoothstep(uThreshold, uThreshold * 2.2, l);
+}
+outColor = vec4(c, 1.0);
+}`;
+
+const BLOOM_UP_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uSrc;
+uniform sampler2D uBase;
+uniform vec2 uTexel;
+in vec2 vUv;
+out vec4 outColor;
+void main() {
+vec3 c = texture(uSrc, vUv + uTexel * vec2(-1.0, 0.0)).rgb
++ texture(uSrc, vUv + uTexel * vec2( 1.0, 0.0)).rgb
++ texture(uSrc, vUv + uTexel * vec2( 0.0,-1.0)).rgb
++ texture(uSrc, vUv + uTexel * vec2( 0.0, 1.0)).rgb;
+outColor = vec4(c * 0.25 + texture(uBase, vUv).rgb, 1.0);
+}`;
+
+const FINAL_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uSharp;
+uniform sampler2D uBlur;
+uniform sampler2D uBloom;
+uniform float uTime;
+uniform vec2 uAspect;
+in vec2 vUv;
+out vec4 outColor;
+vec3 RRTAndODTFit(vec3 v) {
+vec3 a = v * (v + 0.0245786) - 0.000090537;
+vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081;
+return a / b;
+}
+vec3 aces(vec3 c) {
+const mat3 inM = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
+const mat3 outM = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
+return clamp(outM * RRTAndODTFit(inM * c), 0.0, 1.0);
+}
+vec3 toSRGB(vec3 c) {
+vec3 sc = max(c, vec3(0.0));
+return mix(sc * 12.92, 1.055 * pow(max(sc, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, sc));
+}
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void main() {
+vec4 s = texture(uSharp, vUv);
+vec4 b = texture(uBlur, vUv);
+vec3 col = mix(s.rgb, b.rgb, b.a);
+col += texture(uBloom, vUv).rgb * 0.14;
+col = aces(col);
+col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, 1.08);
+vec2 q = (vUv - 0.5) * uAspect;
+col *= 1.0 - 0.24 * smoothstep(0.42, 1.12, length(q));
+col = toSRGB(clamp(col, 0.0, 1.0));
+col += (hash(vUv * 1000.0 + fract(uTime) * 61.0) - 0.5) / 255.0 * 1.4;
+outColor = vec4(col, 1.0);
+}`;
+
+// ============================================================================
+// Orbital World: Procedural Spacecraft Meshes, Micro-Debris, Tether & Re-entry
+// ============================================================================
+const SUN_DIR = (() => {
+  const x = -0.64, y = 0.14, z = -0.755;
+  const inv = 1 / hypot(x, y, z);
+  return [x * inv, y * inv, z * inv];
+})();
+
+function buildDebrisArchetypes() {
+  // 0: Defunct Gold-Foil Satellite with Dish & Torn Solar Wing
+  const sat = new MeshPack();
+  sat.addLathe([[0.32, 0.28], [0.28, 0.34], [-0.28, 0.34], [-0.32, 0.28]], 8, 0.96, 0.72, 0.22, 1); // gold foil bus
+  sat.addLathe([[0.50, 0.22], [0.38, 0.08], [0.32, 0.05]], 12, 0.82, 0.85, 0.90, 0, 0.3, 0, 0); // dish
+  sat.addBox(0, 0.52, 0, 0.015, 0.14, 0.015, 0.9, 0.9, 0.92, 0, 0.3, 0, 0); // feed horn
+  sat.addBox(0.95, 0.0, 0.0, 0.58, 0.018, 0.26, 0.08, 0.16, 0.38, 2, 0.25, 0, 0.04); // intact solar wing
+  sat.addBox(0.36, 0.0, 0.0, 0.14, 0.02, 0.03, 0.78, 0.8, 0.84, 0); // yoke
+  sat.addBox(-0.62, 0.02, 0.04, 0.28, 0.018, 0.22, 0.08, 0.16, 0.38, 2, -0.35, 0.2, -0.22); // bent broken wing
+  sat.addBox(-0.34, 0.0, 0.0, 0.12, 0.02, 0.03, 0.78, 0.8, 0.84, 0);
+
+  // 1: Spent Rocket Upper Stage + Bell Nozzle
+  const stage = new MeshPack();
+  stage.addLathe([
+    [0.72, 0.22], [0.64, 0.28], [0.15, 0.28], [0.12, 0.29],
+    [-0.36, 0.29], [-0.42, 0.26], [-0.45, 0.16],
+  ], 16, 0.86, 0.87, 0.89, 0); // white/alu tank
+  stage.addLathe([[0.22, 0.295], [-0.04, 0.295]], 16, 0.95, 0.70, 0.20, 1); // gold foil band
+  stage.addLathe([[-0.45, 0.10], [-0.62, 0.17], [-0.82, 0.25]], 16, 0.18, 0.19, 0.22, 3); // charred nozzle
+  stage.addBox(0.29, 0.1, 0, 0.025, 0.42, 0.025, 0.7, 0.72, 0.76, 0); // raceway
+
+  // 2: Torn Solar Panel Array + Truss
+  const wing = new MeshPack();
+  wing.addBox(0, 0, 0, 0.82, 0.018, 0.34, 0.07, 0.15, 0.36, 2);
+  wing.addBox(0, 0, 0.35, 0.84, 0.025, 0.02, 0.78, 0.8, 0.85, 0);
+  wing.addBox(0, 0, -0.35, 0.84, 0.025, 0.02, 0.78, 0.8, 0.85, 0);
+  wing.addBox(-0.88, -0.05, 0, 0.18, 0.025, 0.03, 0.8, 0.82, 0.86, 0, 0, 0, 0.32);
+
+  // 3: Fairing Shard / Astronaut Tool Fragment
+  const shard = new MeshPack();
+  shard.addBox(0, 0, 0, 0.36, 0.035, 0.28, 0.84, 0.85, 0.88, 0, 0.12, 0.2, -0.1);
+  shard.addBox(0.18, 0.06, 0.08, 0.22, 0.022, 0.14, 0.96, 0.72, 0.22, 1, -0.25, 0.4, 0.15);
+  shard.addBox(-0.22, -0.03, -0.12, 0.16, 0.03, 0.03, 0.85, 0.22, 0.18, 0, 0.4, 0.1, 0.3);
+
+  return [sat.finish(), stage.finish(), wing.finish(), shard.finish()];
 }
 
-// ---------------------------------------------------------------- input shortcuts (zero buttons)
-const release = () => { kf = kb = kl = kr = ku = kd = ks = tBack = tFwd = 0; };
-const capture = () => {
-  sound();
-  const p = canvas.requestPointerLock?.({ unadjustedMovement: true });
-  if (p && p.catch) p.catch(() => canvas.requestPointerLock?.()).catch(() => {});
-};
+function buildDragSailMesh() {
+  const sail = new MeshPack();
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * TAU;
+    const cx = cos(a) * 0.65, cz = sin(a) * 0.65;
+    sail.addBox(cx, 0.0, cz, 0.56, 0.008, 0.42, 0.98, 0.76, 0.26, 4, 0.08, a, 0.05);
+    sail.addBox(cx * 1.05, 0.015, cz * 1.05, 0.62, 0.012, 0.012, 0.82, 0.84, 0.88, 0, 0, -a, 0);
+  }
+  return sail.finish();
+}
 
-addEventListener('keydown', (e) => {
-  sound();
-  switch (e.code) {
-    case 'KeyW': case 'ArrowUp': kf = 1; break;
-    case 'KeyS': case 'ArrowDown': kb = 1; break;
-    case 'KeyA': case 'ArrowLeft': kl = 1; break;
-    case 'KeyD': case 'ArrowRight': kr = 1; break;
-    case 'KeyE': ku = 1; break;
-    case 'KeyQ': kd = 1; break;
-    case 'ShiftLeft': case 'ShiftRight': ks = 1; break;
-    case 'BracketLeft': tBack = 1; break;
-    case 'BracketRight': tFwd = 1; break;
-    default:
-      if (!e.repeat) {
-        if (e.code === 'KeyC') selectAngle(camIdx + 1, false);
-        else if (e.code >= 'Digit1' && e.code <= 'Digit6') selectAngle(e.code.charCodeAt(5) - 49, false);
-        else if (e.code === 'Digit7') { realTimeClock = false; hours = 5.75; }  // Dawn
-        else if (e.code === 'Digit8') { realTimeClock = false; hours = 12.5; }  // Midday
-        else if (e.code === 'Digit9') { realTimeClock = false; hours = 18.15; } // Evening Sunset
-        else if (e.code === 'Digit0') { realTimeClock = false; hours = 23.0; }  // Starry Night
-        else if (e.code === 'KeyT') {
-          realTimeClock = !realTimeClock;
-          if (realTimeClock) { hours = nowRealHours(); timePaused = false; }
+function buildMicroShardMesh() {
+  const pos = new Float32Array([
+    0, 0.6, 0, -0.5, -0.4, 0.3, 0.5, -0.3, 0.3,
+    0, 0.6, 0, 0.5, -0.3, 0.3, 0.0, -0.4, -0.5,
+    0, 0.6, 0, 0.0, -0.4, -0.5, -0.5, -0.4, 0.3,
+    -0.5, -0.4, 0.3, 0.0, -0.4, -0.5, 0.5, -0.3, 0.3,
+  ]);
+  const nor = new Float32Array(pos.length);
+  for (let i = 0; i < pos.length; i += 9) {
+    const ux = pos[i + 3] - pos[i], uy = pos[i + 4] - pos[i + 1], uz = pos[i + 5] - pos[i + 2];
+    const vx = pos[i + 6] - pos[i], vy = pos[i + 7] - pos[i + 1], vz = pos[i + 8] - pos[i + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const nl = hypot(nx, ny, nz) || 1;
+    for (let k = 0; k < 3; k++) { nor[i + k * 3] = nx / nl; nor[i + k * 3 + 1] = ny / nl; nor[i + k * 3 + 2] = nz / nl; }
+  }
+  return { pos, nor, count: 12 };
+}
+
+function buildMicroDebrisInstances(count) {
+  const rng = mkRng(8842);
+  const orbit = new Float32Array(count * 4);
+  const misc = new Float32Array(count * 4);
+  for (let i = 0; i < count; i++) {
+    const r = rr(rng, 14, 58);
+    const ang0 = rr(rng, -0.95, 0.95);
+    const yOff = rr(rng, -5.5, 8.5);
+    const speed = (0.045 / pow(r / 20, 0.5)) * (rng() < 0.15 ? -0.6 : 1);
+    orbit[i * 4] = ang0; orbit[i * 4 + 1] = r; orbit[i * 4 + 2] = yOff; orbit[i * 4 + 3] = speed;
+    misc[i * 4] = rr(rng, 0.024, 0.085);
+    misc[i * 4 + 1] = rr(rng, 0.6, 3.2);
+    misc[i * 4 + 2] = rng();
+    misc[i * 4 + 3] = rng() * TAU;
+  }
+  return { orbit, misc, count };
+}
+
+// ---- Interactive Orbital Debris World --------------------------------------
+class SpaceWorld {
+  constructor() {
+    this.rng = mkRng(2099);
+    this.debris = [];
+    this.sparks = [];
+    this.grab = null;
+    this.holdTarget = null;
+    this.hoverDebris = null;
+    this.hasSweptOnce = false;
+    this.spawnTimer = 1.5;
+
+    for (let i = 0; i < 16; i++) this.spawnDebris(false);
+  }
+
+  spawnDebris(fromEdge = true) {
+    const type = (this.rng() * 4) | 0;
+    const z = rr(this.rng, -42, -13);
+    const maxX = abs(z) * 0.44 + 4;
+    const x = fromEdge ? -maxX - rr(this.rng, 1, 5) : rr(this.rng, -maxX, maxX);
+    const y = rr(this.rng, -2.5, 6.2);
+    const vx = rr(this.rng, 0.28, 0.68);
+    const scale = type === 1 ? rr(this.rng, 0.72, 1.02) : rr(this.rng, 0.75, 1.15);
+    const radius = (type === 0 || type === 2 ? 0.95 : 0.72) * scale;
+    this.debris.push({
+      type, x, y, z, vx, vy: rr(this.rng, -0.05, 0.05), vz: 0,
+      rx: this.rng() * TAU, ry: this.rng() * TAU, rz: this.rng() * TAU,
+      vrx: rr(this.rng, -0.45, 0.45), vry: rr(this.rng, -0.5, 0.5), vrz: rr(this.rng, -0.35, 0.35),
+      scale, radius,
+      state: 'orbit', // 'orbit' | 'held' | 'reentry' | 'sail_descent'
+      heat: 0,
+      sail: 0,
+      holdTime: 0,
+      sparkCd: 0,
+      dragMoved: false,
+      startX: x, startY: y,
+    });
+  }
+
+  pickDebris(rayO, rayD, pad = 1.25) {
+    let best = null, bestT = 1e9;
+    for (const d of this.debris) {
+      if (d.state === 'reentry') continue;
+      const ox = d.x - rayO[0], oy = d.y - rayO[1], oz = d.z - rayO[2];
+      const proj = ox * rayD[0] + oy * rayD[1] + oz * rayD[2];
+      if (proj < 1.0) continue;
+      const d2 = (ox * ox + oy * oy + oz * oz) - proj * proj;
+      const r = d.radius * pad;
+      if (d2 <= r * r && proj < bestT) { bestT = proj; best = { d, t: proj }; }
+    }
+    return best;
+  }
+
+  beginPointer(rayO, rayD) {
+    const hit = this.pickDebris(rayO, rayD, 1.3);
+    if (!hit) return false;
+    const d = hit.d;
+    d.state = 'held';
+    d.startX = d.x; d.startY = d.y;
+    d.dragMoved = false;
+    d.holdTime = 0;
+    const ax = rayO[0] + rayD[0] * hit.t;
+    const ay = rayO[1] + rayD[1] * hit.t;
+    const az = rayO[2] + rayD[2] * hit.t;
+    this.grab = {
+      d, dist: hit.t,
+      anchor: [ax, ay, az],
+      target: [d.x, d.y, d.z],
+      tension: 0,
+    };
+    this.hasSweptOnce = true;
+    AudioEngine.playGrab();
+    return true;
+  }
+
+  updatePointer(rayO, rayD) {
+    if (!this.grab) return;
+    const g = this.grab;
+    const d = g.d;
+    const wx = rayO[0] + rayD[0] * g.dist;
+    const wy = rayO[1] + rayD[1] * g.dist;
+    const wz = rayO[2] + rayD[2] * g.dist;
+    g.anchor = [wx, wy, wz];
+    const moved = hypot(wx - d.startX, wy - d.startY);
+    if (moved > 0.75) d.dragMoved = true;
+
+    // Pull debris toward cursor, curving downward toward Earth's atmospheric limb
+    const downT = clamp((d.startY - wy) / 7.5, 0, 1);
+    g.target = [wx, wy, lerp(wz, -30, downT * 0.45)];
+    const pull = hypot(g.target[0] - d.x, g.target[1] - d.y, g.target[2] - d.z);
+    g.tension = clamp(pull / 4.5, 0, 1);
+    AudioEngine.setTether(g.tension);
+  }
+
+  endPointer() {
+    if (!this.grab) return;
+    const d = this.grab.d;
+    this.grab = null;
+    AudioEngine.setSail(0);
+
+    const alt = earthAltitude(d.x, d.y, d.z);
+    if (d.sail >= 0.98) {
+      d.state = 'sail_descent';
+      AudioEngine.playRelease(true);
+      return;
+    }
+    if (alt < 17.5 || d.vy < -2.4) {
+      d.state = 'reentry';
+      d.vx = max(d.vx, 1.4);
+      d.vy = min(d.vy, -3.2);
+      d.vz = -1.6;
+      AudioEngine.playRelease(true);
+    } else {
+      d.state = 'orbit';
+      d.vx = clamp(d.vx, 0.25, 0.85);
+      d.vy = clamp(d.vy, -0.15, 0.15);
+      d.vz = 0;
+      AudioEngine.playRelease(false);
+    }
+  }
+
+  emitSparks(x, y, z, count, vxBase, vyBase, vzBase, warm = true) {
+    for (let i = 0; i < count; i++) {
+      this.sparks.push({
+        x: x + rr(this.rng, -0.35, 0.35),
+        y: y + rr(this.rng, -0.35, 0.35),
+        z: z + rr(this.rng, -0.35, 0.35),
+        vx: vxBase + rr(this.rng, -1.8, 1.8),
+        vy: vyBase + rr(this.rng, -1.2, 1.6),
+        vz: vzBase + rr(this.rng, -1.8, 1.8),
+        age: 0,
+        life: rr(this.rng, 0.45, 1.1),
+        size: rr(this.rng, 45, 110),
+        r: warm ? 3.2 : 0.6,
+        g: warm ? rr(this.rng, 1.1, 2.4) : 1.6,
+        b: warm ? rr(this.rng, 0.25, 0.8) : 2.6,
+      });
+    }
+  }
+
+  update(dt, time) {
+    // Keep orbital ring populated with fresh tumbling debris
+    this.spawnTimer -= dt;
+    if (this.debris.length < 15 && this.spawnTimer <= 0) {
+      this.spawnDebris(true);
+      this.spawnTimer = 1.6;
+    }
+
+    let maxHeat = 0;
+    for (let i = this.debris.length - 1; i >= 0; i--) {
+      const d = this.debris[i];
+      d.rx += d.vrx * dt; d.ry += d.vry * dt; d.rz += d.vrz * dt;
+
+      if (d.state === 'held') {
+        const g = this.grab;
+        if (g && g.d === d) {
+          d.vx += ((g.target[0] - d.x) * 28 - d.vx * 7.5) * dt;
+          d.vy += ((g.target[1] - d.y) * 28 - d.vy * 7.5) * dt;
+          d.vz += ((g.target[2] - d.z) * 28 - d.vz * 7.5) * dt;
+          d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
+
+          // Hold steady -> unfurl origami gold drag sail!
+          if (!d.dragMoved) {
+            d.holdTime += dt;
+            if (d.holdTime > 0.22) {
+              d.sail = clamp(d.sail + dt * 0.9, 0, 1);
+              AudioEngine.setSail(d.sail);
+              if (d.sail >= 1.0) {
+                d.state = 'sail_descent';
+                this.grab = null;
+                AudioEngine.setTether(0);
+                AudioEngine.setSail(0);
+                AudioEngine.playRelease(true);
+              }
+            }
+          } else {
+            d.sail = max(0, d.sail - dt * 2.5);
+          }
         }
-        else if (e.code === 'Space') { realTimeClock = false; timePaused = !timePaused; e.preventDefault(); }
-        else if (e.code === 'KeyF') freeFly = !freeFly;
-        else if (e.code === 'KeyM') mute();
-        else if (e.code === 'KeyH') {
-          hud = !hud;
-          info.className = hud ? 'on' : '';
-          if (hud) { hT = 1; hN = 0; }
-        }
-        else if (e.code === 'KeyP') { keep('earthly_lv', (LV + 2) % 3); location.reload(); }
-        else if (e.code === 'KeyR') {
-          R.x = -1.4; R.z = -11.5; R.y = terrainY(R.x, R.z) - 0.05; R.yaw = 1.15; R.vx = R.vz = 0;
-          selectAngle(0, false);
+      } else if (d.state === 'sail_descent') {
+        d.vx = lerp(d.vx, 1.8, clamp(dt * 1.2, 0, 1));
+        d.vy -= 2.4 * dt;
+        d.vz -= 0.9 * dt;
+        d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
+        if (earthAltitude(d.x, d.y, d.z) < 16.5) d.state = 'reentry';
+      } else if (d.state === 'reentry') {
+        d.vx += 1.6 * dt;
+        d.vy -= 4.8 * dt;
+        d.vz -= 1.4 * dt;
+        d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
+      } else {
+        // Serene Keplerian orbital drift
+        d.sail = max(0, d.sail - dt * 2.2);
+        d.x += d.vx * dt;
+        d.y += d.vy * dt + sin(time * 0.4 + d.rx) * 0.002;
+        const wrapX = abs(d.z) * 0.52 + 8;
+        if (d.x > wrapX) d.x = -wrapX;
+        if (d.x < -wrapX) d.x = wrapX;
+      }
+
+      // Compute atmospheric heating from true 3D altitude above Earth
+      const alt = earthAltitude(d.x, d.y, d.z);
+      const targetHeat = d.state === 'reentry' || alt < 16.5 ? clamp((17.0 - alt) / 10.5, 0, 1) : 0;
+      d.heat = lerp(d.heat, targetHeat, clamp(dt * 6, 0, 1));
+      maxHeat = max(maxHeat, d.heat);
+
+      if (d.heat > 0.28) {
+        d.sparkCd -= dt;
+        if (d.sparkCd <= 0) {
+          d.sparkCd = 0.045;
+          this.emitSparks(d.x, d.y, d.z, 2, -d.vx * 0.4, -d.vy * 0.3, -d.vz * 0.4, true);
         }
       }
-  }
-});
-addEventListener('keyup', (e) => {
-  switch (e.code) {
-    case 'KeyW': case 'ArrowUp': kf = 0; break;
-    case 'KeyS': case 'ArrowDown': kb = 0; break;
-    case 'KeyA': case 'ArrowLeft': kl = 0; break;
-    case 'KeyD': case 'ArrowRight': kr = 0; break;
-    case 'KeyE': ku = 0; break;
-    case 'KeyQ': kd = 0; break;
-    case 'ShiftLeft': case 'ShiftRight': ks = 0; break;
-    case 'BracketLeft': tBack = 0; break;
-    case 'BracketRight': tFwd = 0; break;
-  }
-});
 
-canvas.addEventListener('click', capture);
-canvas.addEventListener('wheel', (e) => {
-  zoomMul = clamp(zoomMul * exp(e.deltaY * 0.001), 0.45, 2.2);
-}, { passive: true });
-addEventListener('mousemove', (e) => {
-  if (document.pointerLockElement === canvas || (e.buttons & 1)) {
-    mdx += e.movementX; mdy += e.movementY;
-  }
-});
-addEventListener('blur', release);
-addEventListener('resize', resize);
-document.addEventListener('pointerlockchange', () => {
-  if (!dead) body.className = document.pointerLockElement === canvas ? 'g p' : 'g';
-});
+      // Shooting-star burn-up above the cloud tops
+      if ((d.state === 'reentry' || d.state === 'sail_descent') && alt < 6.2) {
+        this.emitSparks(d.x, d.y, d.z, 26, d.vx * 0.35, d.vy * 0.25, d.vz * 0.25, true);
+        AudioEngine.playBurnup(clamp(d.x / 18, -0.8, 0.8));
+        this.debris.splice(i, 1);
+      }
+    }
+    AudioEngine.setReentry(maxHeat);
 
-// ---------------------------------------------------------------- boot directly into scene
-selectAngle(camIdx, true);
+    for (let i = this.sparks.length - 1; i >= 0; i--) {
+      const sp = this.sparks[i];
+      sp.age += dt;
+      if (sp.age >= sp.life) { this.sparks.splice(i, 1); continue; }
+      sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.z += sp.vz * dt;
+      sp.vx *= 0.97; sp.vy *= 0.97; sp.vz *= 0.97;
+    }
+  }
+}
+
+// ============================================================================
+// SweepDebris — WebGL2 Multi-Pass HDR Orbital Renderer & Controls
+// ============================================================================
+const canvas = document.getElementById('scene');
+const fallback = document.getElementById('fallback');
+const hintEl = document.getElementById('hint');
+const controlsEl = document.getElementById('controls');
+
+const gl = canvas.getContext('webgl2', {
+  antialias: false,
+  alpha: false,
+  powerPreference: 'high-performance',
+});
+if (!gl) {
+  fallback.hidden = false;
+  throw new Error('WebGL2 required');
+}
+
+const extFloat = gl.getExtension('EXT_color_buffer_float');
+const isCoarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+const MAX_DPR = isCoarse ? 1.5 : 2.0;
+const MICRO_COUNT = isCoarse ? 9000 : 16000;
+const FX_SCALE = isCoarse ? 0.5 : 0.6;
+const HDR_IFMT = extFloat ? gl.RGBA16F : gl.RGBA8;
+const HDR_TYPE = extFloat ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+
+// ---- Helpers ---------------------------------------------------------------
+function compileShader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    throw new Error('Shader error:\n' + gl.getShaderInfoLog(s) + '\n' + src.slice(0, 350));
+  }
+  return s;
+}
+function makeProg(vsSrc, fsSrc) {
+  const p = gl.createProgram();
+  const vs = compileShader(gl.VERTEX_SHADER, vsSrc);
+  const fs = compileShader(gl.FRAGMENT_SHADER, fsSrc);
+  gl.attachShader(p, vs); gl.attachShader(p, fs);
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    throw new Error('Link error: ' + gl.getProgramInfoLog(p));
+  }
+  gl.deleteShader(vs); gl.deleteShader(fs);
+  const u = {};
+  const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) {
+    const info = gl.getActiveUniform(p, i);
+    u[info.name] = gl.getUniformLocation(p, info.name);
+  }
+  return { p, u };
+}
+function makeBuf(data, usage = gl.STATIC_DRAW, target = gl.ARRAY_BUFFER) {
+  const b = gl.createBuffer();
+  gl.bindBuffer(target, b);
+  gl.bufferData(target, data, usage);
+  return b;
+}
+function makeTex(w, h, ifmt, fmt, type, filter = gl.LINEAR) {
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, w, h, 0, fmt, type, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return t;
+}
+function makeFbo(w, h, { colorCount = 1, depth = false, ifmt = HDR_IFMT, fmt = gl.RGBA, type = HDR_TYPE } = {}) {
+  const fbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  const colors = [], attachments = [];
+  for (let i = 0; i < colorCount; i++) {
+    const ct = makeTex(w, h, ifmt, fmt, type, gl.LINEAR);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, ct, 0);
+    colors.push(ct);
+    attachments.push(gl.COLOR_ATTACHMENT0 + i);
+  }
+  if (colorCount > 1) gl.drawBuffers(attachments);
+  let depthTex = null;
+  if (depth) {
+    depthTex = makeTex(w, h, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, gl.NEAREST);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depthTex, 0);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return { fbo, colors, depthTex, w, h };
+}
+function resizeFbo(rt, w, h) {
+  w = max(1, w); h = max(1, h);
+  if (rt.w === w && rt.h === h) return;
+  rt.w = w; rt.h = h;
+  for (const ct of rt.colors) {
+    gl.bindTexture(gl.TEXTURE_2D, ct);
+    gl.texImage2D(gl.TEXTURE_2D, 0, HDR_IFMT, w, h, 0, gl.RGBA, HDR_TYPE, null);
+  }
+  if (rt.depthTex) {
+    gl.bindTexture(gl.TEXTURE_2D, rt.depthTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, w, h, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+  }
+}
+
+// ---- Programs --------------------------------------------------------------
+const progNoise3D = makeProg(QUAD_VS, NOISE3D_FS);
+const progSpaceEarth = makeProg(QUAD_VS, SPACE_EARTH_FS);
+const progMicro = makeProg(MICRO_VS, MICRO_FS);
+const progDebris = makeProg(DEBRIS_VS, DEBRIS_FS);
+const progFx = makeProg(QUAD_VS, FX_FS);
+const progSpark = makeProg(SPARK_VS, SPARK_FS);
+const progComp = makeProg(QUAD_VS, COMP_FS);
+const progBokeh = makeProg(QUAD_VS, BOKEH_FS);
+const progBloomDown = makeProg(QUAD_VS, BLOOM_DOWN_FS);
+const progBloomUp = makeProg(QUAD_VS, BLOOM_UP_FS);
+const progFinal = makeProg(QUAD_VS, FINAL_FS);
+
+const vaoQuad = gl.createVertexArray();
+
+// ---- Bake 3D Perlin-Worley Texture -----------------------------------------
+const NOISE_SIZE = 64;
+const noiseTex3D = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_3D, noiseTex3D);
+gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, NOISE_SIZE, NOISE_SIZE, NOISE_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_R, gl.REPEAT);
+{
+  const fbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.viewport(0, 0, NOISE_SIZE, NOISE_SIZE);
+  gl.useProgram(progNoise3D.p);
+  gl.uniform1f(progNoise3D.u.uSize, NOISE_SIZE);
+  gl.bindVertexArray(vaoQuad);
+  for (let z = 0; z < NOISE_SIZE; z++) {
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, noiseTex3D, 0, z);
+    gl.uniform1f(progNoise3D.u.uLayer, z);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.deleteFramebuffer(fbo);
+}
+
+// ---- Geometry VAOs ---------------------------------------------------------
+function makeDebrisVAO(mesh) {
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  makeBuf(mesh.pos); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+  makeBuf(mesh.nor); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+  makeBuf(mesh.col); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 0, 0);
+  makeBuf(mesh.mat); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 0, 0);
+  makeBuf(mesh.idx, gl.STATIC_DRAW, gl.ELEMENT_ARRAY_BUFFER);
+  return { vao, count: mesh.idx.length };
+}
+const debrisVAOs = buildDebrisArchetypes().map(makeDebrisVAO);
+const sailVAO = makeDebrisVAO(buildDragSailMesh());
+
+const microGeo = buildMicroShardMesh();
+const microInst = buildMicroDebrisInstances(MICRO_COUNT);
+const vaoMicro = gl.createVertexArray();
+gl.bindVertexArray(vaoMicro);
+makeBuf(microGeo.pos); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+makeBuf(microGeo.nor); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+makeBuf(microInst.orbit); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(2, 1);
+makeBuf(microInst.misc); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(3, 1);
+
+const MAX_SPARKS = 512;
+const sparkPosData = new Float32Array(MAX_SPARKS * 4);
+const sparkColData = new Float32Array(MAX_SPARKS * 4);
+const vaoSpark = gl.createVertexArray();
+gl.bindVertexArray(vaoSpark);
+const vbSparkPos = makeBuf(sparkPosData.byteLength, gl.DYNAMIC_DRAW);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+const vbSparkCol = makeBuf(sparkColData.byteLength, gl.DYNAMIC_DRAW);
+gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0);
+gl.bindVertexArray(null);
+
+// FX Data Texture (128 x 4 RGBA32F)
+const fxDataArr = new Float32Array(128 * 4 * 4);
+const fxDataTex = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D, fxDataTex);
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 128, 4, 0, gl.RGBA, gl.FLOAT, fxDataArr);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+// ---- Render Targets --------------------------------------------------------
+const sceneRT = makeFbo(4, 4, { colorCount: 1, depth: true });
+const fxRT = makeFbo(4, 4, { colorCount: 2, depth: false });
+const compRT = makeFbo(4, 4, { colorCount: 1, depth: false });
+const dofRT = makeFbo(4, 4, { colorCount: 1, depth: false });
+const bloomDownRTs = [0, 1, 2, 3, 4].map(() => makeFbo(4, 4));
+const bloomUpRTs = [0, 1, 2, 3].map(() => makeFbo(4, 4));
+
+let viewW = 1, viewH = 1;
+function resize() {
+  const dpr = min(window.devicePixelRatio || 1, MAX_DPR);
+  const w = max(1, floor(window.innerWidth * dpr));
+  const h = max(1, floor(window.innerHeight * dpr));
+  if (canvas.width === w && canvas.height === h) return;
+  canvas.width = w; canvas.height = h; viewW = w; viewH = h;
+  resizeFbo(sceneRT, w, h);
+  resizeFbo(fxRT, max(1, Math.round(w * FX_SCALE)), max(1, Math.round(h * FX_SCALE)));
+  resizeFbo(compRT, w, h);
+  const dofScale = min(0.5, 720 / h);
+  let bw = max(1, Math.round(w * dofScale)), bh = max(1, Math.round(h * dofScale));
+  resizeFbo(dofRT, bw, bh);
+  for (let i = 0; i < bloomDownRTs.length; i++) { bw = max(1, bw >> 1); bh = max(1, bh >> 1); resizeFbo(bloomDownRTs[i], bw, bh); }
+  for (let i = 0; i < bloomUpRTs.length; i++) { const s = bloomDownRTs[bloomDownRTs.length - 2 - i]; resizeFbo(bloomUpRTs[i], s.w, s.h); }
+}
+window.addEventListener('resize', resize);
 resize();
 
-await say('Lighting the 24-hour horizon…', 0.96, 260);
-keep('earthlyRoninLoad', 1);
-addEventListener('pagehide', () => keep('earthlyRoninLoad', ''));
+// ---- World & Floating Controls UI ------------------------------------------
+const world = new SpaceWorld();
 
-render();
-await Q.onSubmittedWorkDone();
-setTimeout(keep, 10000, 'earthlyRoninLoad', '');
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function mkIcon(paths) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('width', '18'); svg.setAttribute('height', '18');
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '1.8');
+  svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const d of paths) { const p = document.createElementNS(SVG_NS, 'path'); p.setAttribute('d', d); svg.append(p); }
+  return svg;
+}
+const iconSoundOn = mkIcon(['M11 5L6 9H2v6h4l5 4V5z', 'M15.54 8.46a5 5 0 0 1 0 7.07', 'M19.07 4.93a10 10 0 0 1 0 14.14']);
+const iconSoundOff = mkIcon(['M11 5L6 9H2v6h4l5 4V5z', 'M22 9l-6 6', 'M16 9l6 6']);
+const iconGyro = mkIcon(['M12 2a10 10 0 1 0 10 10', 'M12 6a6 6 0 1 0 6 6', 'M12 12h8']);
 
-body.className = 'g';
-requestAnimationFrame((t) => { F[LAST] = t; requestAnimationFrame(frame); });
+const soundBtn = document.createElement('button');
+soundBtn.type = 'button'; soundBtn.className = 'floating-icon-btn sound-toggle'; soundBtn.title = 'Toggle sound (M)';
+const soundSpan = document.createElement('span'); soundSpan.className = 'sound-toggle-icon';
+soundBtn.append(soundSpan);
+soundBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+soundBtn.addEventListener('click', (e) => { e.stopPropagation(); AudioEngine.toggleMute(); });
+AudioEngine.onStateChange(({ ready, active }) => {
+  const on = ready && active;
+  soundSpan.replaceChildren(on ? iconSoundOn : iconSoundOff);
+  soundBtn.classList.toggle('is-on', on);
+  soundBtn.setAttribute('aria-pressed', String(on));
+  soundBtn.setAttribute('aria-label', on ? 'Mute sound' : 'Enable sound');
+});
 
-})().catch(e=>{console.error(e);document.body.className='l e';document.getElementById('s').textContent=(e.cause?'':'Failed to start: ')+e.message});</script></body></html>
+let gyroEnabled = false, gyroBaseB = null, gyroBaseG = null, gyroX = 0, gyroY = 0;
+const gyroBtn = document.createElement('button');
+gyroBtn.type = 'button'; gyroBtn.className = 'floating-icon-btn gyro-toggle is-hidden';
+gyroBtn.title = 'Enable tilt parallax'; gyroBtn.setAttribute('aria-label', 'Enable tilt parallax');
+gyroBtn.append(iconGyro);
+if (isCoarse && typeof DeviceOrientationEvent !== 'undefined') gyroBtn.classList.remove('is-hidden');
+function onOrient(e) {
+  if (!gyroEnabled || e.beta == null || e.gamma == null) return;
+  if (gyroBaseB === null) { gyroBaseB = e.beta; gyroBaseG = e.gamma; }
+  gyroX = clamp((e.gamma - gyroBaseG) / 28, -1, 1);
+  gyroY = clamp((e.beta - gyroBaseB) / 24, -1, 1);
+}
+gyroBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+gyroBtn.addEventListener('click', async (e) => {
+  e.stopPropagation();
+  if (!gyroEnabled && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    try { if ((await DeviceOrientationEvent.requestPermission()) !== 'granted') return; } catch { return; }
+  }
+  gyroEnabled = !gyroEnabled; gyroBaseB = null; gyroBaseG = null;
+  if (gyroEnabled) window.addEventListener('deviceorientation', onOrient);
+  else { window.removeEventListener('deviceorientation', onOrient); gyroX = 0; gyroY = 0; }
+  gyroBtn.classList.toggle('is-on', gyroEnabled);
+});
+controlsEl.append(gyroBtn, soundBtn);
+
+const hintTimer = setTimeout(() => { if (!world.hasSweptOnce) hintEl.classList.add('show'); }, 1500);
+const dismissHint = () => { clearTimeout(hintTimer); hintEl.classList.remove('show'); };
+
+// ---- Camera & Pointer Interaction ------------------------------------------
+const BASE_PITCH = (-4.2 * PI) / 180;
+const camPos = [0, 0, 0];
+const camTarget = [0, sin(BASE_PITCH) * 24, -cos(BASE_PITCH) * 24];
+const V = new Float32Array(16), P = new Float32Array(16), VP = new Float32Array(16);
+const V_INV = new Float32Array(16), P_INV = new Float32Array(16), VP_INV = new Float32Array(16);
+
+let ndcX = 0, ndcY = 0, lastPtrX = 0, lastPtrY = 0, parX = 0, parY = 0;
+let sweepPos = [0, 0, -24], sweepStr = 0, sparkleCd = 0;
+
+function pointerRay(cx, cy) {
+  const r = canvas.getBoundingClientRect();
+  ndcX = ((cx - r.left) / r.width) * 2 - 1;
+  ndcY = 1 - ((cy - r.top) / r.height) * 2;
+  const nearW = unprojectPoint(ndcX, ndcY, -1, VP_INV);
+  const farW = unprojectPoint(ndcX, ndcY, 1, VP_INV);
+  const dx = farW[0] - nearW[0], dy = farW[1] - nearW[1], dz = farW[2] - nearW[2];
+  const inv = 1 / (hypot(dx, dy, dz) || 1);
+  return { o: nearW, d: [dx * inv, dy * inv, dz * inv] };
+}
+
+function updateCursor() {
+  canvas.classList.toggle('grabbing', Boolean(world.grab));
+  canvas.classList.toggle('can-grab', !world.grab && Boolean(world.hoverDebris));
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  AudioEngine.unlock();
+  lastPtrX = e.clientX; lastPtrY = e.clientY;
+  const { o, d } = pointerRay(e.clientX, e.clientY);
+  if (world.beginPointer(o, d)) {
+    dismissHint();
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
+    updateCursor();
+  }
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  const { o, d } = pointerRay(e.clientX, e.clientY);
+  const movePx = hypot(e.clientX - lastPtrX, e.clientY - lastPtrY);
+  lastPtrX = e.clientX; lastPtrY = e.clientY;
+
+  if (world.grab) {
+    world.updatePointer(o, d);
+    updateCursor();
+    return;
+  }
+
+  const hit = world.pickDebris(o, d, 1.3);
+  world.hoverDebris = hit ? hit.d : null;
+  if (!hit && movePx > 3.5) {
+    // Ion sweep across micro-debris field
+    const dist = 24;
+    sweepPos = [o[0] + d[0] * dist, o[1] + d[1] * dist, o[2] + d[2] * dist];
+    sweepStr = min(1, sweepStr + movePx * 0.04);
+    if (sparkleCd <= 0 && movePx > 8) {
+      sparkleCd = 0.14;
+      world.emitSparks(sweepPos[0], sweepPos[1], sweepPos[2], 3, 0, -1.2, 0, false);
+      AudioEngine.playSweepSparkle(clamp(ndcX, -0.8, 0.8));
+    }
+  }
+  updateCursor();
+});
+
+function releasePtr(e) {
+  if (world.grab) world.endPointer();
+  try { if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId); } catch {}
+  updateCursor();
+}
+canvas.addEventListener('pointerup', releasePtr);
+canvas.addEventListener('pointercancel', releasePtr);
+window.addEventListener('keydown', (e) => { if (e.key === 'm' || e.key === 'M') AudioEngine.toggleMute(); });
+
+// ---- Main Frame Loop -------------------------------------------------------
+let prevNow = performance.now();
+const MODEL_MAT = new Float32Array(16);
+
+function frame(now) {
+  const dt = min(0.05, (now - prevNow) * 0.001);
+  prevNow = now;
+  const time = now * 0.001;
+  resize();
+  sweepStr = max(0, sweepStr - dt * 2.4);
+  sparkleCd = max(0, sparkleCd - dt);
+
+  const tx = clamp(ndcX * 0.55 + gyroX * 0.85, -1, 1);
+  const ty = clamp(ndcY * 0.28 + gyroY * 0.55, -1, 1);
+  parX = lerp(parX, tx, clamp(dt * 4.5, 0, 1));
+  parY = lerp(parY, ty, clamp(dt * 4.5, 0, 1));
+
+  const yawOff = -parX * ((7.0 * PI) / 180);
+  const pitchOff = BASE_PITCH + parY * ((3.5 * PI) / 180);
+  camTarget[0] = sin(yawOff) * 24;
+  camTarget[1] = sin(pitchOff) * 24;
+  camTarget[2] = -cos(yawOff) * 24;
+
+  mat4Perspective((34 * PI) / 180, viewW / viewH, 0.1, 4000, P);
+  mat4LookAt(camPos, camTarget, [0, 1, 0], V);
+  mat4Mul(P, V, VP);
+  mat4Invert(V, V_INV);
+  mat4Invert(P, P_INV);
+  mat4Invert(VP, VP_INV);
+
+  world.update(dt, time);
+  AudioEngine.update(dt);
+
+  // 1. Main HDR Scene Pass
+  gl.bindFramebuffer(gl.FRAMEBUFFER, sceneRT.fbo);
+  gl.viewport(0, 0, sceneRT.w, sceneRT.h);
+  gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+
+  // 1a. Ray-Traced Earth + Starfield + Atmospheric Limb + Aurora (writes gl_FragDepth)
+  gl.depthFunc(gl.ALWAYS);
+  gl.useProgram(progSpaceEarth.p);
+  gl.uniformMatrix4fv(progSpaceEarth.u.uVP, false, VP);
+  gl.uniformMatrix4fv(progSpaceEarth.u.uInvVP, false, VP_INV);
+  gl.uniform3fv(progSpaceEarth.u.uCamPos, camPos);
+  gl.uniform3fv(progSpaceEarth.u.uSunDir, SUN_DIR);
+  gl.uniform3fv(progSpaceEarth.u.uEarthCenter, EARTH_CENTER);
+  gl.uniform1f(progSpaceEarth.u.uEarthRadius, EARTH_RADIUS);
+  gl.uniform1f(progSpaceEarth.u.uTime, time);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_3D, noiseTex3D);
+  gl.uniform1i(progSpaceEarth.u.uNoise, 0);
+  gl.bindVertexArray(vaoQuad);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.depthFunc(gl.LESS);
+
+  // 1b. Instanced Sun-Glinting Micro-Debris Ring
+  gl.useProgram(progMicro.p);
+  gl.uniformMatrix4fv(progMicro.u.uVP, false, VP);
+  gl.uniform3fv(progMicro.u.uCamPos, camPos);
+  gl.uniform3fv(progMicro.u.uSunDir, SUN_DIR);
+  gl.uniform3fv(progMicro.u.uEarthCenter, EARTH_CENTER);
+  gl.uniform1f(progMicro.u.uTime, time);
+  gl.uniform3fv(progMicro.u.uSweepPos, sweepPos);
+  gl.uniform1f(progMicro.u.uSweepStr, sweepStr);
+  gl.bindVertexArray(vaoMicro);
+  gl.drawArraysInstanced(gl.TRIANGLES, 0, microGeo.count, microInst.count);
+
+  // 1c. Hero Orbital Spacecraft & Debris (+ Unfurling Gold Kapton Drag Sails)
+  gl.enable(gl.CULL_FACE);
+  gl.useProgram(progDebris.p);
+  gl.uniformMatrix4fv(progDebris.u.uVP, false, VP);
+  gl.uniform3fv(progDebris.u.uCamPos, camPos);
+  gl.uniform3fv(progDebris.u.uSunDir, SUN_DIR);
+  gl.uniform1f(progDebris.u.uTime, time);
+
+  for (const d of world.debris) {
+    mat4FromEulerPos(d.x, d.y, d.z, d.rx, d.ry, d.rz, d.scale, d.scale, d.scale, MODEL_MAT);
+    gl.uniformMatrix4fv(progDebris.u.uModel, false, MODEL_MAT);
+    gl.uniform1f(progDebris.u.uHeat, d.heat);
+    const vl = hypot(d.vx, d.vy, d.vz) || 1;
+    gl.uniform3f(progDebris.u.uVelDir, d.vx / vl, d.vy / vl, d.vz / vl);
+    const hl = (world.hoverDebris === d || (world.grab && world.grab.d === d)) ? 1 : 0;
+    gl.uniform1f(progDebris.u.uHighlight, hl);
+    const vao = debrisVAOs[d.type];
+    gl.bindVertexArray(vao.vao);
+    gl.drawElements(gl.TRIANGLES, vao.count, gl.UNSIGNED_SHORT, 0);
+
+    if (d.sail > 0.02) {
+      gl.disable(gl.CULL_FACE);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      const ss = d.scale * (0.1 + 1.45 * d.sail);
+      mat4FromEulerPos(d.x, d.y, d.z, d.rx, d.ry, d.rz, ss, ss, ss, MODEL_MAT);
+      gl.uniformMatrix4fv(progDebris.u.uModel, false, MODEL_MAT);
+      gl.bindVertexArray(sailVAO.vao);
+      gl.drawElements(gl.TRIANGLES, sailVAO.count, gl.UNSIGNED_SHORT, 0);
+      gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE);
+    }
+  }
+
+  // 1d. HDR Sparks (Re-entry Embers & Sweep Sparkles)
+  if (world.sparks.length > 0) {
+    const sCount = min(MAX_SPARKS, world.sparks.length);
+    for (let i = 0; i < sCount; i++) {
+      const sp = world.sparks[i];
+      const u = sp.age / sp.life;
+      sparkPosData[i * 4] = sp.x; sparkPosData[i * 4 + 1] = sp.y; sparkPosData[i * 4 + 2] = sp.z;
+      sparkPosData[i * 4 + 3] = sp.size * (1 - u * 0.5);
+      sparkColData[i * 4] = sp.r; sparkColData[i * 4 + 1] = sp.g; sparkColData[i * 4 + 2] = sp.b;
+      sparkColData[i * 4 + 3] = 1 - u;
+    }
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    gl.depthMask(false);
+    gl.useProgram(progSpark.p);
+    gl.uniformMatrix4fv(progSpark.u.uVP, false, VP);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbSparkPos); gl.bufferSubData(gl.ARRAY_BUFFER, 0, sparkPosData.subarray(0, sCount * 4));
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbSparkCol); gl.bufferSubData(gl.ARRAY_BUFFER, 0, sparkColData.subarray(0, sCount * 4));
+    gl.bindVertexArray(vaoSpark);
+    gl.drawArrays(gl.POINTS, 0, sCount);
+    gl.depthMask(true); gl.disable(gl.BLEND);
+  }
+
+  // 2. Half-Res Volumetric Magnetic Tether & Plasma Re-entry Trails
+  fxDataArr.fill(0);
+  let fxCount = 0;
+  for (const d of world.debris) {
+    if (d.heat > 0.02 && fxCount < 24) {
+      const i0 = fxCount * 4, i1 = (128 + fxCount) * 4;
+      fxDataArr[i0] = d.x; fxDataArr[i0 + 1] = d.y; fxDataArr[i0 + 2] = d.z; fxDataArr[i0 + 3] = d.radius;
+      const vl = hypot(d.vx, d.vy, d.vz) || 1;
+      fxDataArr[i1] = d.vx / vl; fxDataArr[i1 + 1] = d.vy / vl; fxDataArr[i1 + 2] = d.vz / vl; fxDataArr[i1 + 3] = d.heat;
+      fxCount++;
+    }
+  }
+  if (world.grab) {
+    const g = world.grab;
+    const r2 = 2 * 128 * 4;
+    fxDataArr[r2] = g.anchor[0]; fxDataArr[r2 + 1] = g.anchor[1]; fxDataArr[r2 + 2] = g.anchor[2]; fxDataArr[r2 + 3] = 1;
+    fxDataArr[r2 + 4] = g.d.x; fxDataArr[r2 + 5] = g.d.y; fxDataArr[r2 + 6] = g.d.z; fxDataArr[r2 + 7] = g.tension;
+  }
+  gl.bindTexture(gl.TEXTURE_2D, fxDataTex);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 128, 4, gl.RGBA, gl.FLOAT, fxDataArr);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fxRT.fbo);
+  gl.viewport(0, 0, fxRT.w, fxRT.h);
+  gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+  gl.useProgram(progFx.p);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_3D, noiseTex3D); gl.uniform1i(progFx.u.uNoise, 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, sceneRT.depthTex); gl.uniform1i(progFx.u.uDepth, 1);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, fxDataTex); gl.uniform1i(progFx.u.uFxData, 2);
+  gl.uniformMatrix4fv(progFx.u.uProjInv, false, P_INV);
+  gl.uniformMatrix4fv(progFx.u.uViewInv, false, V_INV);
+  gl.uniform3fv(progFx.u.uCamPos, camPos);
+  gl.uniform1f(progFx.u.uNear, 0.1); gl.uniform1f(progFx.u.uFar, 4000.0);
+  gl.uniform1i(progFx.u.uCount, fxCount);
+  gl.uniform1f(progFx.u.uTime, time);
+  gl.bindVertexArray(vaoQuad);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  // 3. Composite -> DoF Bokeh -> 5-Level Bloom -> Final ACES
+  gl.bindFramebuffer(gl.FRAMEBUFFER, compRT.fbo);
+  gl.viewport(0, 0, compRT.w, compRT.h);
+  gl.useProgram(progComp.p);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sceneRT.colors[0]); gl.uniform1i(progComp.u.uScene, 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, sceneRT.depthTex); gl.uniform1i(progComp.u.uSceneDepth, 1);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, fxRT.colors[0]); gl.uniform1i(progComp.u.uFx, 2);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, fxRT.colors[1]); gl.uniform1i(progComp.u.uFxDepth, 3);
+  gl.uniform1f(progComp.u.uNear, 0.1); gl.uniform1f(progComp.u.uFar, 4000.0);
+  gl.uniform1f(progComp.u.uFocus, 25.0); gl.uniform1f(progComp.u.uAperture, 1.8); gl.uniform1f(progComp.u.uMaxCoc, 12.0);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, dofRT.fbo);
+  gl.viewport(0, 0, dofRT.w, dofRT.h);
+  gl.useProgram(progBokeh.p);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, compRT.colors[0]); gl.uniform1i(progBokeh.u.uColor, 0);
+  gl.uniform2f(progBokeh.u.uTexel, 1 / dofRT.w, 1 / dofRT.h);
+  gl.uniform1f(progBokeh.u.uMaxRadius, 6.0);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  gl.useProgram(progBloomDown.p);
+  let srcTex = compRT.colors[0], srcW = compRT.w, srcH = compRT.h;
+  for (let i = 0; i < bloomDownRTs.length; i++) {
+    const rt = bloomDownRTs[i];
+    gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbo); gl.viewport(0, 0, rt.w, rt.h);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, srcTex); gl.uniform1i(progBloomDown.u.uSrc, 0);
+    gl.uniform2f(progBloomDown.u.uTexel, 1 / srcW, 1 / srcH);
+    gl.uniform1f(progBloomDown.u.uThreshold, i === 0 ? 1.05 : 0.0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    srcTex = rt.colors[0]; srcW = rt.w; srcH = rt.h;
+  }
+  gl.useProgram(progBloomUp.p);
+  for (let i = 0; i < bloomUpRTs.length; i++) {
+    const rt = bloomUpRTs[i], base = bloomDownRTs[bloomDownRTs.length - 2 - i];
+    gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbo); gl.viewport(0, 0, rt.w, rt.h);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, srcTex); gl.uniform1i(progBloomUp.u.uSrc, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, base.colors[0]); gl.uniform1i(progBloomUp.u.uBase, 1);
+    gl.uniform2f(progBloomUp.u.uTexel, 1 / srcW, 1 / srcH);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    srcTex = rt.colors[0]; srcW = rt.w; srcH = rt.h;
+  }
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, viewW, viewH);
+  gl.useProgram(progFinal.p);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, compRT.colors[0]); gl.uniform1i(progFinal.u.uSharp, 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, dofRT.colors[0]); gl.uniform1i(progFinal.u.uBlur, 1);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, srcTex); gl.uniform1i(progFinal.u.uBloom, 2);
+  gl.uniform1f(progFinal.u.uTime, time);
+  gl.uniform2f(progFinal.u.uAspect, viewW / max(1, viewH), 1.0);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  requestAnimationFrame(frame);
+}
+
+requestAnimationFrame(frame);
+
+})();</script></body></html>

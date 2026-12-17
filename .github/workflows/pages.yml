@@ -1,10 +1,11 @@
-name: Deploy GitHub Pages (main + woolgathering)
+name: Deploy GitHub Pages (main + woolgathering + sweepdebris)
 
 on:
   push:
     branches:
       - main
       - woolgathering
+      - sweepdebris
   workflow_dispatch:
 
 permissions:
@@ -28,13 +29,14 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Assemble _site from main and woolgathering
+      - name: Assemble _site from main, woolgathering, and sweepdebris
         run: |
-          git fetch origin main woolgathering
+          git fetch origin main woolgathering sweepdebris
           rm -rf _site
-          mkdir -p _site/woolgathering
+          mkdir -p _site/woolgathering _site/sweepdebris
           git archive origin/main | tar -x -C _site
           git show origin/woolgathering:index.html > _site/woolgathering/index.html
+          git show origin/sweepdebris:index.html > _site/sweepdebris/index.html
           touch _site/.nojekyll
 
       - name: Setup Pages
