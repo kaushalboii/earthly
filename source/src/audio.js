@@ -157,9 +157,9 @@ const AudioEngine = (() => {
     }
   }
 
-  function playChime(freq, vol = 0.036, panVal = 0) {
+  function playChime(freq, vol = 0.036, panVal = 0, startAt = null) {
     if (!ac || muted || ac.state !== 'running') return;
-    const t = ac.currentTime;
+    const t = startAt ?? ac.currentTime;
     const pan = ac.createStereoPanner();
     pan.pan.value = clamp(panVal, -0.8, 0.8);
     pan.connect(master); pan.connect(wet);
@@ -238,8 +238,7 @@ const AudioEngine = (() => {
     if (!ac || muted || ac.state !== 'running') return;
     const t = ac.currentTime;
     [587.33, 880.0].forEach((f, i) => {
-      const start = t + i * 0.09;
-      playChime(f, 0.032, panVal);
+      playChime(f, 0.032, panVal, t + i * 0.09);
     });
   }
 

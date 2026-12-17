@@ -166,71 +166,107 @@ void main() {
       vec3 N = normalize(wp - uEarthCenter);
       vec3 V = -rd;
 
-      // Rotate Earth gently beneath orbit
-      float rot = uTime * 0.004;
+      // Rotate Earth serenely beneath orbit
+      float rot = uTime * 0.0045;
       float cr = cos(rot), sr = sin(rot);
       vec3 sp = vec3(N.x * cr - N.z * sr, N.y, N.x * sr + N.z * cr);
 
-      // Continents, mountain ranges, polar ice, deep sapphire oceans
-      float cont = fbm3(sp * 2.6 + vec3(0.4, -0.7, 1.1));
-      float coast = vnoise3(sp * 11.0);
-      float detail = vnoise3(sp * 22.0);
-      float landMask = smoothstep(0.485, 0.525, cont + (coast - 0.5) * 0.09);
-      float polar = smoothstep(0.72, 0.88, abs(sp.y) + (cont - 0.5) * 0.12);
+      // Domain-warped fractal continents for natural coastlines, bays & islands
+      vec3 warp = vec3(
+        fbm3(sp * 2.4 + vec3(1.1, 2.7, 0.3)),
+        fbm3(sp * 2.4 + vec3(5.2, 1.3, 4.1)),
+        fbm3(sp * 2.4 + vec3(2.9, 6.4, 1.8))
+      ) - 0.5;
+      vec3 wpDom = sp + warp * 0.34;
+      float cont = fbm3(wpDom * 2.5 + vec3(0.4, -0.7, 1.1));
+      float ridge = 1.0 - abs(fbm3(wpDom * 7.2 + 2.3) * 2.0 - 1.0);
+      float fine = vnoise3(wpDom * 26.0);
+      float elev = cont + (fine - 0.5) * 0.065;
+      float landMask = smoothstep(0.492, 0.514, elev);
+      float coastShelf = smoothstep(0.435, 0.494, elev) * (1.0 - landMask);
+      float polar = smoothstep(0.73, 0.87, abs(sp.y) + (cont - 0.5) * 0.14);
 
-      vec3 oceanShallow = vec3(0.015, 0.135, 0.34);
-      vec3 oceanDeep = vec3(0.005, 0.042, 0.165);
-      vec3 oceanCol = mix(oceanDeep, oceanShallow, smoothstep(0.32, 0.50, cont));
-      vec3 forestCol = vec3(0.032, 0.115, 0.032);
-      vec3 desertCol = vec3(0.28, 0.20, 0.105);
-      float arid = smoothstep(0.36, 0.68, vnoise3(sp * 4.2 + 3.2)) * (1.0 - smoothstep(0.35, 0.65, abs(sp.y)));
-      vec3 landCol = mix(forestCol, desertCol, arid) * (0.76 + 0.44 * detail);
-      // Crisp white mountain ridges
-      float mtn = smoothstep(0.66, 0.78, cont + detail * 0.1);
-      landCol = mix(landCol, vec3(0.65, 0.68, 0.72), mtn * 0.7);
+      // Natural ocean depth + turquoise coastal shelves
+      vec3 oceanDeep = vec3(0.004, 0.036, 0.145);
+      vec3 oceanMid = vec3(0.012, 0.095, 0.275);
+      vec3 oceanCol = mix(oceanDeep, oceanMid, smoothstep(0.30, 0.49, elev));
+      oceanCol = mix(oceanCol, vec3(0.022, 0.235, 0.39), coastShelf * 0.72);
+
+      // Natural terrestrial biomes: rainforest, steppe, golden deserts, snow peaks
+      float lat = abs(sp.y);
+      float humid = fbm3(wpDom * 3.8 + vec3(9.1, 3.2, 1.7));
+      float desertBand = smoothstep(0.10, 0.28, lat) * (1.0 - smoothstep(0.32, 0.54, lat)) * smoothstep(0.48, 0.68, 1.0 - humid);
+      vec3 forestCol = mix(vec3(0.022, 0.088, 0.026), vec3(0.075, 0.135, 0.042), smoothstep(0.3, 0.7, lat));
+      vec3 desertCol = mix(vec3(0.28, 0.19, 0.10), vec3(0.38, 0.27, 0.15), fine);
+      vec3 landCol = mix(forestCol, desertCol, desertBand) * (0.76 + 0.42 * fine);
+      float mtn = smoothstep(0.60, 0.78, cont + ridge * 0.22);
+      landCol = mix(landCol, vec3(0.32, 0.30, 0.28), mtn * 0.65);
+      float snow = smoothstep(0.74, 0.84, cont + ridge * 0.24 + lat * 0.14);
+      landCol = mix(landCol, vec3(0.84, 0.88, 0.92), snow * 0.85);
+
       vec3 surfAlb = mix(oceanCol, landCol, landMask);
-      surfAlb = mix(surfAlb, vec3(0.84, 0.89, 0.94), polar);
+      surfAlb = mix(surfAlb, vec3(0.86, 0.91, 0.96), polar);
 
-      // Patchy swirling 3D Perlin-Worley clouds (~45% coverage so blue oceans & continents shine clearly!)
-      vec3 cp = sp * 2.8 + vec3(uTime * 0.0022, 0.0, 0.0);
-      float swirl = fbm3(sp * 3.5 + vec3(1.7, 2.3, 0.9)) * 0.35;
-      vec4 cn = texture(uNoise, cp + swirl * 0.18);
-      vec4 cn2 = texture(uNoise, cp * 2.6 + 0.37);
-      float rawCloud = cn.r * 0.58 + cn2.g * 0.26 + swirl * 0.26;
-      float cloudDens = smoothstep(0.56, 0.82, rawCloud);
-      vec4 cnSh = texture(uNoise, cp + swirl * 0.18 + uSunDir * 0.022);
-      float cloudSh = smoothstep(0.58, 0.82, cnSh.r * 0.65 + swirl * 0.26);
+      // Subtle terrain relief normal perturbation over mountains/continents
+      vec3 Ns = N;
+      if (landMask > 0.05) {
+        float h0 = elev + ridge * 0.15;
+        float hx = fbm3((wpDom + vec3(0.008, 0.0, 0.0)) * 2.5 + vec3(0.4, -0.7, 1.1)) - h0;
+        float hz = fbm3((wpDom + vec3(0.0, 0.0, 0.008)) * 2.5 + vec3(0.4, -0.7, 1.1)) - h0;
+        Ns = normalize(N - vec3(hx, 0.0, hz) * landMask * 14.0);
+      }
+
+      // Live swirling weather fronts & trade-wind cloud systems (domain-warped 3D Perlin-Worley)
+      vec3 windWarp = vec3(
+        fbm3(sp * 3.1 + vec3(uTime * 0.003, 1.4, 2.2)),
+        fbm3(sp * 3.1 + vec3(4.1, -uTime * 0.002, 0.8)),
+        fbm3(sp * 3.1 + vec3(0.7, 3.3, uTime * 0.003))
+      ) - 0.5;
+      vec3 cp = sp * 2.7 + windWarp * 0.42 + vec3(uTime * 0.0038, 0.0, uTime * 0.0012);
+      vec4 cn = texture(uNoise, cp);
+      vec4 cn2 = texture(uNoise, cp * 2.8 + 0.37);
+      float band = 0.88 + 0.16 * sin(sp.y * 9.5 + windWarp.x * 3.2);
+      float rawCloud = (cn.r * 0.60 + cn2.g * 0.28 + cn2.b * 0.12) * band;
+      float cloudDens = smoothstep(0.67, 0.86, rawCloud);
+
+      // Cast cloud shadows onto Earth surface along sun direction
+      vec4 cnSh = texture(uNoise, cp + uSunDir * 0.018);
+      float cloudSh = smoothstep(0.68, 0.86, (cnSh.r * 0.70 + cn.g * 0.30) * band);
 
       float ndl = dot(N, uSunDir);
-      float term = smoothstep(-0.14, 0.12, ndl);
-      float sunDiff = max(ndl, 0.0);
-      // Keep sunlit hemisphere crisp white/blue; warm orange glow strictly at the narrow sunset terminator
-      float sunsetBand = exp(-pow((ndl - 0.03) / 0.11, 2.0));
-      vec3 sunTint = mix(vec3(1.0, 0.98, 0.96), vec3(1.15, 0.56, 0.24), sunsetBand * 0.82);
-      vec3 sunLight = sunTint * 3.2 * sunDiff * (1.0 - cloudSh * 0.62);
+      float ndlSurf = dot(Ns, uSunDir);
+      float term = smoothstep(-0.14, 0.10, ndl);
+      float sunDiff = max(ndlSurf, 0.0);
+      float sunsetBand = exp(-pow((ndl - 0.025) / 0.095, 2.0));
+      vec3 sunTint = mix(vec3(1.0, 0.985, 0.965), vec3(1.25, 0.54, 0.20), sunsetBand * 0.86);
+      vec3 sunLight = sunTint * 3.35 * sunDiff * (1.0 - cloudSh * 0.68);
 
-      // Crisp sunrise ocean specular glint
+      // Wave-rippled sunrise ocean sunglint
+      float wave = vnoise3(sp * 85.0 + uTime * 0.08) * 0.08;
+      vec3 Nw = normalize(N + vec3(wave, 0.0, -wave) * (1.0 - landMask));
       vec3 H = normalize(uSunDir + V);
-      float specPow = mix(48.0, 14.0, landMask);
-      float spec = pow(max(dot(N, H), 0.0), specPow) * (1.0 - landMask) * (1.0 - polar) * (1.0 - cloudDens * 0.88);
+      float specPow = mix(54.0, 14.0, landMask);
+      float spec = pow(max(dot(Nw, H), 0.0), specPow) * (1.0 - landMask) * (1.0 - polar) * (1.0 - cloudDens * 0.9);
 
-      vec3 col = surfAlb * (sunLight + vec3(0.014, 0.038, 0.095) * term);
-      col += vec3(1.4, 1.15, 0.82) * spec * 0.65 * term;
+      vec3 col = surfAlb * (sunLight + vec3(0.012, 0.036, 0.092) * term);
+      col += vec3(1.45, 1.18, 0.82) * spec * 0.72 * term;
 
-      // Night-side golden city lights across land
-      float nightMask = 1.0 - smoothstep(-0.14, 0.03, ndl);
-      float cities = pow(max(vnoise3(sp * 32.0) * vnoise3(sp * 11.0 + 2.0), 0.0), 4.5);
-      col += vec3(1.45, 0.88, 0.38) * cities * landMask * (1.0 - polar) * nightMask * (1.0 - cloudDens * 0.7) * 2.8;
+      // Night-side clustered golden city lights
+      float nightMask = 1.0 - smoothstep(-0.13, 0.02, ndl);
+      float cities = pow(max(vnoise3(sp * 36.0) * vnoise3(sp * 13.0 + 2.0), 0.0), 4.8);
+      col += vec3(1.5, 0.90, 0.38) * cities * landMask * (1.0 - polar) * nightMask * (1.0 - cloudDens * 0.75) * 3.0;
 
-      // Crisp bright white cloud swirls
-      vec3 cloudCol = mix(vec3(0.018, 0.032, 0.072), vec3(1.12, 1.12, 1.15) * sunTint * (0.28 + 1.15 * sunDiff), term);
-      col = mix(col, cloudCol, cloudDens * 0.92);
+      // Sunlit cloud tops + subtle cloud bottom blue-grey self-shadow
+      float cloudLit = max(ndl, 0.0);
+      vec3 cloudBase = mix(vec3(0.66, 0.74, 0.88), vec3(1.14, 1.13, 1.12), smoothstep(0.67, 0.86, rawCloud));
+      vec3 cloudCol = mix(vec3(0.016, 0.030, 0.068), cloudBase * sunTint * (0.28 + 1.18 * cloudLit), term);
+      col = mix(col, cloudCol, cloudDens * 0.94);
 
-      // Tight electric-blue Rayleigh atmospheric limb (keeps foreground surface crystal clear!)
-      float fresnel = pow(1.0 - max(dot(N, V), 0.0), 5.6);
+      // Thin crisp Rayleigh sky-blue atmospheric limb over horizon
+      float fresnel = pow(1.0 - max(dot(N, V), 0.0), 6.2);
       float sunTerm = pow(max(dot(N, uSunDir) * 0.5 + 0.5, 0.0), 1.3);
-      vec3 limbBlue = mix(vec3(0.14, 0.52, 1.45), vec3(1.35, 0.64, 0.28), sunsetBand * pow(max(dot(rd, uSunDir), 0.0), 2.5) * 0.6);
-      col += limbBlue * fresnel * (0.45 + 1.85 * sunTerm);
+      vec3 limbBlue = mix(vec3(0.12, 0.50, 1.48), vec3(1.38, 0.62, 0.24), sunsetBand * pow(max(dot(rd, uSunDir), 0.0), 2.5) * 0.62);
+      col += limbBlue * fresnel * (0.42 + 1.9 * sunTerm);
 
       // Write exact depth so foreground orbital debris properly occludes/occludes behind Earth
       vec4 clip = uVP * vec4(wp, 1.0);
@@ -247,15 +283,17 @@ void main() {
     vec3 Nl = normalize(pClosest - uEarthCenter);
     float sunSide = smoothstep(-0.22, 0.45, dot(Nl, uSunDir));
     float h = clamp(limbAlt / 12.5, 0.0, 1.0);
-    float rayleigh = exp(-h * 4.4) * (1.0 - smoothstep(0.7, 1.0, h));
-    vec3 limbCol = mix(vec3(0.20, 0.54, 1.25), vec3(1.45, 0.68, 0.30), pow(max(mu, 0.0), 4.0) * 0.72);
-    col += limbCol * rayleigh * (0.22 + 1.65 * sunSide);
+    float rayleigh = exp(-h * 5.2) * (1.0 - smoothstep(0.68, 1.0, h));
+    vec3 limbCol = mix(vec3(0.12, 0.50, 1.48), vec3(1.45, 0.64, 0.26), pow(max(mu, 0.0), 4.0) * 0.65);
+    col += limbCol * rayleigh * (0.22 + 1.75 * sunSide);
 
-    // Subtle green-violet polar Aurora ribbon along far limb
+    // Subtle emerald upper-atmosphere night airglow band + polar aurora
+    float airglow = exp(-pow((limbAlt - 3.2) / 1.1, 2.0)) * (1.0 - sunSide * 0.7);
+    col += vec3(0.08, 0.42, 0.22) * airglow * 0.28;
     float aurBand = exp(-pow((limbAlt - 2.6) / 1.8, 2.0)) * smoothstep(-0.15, 0.45, -Nl.x);
     float curtain = smoothstep(0.42, 0.82, vnoise3(Nl * 9.0 + vec3(uTime * 0.05, -uTime * 0.03, 0.0)));
     vec3 aurCol = mix(vec3(0.12, 0.95, 0.52), vec3(0.55, 0.25, 0.95), h);
-    col += aurCol * aurBand * curtain * 0.48;
+    col += aurCol * aurBand * curtain * 0.44;
   }
   outColor = vec4(col, 1.0);
 }
